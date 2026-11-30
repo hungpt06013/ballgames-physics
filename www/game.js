@@ -831,10 +831,17 @@
   }
 
   // ---------- scoring ----------
+  var OBJ_IN = { goal: ' vào lưới', hoop: ' vào rổ', posts: ' bay qua cột', volley: '' };
   function commentary(w, team) {
     var A = w.arena, b = w.balls[w.scoreBall] || w.ball, word = SCORE_WORDS[A.type], sub = '';
     if (A.type === 'bomb') { return { word: word, sub: 'Bom nổ bên sân ' + (team === 0 ? 'phải' : 'trái') + '!' }; }
-    var own = b.lastTeam >= 0 && b.lastTeam !== team;
+    // (v4.3.1) the ball went in off an object of a custom sport after anybody's last touch, or nobody touched it at
+    // all: no shot of anybody's ("SÚT XA SIÊU PHẨM!" was called for a ball pushed in by a moving bar nobody had kicked:
+    // the last touch's place was then the edge of the pitch)
+    var last = Math.max(b.touchT[0], b.touchT[1]);
+    if (b.objT > last) return { word: 'ĐỒ VẬT GHI!', sub: last < 0 ? 'Không ai chạm bóng – đồ vật tự đưa vào! 🧱' : 'Bóng dội đồ vật' + OBJ_IN[A.type] + '! 🧱' };
+    if (b.lastTeam < 0) return { word: word, sub: '' };
+    var own = b.lastTeam !== team;
     if (own && A.type !== 'volley') return { word: 'PHẢN LƯỚI!', sub: 'Ôi không, đưa bóng vào lưới nhà!' };
     var goalX = team === 0 ? W : 0, far = Math.abs(goalX - b.lastX) > 900;
     if (E.isBicycle(b, team)) sub = 'XE ĐẠP CHỔNG NGƯỢC! 🚲';
@@ -951,8 +958,9 @@
     // what everybody wore (the history shows the match in its own colours)
     if (G.looks) { r.side = G.looks.side.map(function (c) { return { main: c.main, dark: c.dark }; }); r.cols = G.looks.p.map(function (x) { return { main: x.col.main, dark: x.col.dark }; }); }
     if (mode === 'team4' && G.looks && G.looks.teamNames) r.teamNames = G.looks.teamNames.slice();
-    // custom sports: their icon and name (shown even after the sport is deleted)
-    r.maps.forEach(function (id) { var m = E.MAP_BY_ID[id]; if (m && m.custom) { r.mapInfo = r.mapInfo || {}; r.mapInfo[id] = { icon: m.icon, name: m.name }; } });
+    // custom sports: their icon and name (shown even after the sport is deleted) and (v4.3.1) their share code, as
+    // they were in this match: the sport can be had again from the history, even after it is changed or deleted
+    r.maps.forEach(function (id) { var m = E.MAP_BY_ID[id]; if (m && m.custom) { r.mapInfo = r.mapInfo || {}; r.mapInfo[id] = { icon: m.icon, name: m.name, code: E.shareCode(m.def) }; } });
     if (G.cfg.test) r.test = true;
     if (mode === 'bot') r.level = G.cfg.level;
     else if (G.bots.some(Boolean)) {
@@ -2942,9 +2950,16 @@
     }
     main.addEventListener('click', function () { if (hOpen[r.id]) delete hOpen[r.id]; else hOpen[r.id] = true; Snd.click(); buildHistory(); });
     card.appendChild(main);
-    if (has && !hSel) {
+    // (v4.3.1) a custom sport of the match: 🔗 its code as it was then (a match from before v4.3.1: the sport as it is
+    // now, while it is still there)
+    var codes = [];
+    (r.maps || []).forEach(function (id) {
+      var info = r.mapInfo && r.mapInfo[id], now = E.MAP_BY_ID[id], code = info && info.code ? info.code : (now && now.custom ? E.shareCode(now.def) : '');
+      if (code && ED) codes.push(['🔗 Mã ' + (info || now).icon + ((r.maps.length > 1 ? ' ' + (info || now).name : '')), function () { ED.showCode(E.readCode(code), true); }]);
+    });
+    if ((has || codes.length) && !hSel) {
       var acts = el('div', 'hacts');
-      [['🎬 Xem', function () { openHL(r, false); }], ['⬇️ Tải', function () { openHL(r, true); }], ['🗑️ ' + fmtMB(r.hl.bytes), function () { deleteHL([r]); }]].forEach(function (a) {
+      (has ? [['🎬 Xem', function () { openHL(r, false); }], ['⬇️ Tải', function () { openHL(r, true); }], ['🗑️ ' + fmtMB(r.hl.bytes), function () { deleteHL([r]); }]] : []).concat(codes).forEach(function (a) {
         var b = el('button', 'chip', a[0]);
         b.addEventListener('click', function (e) { e.stopPropagation(); Snd.click(); a[1](); });
         acts.appendChild(b);
@@ -3575,28 +3590,20 @@
       c.beginPath(); c.ellipse(b.x, GROUND + 3, R * 1.1 * bk, R * 0.3 * bk, 0, 0, TAU); c.fill();
     }
     D.item(c, w.item, clock);
-    // magnet: faint pull lines from the ball to its holder
-    if (w.fx.magnetT > 0 && w.fx.magnetId >= 0) {
-      var mp = w.players[w.fx.magnetId];
-      c.save(); c.setLineDash([10, 10]); c.strokeStyle = 'rgba(239,91,91,0.6)'; c.lineWidth = 4; D.line(c, mp.x, mp.y - 40, w.ball.x, w.ball.y); c.restore();
-      c.fillStyle = INK; D.emoji(c, '🧲', mp.x, mp.y - 150 * mp.sc, 34);
-    }
+    D.magnet(c, w); // (magnet: faint pull lines from the ball to its holder)
     for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], lookFor(i, w.players[i], w));
     for (i = 0; i < w.balls.length; i++) {
       if (wv.bombGone) break;
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
       var bb = w.balls[i], fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && m.ball === 'soccer');
       D.trail(c, G.trails[i] || [], R, fire);
-      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol,
+      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
     D.structures(c, A, 'front', targetColor);
     D.bolt(c, wv.bolt);
     drawRedropSpots(c, w);
-    for (i = 0; i < 4; i++) {
-      p = w.players[i];
-      if (p.active && w.fx.big[i] > 0) { c.fillStyle = INK; D.emoji(c, '🍄', p.x, p.y - 170 * p.sc, 30); }
-    }
+    D.bigMarks(c, w);
   }
 
   // ---------- HUD ----------
@@ -3764,10 +3771,7 @@
       D.textOutlined(c, line2, cx, top + bh + 3.6 * u, (G.clock > 0 && G.clock <= 10 ? 4.4 : 3.4) * u, G.clock > 0 && G.clock <= 10 ? '#ffd23f' : '#ffffff', INK);
       // active power-ups per side
       for (var t = 0; t < 2; t++) {
-        var icons = '';
-        if (w.fx.kick[t] > 0) icons += '🔥';
-        if (w.fx.shield[t] > 0) icons += '🛡️';
-        if (w.fx.freeze[t] > 0) icons += '❄️';
+        var icons = D.powerIcons(w, t);
         if (icons) { c.fillStyle = INK; D.emoji(c, icons, cx + (t === 0 ? -1 : 1) * (is4(G.mode) ? 26 * u : 24 * u + sideW[t]), top + bh / 2, 4.6 * u); }
       }
     }

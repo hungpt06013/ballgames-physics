@@ -49,6 +49,9 @@
   var STILL_TIME = 15, STILL_SPEED = 30;
   // the tallest a goal can be (beginner mode, a moving crossbar, a custom sport): its crossbar stays on the screen
   var GOAL_MAX = GROUND - 70;
+  // a moving crossbar (v4.3.1) comes down to MOVE_GAP above the head of a player standing up (he still walks in under
+  // it) and goes up to MOVE_UP times the goal's height, never higher than a player still gets to with a jump
+  var MOVE_GAP = 30, MOVE_UP = 1.08;
   // weather / disasters (scheduled by the game, simulated here)
   var TOR_R = 170, TOR_TOP = 300, STUN_TIME = 5, CRATER_TIME = 5, CRATER_R = 80, CRATER_D = 55;
 
@@ -88,8 +91,8 @@
       sky: ['#ffd9ec', '#fff6e8'], ground: '#62b84f', ground2: '#6dc35a', deco: 'grass',
       g: 2000, gBall: 1000, jump: 1050, legSpd: 15, mu: 0.9,
       ballR: 62, ballM: 0.75, ballE: 0.72, ballDrag: 0.15, ballRoll: 0.8, kickE: 0.7, lift: 0.6,
-      goalH: 700, goalD: 210 }, // v4.3: as tall for its ball as the ordinary goal is for its ball (330 high = 6.9
-      // balls; 6.9 giant balls would be 852, over the top of the screen: 700 is as high as fits with the crossbar on it)
+      goalH: 455, goalD: 210 }, // v4.3.1: 455 high (v4.3: 700, nearly up to the top of the screen) - a big goal for
+      // the big ball, but still one a player keeps the ball out of with a jump (he reaches about 410-450 up)
     { id: 'bomb', name: 'Bóng bom', icon: '💣', type: 'bomb', ball: 'bomb',
       sky: ['#ffd7c2', '#fff0e3'], ground: '#8d6e4f', ground2: '#977757', deco: 'dirt',
       g: 2000, gBall: 1500, jump: 1050, legSpd: 16, mu: 0.9,
@@ -110,6 +113,9 @@
   var SKY_DECOS = ['clouds', 'stars', 'beach', 'none'];
   var GEARS = ['none', 'band', 'cap', 'helmet', 'space'];
   var OBJ_KINDS = ['bar', 'round'], OBJ_MOVES = ['none', 'updown', 'leftright', 'spin'], MAX_OBJS = 12;
+  // (v4.3.1) the shape of a custom sport's ball: round, or a regular polygon of SHAPE_N sides (the star: its 5 tips),
+  // as much ball as a round one of the same size (the same area), lying on a side, tumbling over its corners
+  var BALL_SHAPES = ['round', 'square', 'triangle', 'pentagon', 'hexagon', 'star'], SHAPE_N = { square: 4, triangle: 3, pentagon: 5, hexagon: 6, star: 5 };
   // the things of each way of scoring a sport takes from its base when the base scores another way
   var TYPE_DIMS = { goal: { goalH: 330, goalD: 165 }, hoop: { rimH: 300, boardX: 150, rimFront: 320 }, posts: { barH: 175, postX: 125 },
     volley: { netH: 230, serveY: 45 }, bomb: {} };
@@ -120,7 +126,11 @@
     goalH: [150, GROUND - 70], goalD: [80, 400], rimH: [150, 520], boardX: [60, 260], rimFront: [200, 520], barH: [80, 480], postX: [60, 320],
     netH: [60, 450], serveY: [20, 300], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
   };
-  var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3] };
+  var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3], pe: [0, 1.5] };
+  // (v4.3.1) an object that bounces players (pb, how much: pe): only a real hit bounces (faster than P_BOUNCE_MIN px/s
+  // into it - standing or lying on it stays still), and nobody is sent off it faster than P_BOUNCE_MAX px/s (above 1 a
+  // player gains speed at every bounce)
+  var P_BOUNCE_MIN = 120, P_BOUNCE_MAX = 1500;
   function clampTo(v, lim, d) { v = typeof v === 'number' && isFinite(v) ? v : d; return v < lim[0] ? lim[0] : (v > lim[1] ? lim[1] : v); }
   function pick(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
   function hexCol(v, d) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d; }
@@ -131,6 +141,7 @@
     out.x = clampTo(o.x, L.x, W / 2); out.y = clampTo(o.y, L.y, GROUND - 200); out.len = clampTo(o.len, L.len, 200); out.r = clampTo(o.r, L.r, 12);
     out.ang = clampTo(o.ang, L.ang, 0); out.e = clampTo(o.e, L.e, 0.6); out.col = hexCol(o.col, '#8a6a4a');
     out.mir = o.mir !== false; out.pl = o.pl !== false; out.mv = pick(o.mv, OBJ_MOVES, 'none'); out.amp = clampTo(o.amp, L.amp, 80); out.spd = clampTo(o.spd, L.spd, 1);
+    out.pb = o.pb === true; out.pe = clampTo(o.pe, L.pe, 0.9); // (v4.3.1) players bounce off it, how much
     return out;
   }
   // a definition -> { def: the definition as kept (checked), map: the sport }
@@ -149,6 +160,7 @@
     d.crowd = def.crowd === undefined ? !!base.crowd : !!def.crowd; d.dark = def.dark === undefined ? !!base.dark : !!def.dark;
     d.gear = pick(def.gear, GEARS, base.gear || 'none');
     d.ball = pick(def.ball, BALL_LOOKS, base.ball); d.ballCol = hexCol(def.ballCol, '#ff7a3d');
+    d.shape = pick(def.shape, BALL_SHAPES, 'round');
     var dims = Object.assign({}, TYPE_DIMS.goal, TYPE_DIMS.hoop, TYPE_DIMS.posts, TYPE_DIMS.volley);
     for (k in LIMITS) {
       var dv = base[k] !== undefined ? base[k] : (dims[k] !== undefined ? dims[k] : (k === 'pScale' || k === 'itemEvery' || k === 'itemDur' ? 1 : 0));
@@ -163,10 +175,80 @@
     d.objs = (Array.isArray(def.objs) ? def.objs : []).slice(0, MAX_OBJS).map(cleanObj);
     var m = { id: d.id, name: d.name, icon: d.icon, custom: true, def: d, base: d.base, type: type, ball: d.ball, ballCol: d.ballCol,
       sky: [d.sky0, d.sky1], ground: d.ground, ground2: d.ground2, deco: d.deco, skyDeco: d.skyDeco, crowd: d.crowd, dark: d.dark, gear: d.gear, music: d.music,
-      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs };
+      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs, shape: d.shape };
     for (k in LIMITS) m[k] = d[k];
     return m;
   }
+  // ---- a custom sport as a code to send to someone (v4.3.1): typed / pasted on another device it makes the same
+  // sport. "BGP1." + every value of the definition (in the order of CODE_KEYS, without the names: shorter; all of
+  // them, not only what differs from the sport it starts from, so the code still makes the same sport after a game
+  // update changes that sport) as UTF-8 JSON in URL-safe base64 + "." + a 6-character check: a code cut short or
+  // mistyped is turned down instead of making something else. New things of a definition go at the END of these lists.
+  var CODE_TAG = 'BGP1', B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  var CODE_KEYS = ['base', 'type', 'name', 'icon', 'music', 'sky0', 'sky1', 'ground', 'ground2', 'deco', 'skyDeco', 'crowd', 'dark', 'gear',
+    'ball', 'ballCol', 'g', 'gBall', 'jump', 'legSpd', 'mu', 'ballR', 'ballM', 'ballE', 'ballDrag', 'ballRoll', 'kickE', 'lift', 'goalH', 'goalD',
+    'rimH', 'boardX', 'rimFront', 'barH', 'postX', 'netH', 'serveY', 'pScale', 'itemEvery', 'itemDur', 'solo', 'balls', 'items', 'objs', 'shape'];
+  var OBJ_CODE_KEYS = ['k', 'x', 'y', 'len', 'r', 'ang', 'e', 'col', 'mir', 'pl', 'mv', 'amp', 'spd', 'pb', 'pe'];
+  var CODE_BOOLS = { crowd: 1, dark: 1, solo: 1, mir: 1, pl: 1, pb: 1 }; // (as 1 / 0)
+  function utf8(s) {
+    var e = encodeURIComponent(s), b = [], i;
+    for (i = 0; i < e.length; i++) { if (e[i] === '%') { b.push(parseInt(e.substr(i + 1, 2), 16)); i += 2; } else b.push(e.charCodeAt(i)); }
+    return b;
+  }
+  function fromUtf8(b) { var s = ''; for (var i = 0; i < b.length; i++) s += '%' + (b[i] < 16 ? '0' : '') + b[i].toString(16); return decodeURIComponent(s); }
+  function toB64(b) {
+    var s = '', i, n;
+    for (i = 0; i < b.length; i += 3) {
+      n = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0);
+      s += B64[n >> 18 & 63] + B64[n >> 12 & 63] + (i + 1 < b.length ? B64[n >> 6 & 63] : '') + (i + 2 < b.length ? B64[n & 63] : '');
+    }
+    return s;
+  }
+  function fromB64(s) {
+    var b = [], i, j, n, c;
+    for (i = 0; i < s.length; i += 4) {
+      n = 0;
+      for (j = 0; j < 4; j++) { c = i + j < s.length ? B64.indexOf(s[i + j]) : 0; if (c < 0) throw new Error('bad code'); n = n * 64 + c; }
+      b.push(n >> 16 & 255); if (i + 2 < s.length) b.push(n >> 8 & 255); if (i + 3 < s.length) b.push(n & 255);
+    }
+    return b;
+  }
+  function codeSum(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ('000000' + ((h >>> 0) % 2176782336).toString(36)).slice(-6);
+  }
+  function packVal(k, v) { return CODE_BOOLS[k] ? (v ? 1 : 0) : v; }
+  function unpackVal(k, v) { return CODE_BOOLS[k] ? v === 1 || v === true : v; }
+  function shareCode(def) {
+    var d = normMap(def).def;
+    var arr = CODE_KEYS.map(function (k) {
+      return k === 'objs' ? d.objs.map(function (o) { return OBJ_CODE_KEYS.map(function (j) { return packVal(j, o[j]); }); }) : packVal(k, d[k]);
+    });
+    var data = toB64(utf8(JSON.stringify(arr)));
+    return CODE_TAG + '.' + data + '.' + codeSum(data);
+  }
+  // a code (spaces, line breaks and words around it don't matter) -> the sport's definition (checked; id 'c_custom':
+  // the one who adds it gives it its own), or null when it is not a whole, right code
+  function readCode(code) {
+    var m = /BGP1\.([A-Za-z0-9_-]+)\.([0-9a-z]{6})/.exec(String(code || '').replace(/\s+/g, ''));
+    if (!m || codeSum(m[1]) !== m[2]) return null;
+    var arr;
+    try { arr = JSON.parse(fromUtf8(fromB64(m[1]))); } catch (e) { return null; }
+    if (!Array.isArray(arr)) return null;
+    var o = {};
+    CODE_KEYS.forEach(function (k, i) {
+      if (i >= arr.length) return;
+      if (k !== 'objs') { o[k] = unpackVal(k, arr[i]); return; }
+      o.objs = (Array.isArray(arr[i]) ? arr[i] : []).map(function (a) {
+        var x = {};
+        if (Array.isArray(a)) OBJ_CODE_KEYS.forEach(function (j, n) { if (n < a.length) x[j] = unpackVal(j, a[n]); });
+        return x;
+      });
+    });
+    return normMap(o).def;
+  }
+
   // a custom sport becomes playable by its id (a newer definition of the same id replaces the older one)
   function registerMap(def) { var m = normMap(def); MAP_BY_ID[m.id] = m; return m; }
   function unregisterMap(id) { if (MAP_BY_ID[id] && MAP_BY_ID[id].custom) delete MAP_BY_ID[id]; }
@@ -257,7 +339,15 @@
       // the ball is wide (with room to spare), whatever ball size the settings / beginner mode give
       var gd = Math.max(m.goalD, Math.round(2 * P.ballR + 70));
       A.goalH = A.goalH0 = gh; A.goalD = gd; A.moveGoal = !!mods.movingGoal;
-      var top = GROUND - gh;
+      if (A.moveGoal) {
+        // how high it rides: lowest a little above a player's head (and never too low for the ball), highest a little
+        // above the goal but no higher than the top of a player's head at the top of a jump plus a ball's radius (a
+        // ball under the crossbar is always one he can get to) - only a goal already taller than that stays as it is
+        var head = (BODY[HEAD][1] + BODY[HEAD][2]) * P.pscale, reach = head + P.jump * P.jump * P.pscale / (2 * P.g);
+        A.goalHi = Math.min(GOAL_MAX, Math.max(gh, Math.min(gh * MOVE_UP, reach + P.ballR)));
+        A.goalLo = Math.min(A.goalHi, Math.max(head + MOVE_GAP, 2 * P.ballR + 40));
+      }
+      var top = GROUND - (A.moveGoal ? movingGoalH(A, 0) : gh);
       A.goalTop = top;
       // crossbar slopes down towards the field so the ball never rests on it
       segs.push(seg(0, top - 20, gd, top, 7));
@@ -297,12 +387,20 @@
     if (m.objs) m.objs.forEach(function (o) {
       for (var side = 0; side < (o.mir ? 2 : 1); side++) {
         var s0 = seg(0, 0, 0, 0, o.r);
-        s0.obj = true; s0.e = o.e; s0.pl = o.pl; s0.col = o.col; s0.vx = 0; s0.vy = 0; s0.w = 0; s0.cx = 0; s0.cy = 0;
+        s0.obj = true; s0.e = o.e; s0.pl = o.pl; s0.pe = o.pl && o.pb ? o.pe : 0; s0.col = o.col; s0.vx = 0; s0.vy = 0; s0.w = 0; s0.cx = 0; s0.cy = 0;
         A.objs.push({ o: o, side: side, s: s0 });
         segs.push(s0);
       }
     });
     placeObjs(A, 0);
+    // the ball's shape (once its size is final): sides, the radius of its corners, where the first corner is, how
+    // hard it is to turn (per unit of mass)
+    var sn = SHAPE_N[m.shape] || 0;
+    P.shapeN = sn; P.shape = sn ? m.shape : 'round';
+    P.shapeRc = sn ? P.ballR * Math.sqrt(2 * Math.PI / (sn * Math.sin(2 * Math.PI / sn))) : P.ballR;
+    P.shapeA0 = sn % 2 ? -Math.PI / 2 : -Math.PI / 2 + Math.PI / sn; // (a side at the bottom)
+    P.ballI = 0.35 * P.shapeRc * P.shapeRc;
+    if (sn) P.oval = false;
     return A;
   }
   // where the objects are at world time t (moving ones go up and down / left and right / turn round, each cycle 3 s at
@@ -342,8 +440,8 @@
 
   function makeBall() {
     // outT: how long the ball has been out of play; stillT: how long it has been lying still untouched;
-    // touchT: world time of each team's last touch
-    return { x: W / 2, y: 200, vx: 0, vy: 0, ang: 0, spin: 0, outT: 0, stillT: 0, over: -1, lastBy: [-1, -1], touchT: [-1, -1],
+    // touchT: world time of each team's last touch; objT: world time of its last hit by an object of a custom sport
+    return { x: W / 2, y: 200, vx: 0, vy: 0, ang: 0, spin: 0, outT: 0, stillT: 0, over: -1, lastBy: [-1, -1], touchT: [-1, -1], objT: -1,
       prevX: W / 2, prevY: 200, touchGround: false, lastTeam: -1,
       lastKind: '', lastAng: 0, lastX: 0, lastPid: -1, lastAir: false, lastLeg: 0 };
   }
@@ -377,7 +475,7 @@
   function placeBall(b, x, y) {
     b.x = b.prevX = x; b.y = b.prevY = y; b.vx = 0; b.vy = 0; b.spin = 0; b.outT = 0; b.stillT = 0; b.over = -1;
     b.lastBy[0] = b.lastBy[1] = -1; b.touchT[0] = b.touchT[1] = -1; b.lastTeam = -1; b.lastKind = ''; b.lastPid = -1; b.lastAir = false; b.lastLeg = 0;
-    b.touchGround = false;
+    b.objT = -1; b.touchGround = false;
   }
 
   // how far from the middle each of two balls starts (and comes back): American football puts both in the middle,
@@ -616,12 +714,14 @@
     if (p.w > 16) p.w = 16; else if (p.w < -16) p.w = -16;
   }
 
-  function hitStatic(p, j, nx, ny, pen, e, mu, vt0) {
+  function hitStatic(p, j, nx, ny, pen, e, mu, vt0, vmin) {
     var r = p.rad[j];
     var cx = p.sx[j] - nx * r, cy = p.sy[j] - ny * r;
     var rx = cx - p.x, ry = cy - p.y;
     var vx = p.vx - p.w * ry + p.ex[j], vy = p.vy + p.w * rx + p.ey[j];
     var vn = vx * nx + vy * ny;
+    // (a bouncy object: only a real hit bounces, and never off faster than P_BOUNCE_MAX)
+    if (vmin && e > 0) e = -vn > vmin ? Math.min(e, P_BOUNCE_MAX / -vn) : 0;
     if (vn < 0) {
       var rn = rx * ny - ry * nx;
       var jn = -(1 + e) * vn / (p.invM + rn * rn * p.invI);
@@ -692,7 +792,8 @@
         var d2 = dx * dx + dy * dy;
         if (d2 < rr * rr && d2 > 1e-9) {
           var d = Math.sqrt(d2);
-          hitStatic(p, j, dx / d, dy / d, rr - d, 0, 0.6, 0);
+          if (s.pe > 0) hitStatic(p, j, dx / d, dy / d, rr - d, s.pe, 0.6, 0, P_BOUNCE_MIN); // (an object that bounces players)
+          else hitStatic(p, j, dx / d, dy / d, rr - d, 0, 0.6, 0);
         }
       }
     }
@@ -826,8 +927,95 @@
   function groundE(A, b) { return A.outX > 0 && (b.x < A.outX || b.x > W - A.outX) ? Math.min(A.outE, A.P.ballE) : A.P.ballE; }
 
   // ball vs world; `ev` is an events array or null, `w` (optional) adds power-up shields
+  // ---- a ball with corners (v4.3.1) ----
+  // how far it reaches from its centre in the direction (dx, dy); tmpS: the point that reaches there (from the centre;
+  // the middle of a side lying that way when its two corners are as far)
+  var tmpS = [0, 0], SHAPE_GRIP = 1.8, SHAPE_SETTLE = 4;
+  function reachTo(b, P, dx, dy) {
+    var n = P.shapeN, rc = P.shapeRc, a0 = b.ang + P.shapeA0, st = 2 * Math.PI / n, best = -1e9, i, a, h;
+    for (i = 0; i < n; i++) { a = a0 + i * st; h = (Math.cos(a) * dx + Math.sin(a) * dy) * rc; if (h > best) best = h; }
+    var sx = 0, sy = 0, cnt = 0, tol = rc * 0.03;
+    for (i = 0; i < n; i++) {
+      a = a0 + i * st; var vx = Math.cos(a) * rc, vy = Math.sin(a) * rc;
+      if (vx * dx + vy * dy > best - tol) { sx += vx; sy += vy; cnt++; }
+    }
+    tmpS[0] = sx / cnt; tmpS[1] = sy / cnt;
+    return best;
+  }
+  // a hit at the point (rx, ry) of the ball (from its centre) on a surface with the normal (nx, ny) moving at (svx,
+  // svy): bounce e, friction mu - it turns the ball (a corner landing first tips it over). Returns the speed it hit at
+  // (< 0), or 0 when it was not moving into it
+  function shapeHit(b, P, rx, ry, nx, ny, e, mu, svx, svy) {
+    var I = P.ballI, vx = b.vx - b.spin * ry - svx, vy = b.vy + b.spin * rx - svy, vn = vx * nx + vy * ny;
+    if (vn >= 0) return 0;
+    var rn = rx * ny - ry * nx, jn = -(1 + e) * vn / (1 + rn * rn / I);
+    b.vx += jn * nx; b.vy += jn * ny; b.spin += rn * jn / I;
+    var tx = -ny, ty = nx;
+    vx = b.vx - b.spin * ry - svx; vy = b.vy + b.spin * rx - svy;
+    var vt = vx * tx + vy * ty, rt = rx * ty - ry * tx, jt = -vt / (1 + rt * rt / I), lim = mu * jn;
+    if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+    b.vx += jt * tx; b.vy += jt * ty; b.spin += rt * jt / I;
+    return vn;
+  }
+  function ballStaticShaped(A, b, ev, first, w) {
+    var P = A.P, rc = P.shapeRc, h, pen, vn;
+    var cr = w && w.hz.craters.length ? groundAt(w.hz.craters, b.x, tmpG) : null;
+    var gy = GROUND, gk = 1, gnx = 0, gny = -1;
+    if (cr && cr[0] > 0) { gy = GROUND + cr[0]; gk = 1 / Math.sqrt(1 + cr[1] * cr[1]); gnx = cr[1] * gk; gny = -gk; }
+    h = reachTo(b, P, -gnx, -gny);
+    pen = h - (gy - b.y) * gk;
+    if (pen > 0) {
+      b.x += gnx * pen; b.y += gny * pen;
+      var rx = tmpS[0], ry = tmpS[1], vin = -((b.vx - b.spin * ry) * gnx + (b.vy + b.spin * rx) * gny);
+      // (the ground grips it hard enough that it tips over its corners rather than sliding along)
+      vn = shapeHit(b, P, rx, ry, gnx, gny, vin > 45 ? groundE(A, b) : 0, SHAPE_GRIP, 0, 0);
+      if (ev && -vn > 120) ev.push({ t: 'bounce', x: b.x + rx, y: gy, v: -vn });
+      b.touchGround = true;
+      if (first) {
+        b.vx -= b.vx * P.ballRoll * DT; b.spin -= b.spin * Math.min(1, SHAPE_SETTLE * DT);
+        // nearly still on the ground: it comes to lie flat on a side (no endless little rocking)
+        if (Math.abs(b.spin) < 1.5 && Math.abs(b.vx) < 40 && Math.abs(b.vy) < 40) {
+          var st = 2 * Math.PI / P.shapeN, off = b.ang - Math.round(b.ang / st) * st;
+          b.ang -= off * 0.15; b.spin *= 0.6; b.vx *= 0.9;
+        }
+      }
+    }
+    // the side walls and the sky
+    h = reachTo(b, P, -1, 0);
+    if (b.x - h < 0) { b.x = h; vn = shapeHit(b, P, tmpS[0], tmpS[1], 1, 0, 0.75, 0.2, 0, 0); if (ev && -vn > 150) ev.push({ t: 'wall', x: 0, y: b.y, v: -vn }); }
+    h = reachTo(b, P, 1, 0);
+    if (b.x + h > W) { b.x = W - h; vn = shapeHit(b, P, tmpS[0], tmpS[1], -1, 0, 0.75, 0.2, 0, 0); if (ev && -vn > 150) ev.push({ t: 'wall', x: W, y: b.y, v: -vn }); }
+    h = reachTo(b, P, 0, -1);
+    if (b.y - h < CEIL) { b.y = CEIL + h; shapeHit(b, P, tmpS[0], tmpS[1], 0, 1, 0.6, 0.2, 0, 0); }
+    // posts, crossbars, objects, shields: the ball reaches towards it as far as its shape does that way
+    var segs = A.segs, n = segs.length;
+    var s0 = w && w.fx.shield[0] > 0 ? A.shield[0] : null, s1 = w && w.fx.shield[1] > 0 ? A.shield[1] : null;
+    for (var k = 0; k < n + 2; k++) {
+      var s = k < n ? segs[k] : (k === n ? s0 : s1);
+      if (!s) continue;
+      closest(s, b.x, b.y, tmp2);
+      var dx = b.x - tmp2[0], dy = b.y - tmp2[1], d2 = dx * dx + dy * dy, rmax = rc + s.r;
+      if (d2 >= rmax * rmax || d2 < 1e-9) continue;
+      var d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      h = reachTo(b, P, -nx, -ny);
+      if (d >= h + s.r) continue;
+      b.x += nx * (h + s.r - d); b.y += ny * (h + s.r - d);
+      var cx = tmpS[0], cy = tmpS[1];
+      if (s.obj) {
+        var svx = s.vx - s.w * (tmp2[1] - s.cy), svy = s.vy + s.w * (tmp2[0] - s.cx);
+        vn = shapeHit(b, P, cx, cy, nx, ny, s.e, 0.1, svx, svy);
+        if (ev && vn < -150) ev.push({ t: 'obj', x: tmp2[0], y: tmp2[1], v: -vn, e: s.e });
+        if (w && vn < -40) b.objT = w.time;
+      } else {
+        vn = shapeHit(b, P, cx, cy, nx, ny, 0.6, 0.1, 0, 0);
+        if (ev && vn < -150) ev.push({ t: k < n ? 'post' : 'shield', x: tmp2[0], y: tmp2[1], v: -vn });
+      }
+    }
+  }
+
   function ballStatic(A, b, ev, first, w) {
     var P = A.P, R = P.ballR;
+    if (P.shapeN) { ballStaticShaped(A, b, ev, first, w); return; }
     var cr = w && w.hz.craters.length ? groundAt(w.hz.craters, b.x, tmpG) : null;
     if (cr && cr[0] > 0) {
       // inside a crater: bounce off (and roll down) its sloping floor
@@ -878,6 +1066,8 @@
           var svx = s.vx - s.w * (tmp2[1] - s.cy), svy = s.vy + s.w * (tmp2[0] - s.cx), rvx = b.vx - svx, rvy = b.vy - svy, ovn = rvx * nx + rvy * ny;
           if (ovn < 0) {
             if (ev && ovn < -150) ev.push({ t: 'obj', x: tmp2[0], y: tmp2[1], v: -ovn, e: s.e });
+            // (a real hit, not the ball lying on it: a goal it goes on to is the object's, not a shot - v4.3.1)
+            if (w && ovn < -40) b.objT = w.time;
             b.vx -= (1 + s.e) * ovn * nx; b.vy -= (1 + s.e) * ovn * ny;
             var ovt = -rvx * ny + rvy * nx;
             b.vx -= -ny * ovt * 0.08; b.vy -= nx * ovt * 0.08;
@@ -908,8 +1098,8 @@
   }
 
   function ballPlayer(w, b, bi, p, P) {
-    var R = P.ballR;
-    var dx = b.x - p.x, dy = b.y - p.y, lim = 125 * p.sc + R;
+    var R = P.ballR, Rm = P.shapeN ? P.shapeRc : R; // (a ball with corners: as far as it reaches towards each part)
+    var dx = b.x - p.x, dy = b.y - p.y, lim = 125 * p.sc + Rm;
     if (dx * dx + dy * dy > lim * lim) return;
     var kicking = p.legW > 3, popping = p.popT > 0;
     var boost = w.fx.kick[p.team] > 0 ? 1.55 : 1;
@@ -919,11 +1109,12 @@
       // so balls lying near the feet are caught
       var lower = j < 2 || j >= NB;
       var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? POP_REACH : 0);
-      var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = R + p.rad[j] + reach;
+      var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = Rm + p.rad[j] + reach;
       var d2 = nx * nx + ny * ny;
       if (d2 >= rr * rr || d2 < 1e-9) continue;
       var d = Math.sqrt(d2);
       nx /= d; ny /= d;
+      if (P.shapeN) { rr = reachTo(b, P, -nx, -ny) + p.rad[j] + reach; if (d >= rr) continue; }
       var pen = rr - reach - d;
       var cx = p.sx[j] + nx * p.rad[j], cy = p.sy[j] + ny * p.rad[j];
       var rx = cx - p.x, ry = cy - p.y;
@@ -974,7 +1165,7 @@
     if (t > 1) t = 1;
     var cx = hx + dx * t, cy = hy + dy * t;
     var nx = b.x - cx, ny = b.y - cy, d = Math.sqrt(nx * nx + ny * ny);
-    var rr = R + p.rad[NS - 1] + KICK_REACH;
+    var rr = (P.shapeN && d >= 1e-6 ? reachTo(b, P, -nx / d, -ny / d) : R) + p.rad[NS - 1] + KICK_REACH; // (a ball with corners: as far as it reaches that way)
     if (d >= rr || d < 1e-6) return;
     nx /= d; ny /= d;
     if (ny > -P.liftSin) { nx = p.f * P.liftCos; ny = -P.liftSin; }
@@ -1115,6 +1306,9 @@
     return stepPlayers(w, teamPress, iters);
   }
 
+  // the height of a moving crossbar at time t: from A.goalLo up to A.goalHi and back, about every 5.7 s
+  function movingGoalH(A, t) { return A.goalLo + (A.goalHi - A.goalLo) * (0.5 + 0.5 * Math.sin(t * 1.1)); }
+
   // one button per player (4-player modes); presses[i] drives w.players[i]
   function stepPlayers(w, presses, iters) {
     var A = w.arena, P = A.P, dt = DT, pl = w.players, fx = w.fx, i, j, p, b, bi, nIt = iters || ITERS;
@@ -1126,7 +1320,7 @@
     var qk = quakeLevel(hz);
     if (A.moveGoal) {
       // the crossbars ride up and down
-      var top = GROUND - Math.min(GOAL_MAX, A.goalH0 * (0.78 + 0.32 * Math.sin(w.time * 1.1)));
+      var top = GROUND - movingGoalH(A, w.time);
       A.goalTop = top;
       A.segs[0].y1 = A.segs[1].y1 = top - 20; A.segs[0].y2 = A.segs[1].y2 = top;
     }
@@ -1262,6 +1456,7 @@
     a.lastBy[0] = b.lastBy[0]; a.lastBy[1] = b.lastBy[1]; a.touchT[0] = b.touchT[0]; a.touchT[1] = b.touchT[1];
     a.prevX = b.prevX; a.prevY = b.prevY; a.touchGround = b.touchGround; a.lastTeam = b.lastTeam;
     a.lastKind = b.lastKind; a.lastAng = b.lastAng; a.lastX = b.lastX; a.lastPid = b.lastPid; a.lastAir = b.lastAir; a.lastLeg = b.lastLeg;
+    a.objT = b.objT;
   }
   function copyWorld(d, s) {
     d.time = s.time; d.arena = s.arena; d.settings = s.settings; d.seed = s.seed;
@@ -1589,7 +1784,7 @@
     HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
-    normMap: normMap, registerMap: registerMap, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
+    normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
     startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,

@@ -309,6 +309,14 @@
   .cuActs .chip { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
   .cuBases { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(1 * var(--u)); }
   .cuBases .btn { font-size: calc(3.3 * var(--u)); padding: calc(1.2 * var(--u)); }
+  /* custom sports: share codes (v4.3.1) */
+  .cuErr { color: #d93636; font-weight: 800; font-size: calc(3 * var(--u)); text-align: left; min-height: 0; margin-top: calc(0.4 * var(--u)); }
+  .cuErr:empty { display: none; }
+  .cuCode { font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(2.7 * var(--u)); width: 100%; box-sizing: border-box; resize: none;
+    padding: calc(1 * var(--u)); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(2 * var(--u)); background: var(--btn); color: var(--text);
+    word-break: break-all; user-select: text; -webkit-user-select: text; }
+  .cuCodeBox .cuActs { justify-content: center; margin-top: calc(1 * var(--u)); }
+  .cuCodeBox .cuActs .btn { font-size: calc(3.4 * var(--u)); }
   /* custom sports: the editor (the picture on the left, the settings on the right; one above the other on a tall screen) */
   #editor { padding: calc(1.2 * var(--u)) max(8px, env(safe-area-inset-right)) calc(1.2 * var(--u)) max(8px, env(safe-area-inset-left)); }
   .edPanel { width: min(99vw, calc(190 * var(--u))); height: 97vh; max-height: 97vh; display: flex; flex-direction: column; padding: calc(1.4 * var(--u)) calc(2 * var(--u)); overflow: hidden; }
@@ -333,6 +341,7 @@
   .efHint { font-weight: 700; font-size: calc(2.7 * var(--u)); color: var(--muted); line-height: 1.3; margin-top: calc(0.3 * var(--u)); }
   .efSeg { margin-top: calc(0.5 * var(--u)); } .efSeg button { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
   .efToggle { font-size: calc(3.1 * var(--u)); }
+  .efTogRow { display: flex; align-items: center; gap: calc(1 * var(--u)); }
   .efEmoji { display: flex; flex-wrap: wrap; gap: calc(0.5 * var(--u)); margin-top: calc(0.5 * var(--u)); }
   .efEmoji button { width: calc(7 * var(--u)); height: calc(7 * var(--u)); min-width: 30px; min-height: 30px; border-radius: calc(1.6 * var(--u)); border: calc(0.4 * var(--u)) solid var(--rule); background: var(--btn); font-size: calc(4 * var(--u)); padding: 0; cursor: pointer; }
   .efEmoji button.on { border-color: var(--ink); background: var(--ok-soft); }
@@ -461,9 +470,9 @@
 <div id="customs" class="overlay dim hidden">
   <div class="panel wide">
     <h2>🛠️ Môn tự tạo</h2>
-    <p class="onIntro">Tự làm môn của riêng bạn: đổi sân, khung thành / rổ, quả bóng, người, đặt đồ vật lên sân… Môn đã lưu có trong <b>danh sách môn khi tạo trận</b> (dấu ✏️) – chơi được ở mọi chế độ, cả online. Lần đầu vào trang sửa sẽ có hướng dẫn từng bước.</p>
+    <p class="onIntro">Tự làm môn của riêng bạn: đổi sân, khung thành / rổ, quả bóng, người, đặt đồ vật lên sân… Môn đã lưu có trong <b>danh sách môn khi tạo trận</b> (dấu ✏️) – chơi được ở mọi chế độ, cả online. Bấm <b>🔗 Mã</b> để lấy mã gửi cho bạn bè, họ bấm <b>📥 Nhập mã</b> là có môn giống hệt. Lần đầu vào trang sửa sẽ có hướng dẫn từng bước.</p>
     <div class="cuGrid" id="cuList"></div>
-    <div class="tools"><button class="btn" data-act="back">← Quay lại</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
+    <div class="tools"><button class="btn" data-act="back">← Quay lại</button><button class="btn blue" id="cuImport">📥 Nhập mã</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
   </div>
 </div>
 
@@ -705,6 +714,9 @@
   var STILL_TIME = 15, STILL_SPEED = 30;
   // the tallest a goal can be (beginner mode, a moving crossbar, a custom sport): its crossbar stays on the screen
   var GOAL_MAX = GROUND - 70;
+  // a moving crossbar (v4.3.1) comes down to MOVE_GAP above the head of a player standing up (he still walks in under
+  // it) and goes up to MOVE_UP times the goal's height, never higher than a player still gets to with a jump
+  var MOVE_GAP = 30, MOVE_UP = 1.08;
   // weather / disasters (scheduled by the game, simulated here)
   var TOR_R = 170, TOR_TOP = 300, STUN_TIME = 5, CRATER_TIME = 5, CRATER_R = 80, CRATER_D = 55;
 
@@ -744,8 +756,8 @@
       sky: ['#ffd9ec', '#fff6e8'], ground: '#62b84f', ground2: '#6dc35a', deco: 'grass',
       g: 2000, gBall: 1000, jump: 1050, legSpd: 15, mu: 0.9,
       ballR: 62, ballM: 0.75, ballE: 0.72, ballDrag: 0.15, ballRoll: 0.8, kickE: 0.7, lift: 0.6,
-      goalH: 700, goalD: 210 }, // v4.3: as tall for its ball as the ordinary goal is for its ball (330 high = 6.9
-      // balls; 6.9 giant balls would be 852, over the top of the screen: 700 is as high as fits with the crossbar on it)
+      goalH: 455, goalD: 210 }, // v4.3.1: 455 high (v4.3: 700, nearly up to the top of the screen) - a big goal for
+      // the big ball, but still one a player keeps the ball out of with a jump (he reaches about 410-450 up)
     { id: 'bomb', name: 'Bóng bom', icon: '💣', type: 'bomb', ball: 'bomb',
       sky: ['#ffd7c2', '#fff0e3'], ground: '#8d6e4f', ground2: '#977757', deco: 'dirt',
       g: 2000, gBall: 1500, jump: 1050, legSpd: 16, mu: 0.9,
@@ -766,6 +778,9 @@
   var SKY_DECOS = ['clouds', 'stars', 'beach', 'none'];
   var GEARS = ['none', 'band', 'cap', 'helmet', 'space'];
   var OBJ_KINDS = ['bar', 'round'], OBJ_MOVES = ['none', 'updown', 'leftright', 'spin'], MAX_OBJS = 12;
+  // (v4.3.1) the shape of a custom sport's ball: round, or a regular polygon of SHAPE_N sides (the star: its 5 tips),
+  // as much ball as a round one of the same size (the same area), lying on a side, tumbling over its corners
+  var BALL_SHAPES = ['round', 'square', 'triangle', 'pentagon', 'hexagon', 'star'], SHAPE_N = { square: 4, triangle: 3, pentagon: 5, hexagon: 6, star: 5 };
   // the things of each way of scoring a sport takes from its base when the base scores another way
   var TYPE_DIMS = { goal: { goalH: 330, goalD: 165 }, hoop: { rimH: 300, boardX: 150, rimFront: 320 }, posts: { barH: 175, postX: 125 },
     volley: { netH: 230, serveY: 45 }, bomb: {} };
@@ -776,7 +791,11 @@
     goalH: [150, GROUND - 70], goalD: [80, 400], rimH: [150, 520], boardX: [60, 260], rimFront: [200, 520], barH: [80, 480], postX: [60, 320],
     netH: [60, 450], serveY: [20, 300], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
   };
-  var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3] };
+  var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3], pe: [0, 1.5] };
+  // (v4.3.1) an object that bounces players (pb, how much: pe): only a real hit bounces (faster than P_BOUNCE_MIN px/s
+  // into it - standing or lying on it stays still), and nobody is sent off it faster than P_BOUNCE_MAX px/s (above 1 a
+  // player gains speed at every bounce)
+  var P_BOUNCE_MIN = 120, P_BOUNCE_MAX = 1500;
   function clampTo(v, lim, d) { v = typeof v === 'number' && isFinite(v) ? v : d; return v < lim[0] ? lim[0] : (v > lim[1] ? lim[1] : v); }
   function pick(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
   function hexCol(v, d) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d; }
@@ -787,6 +806,7 @@
     out.x = clampTo(o.x, L.x, W / 2); out.y = clampTo(o.y, L.y, GROUND - 200); out.len = clampTo(o.len, L.len, 200); out.r = clampTo(o.r, L.r, 12);
     out.ang = clampTo(o.ang, L.ang, 0); out.e = clampTo(o.e, L.e, 0.6); out.col = hexCol(o.col, '#8a6a4a');
     out.mir = o.mir !== false; out.pl = o.pl !== false; out.mv = pick(o.mv, OBJ_MOVES, 'none'); out.amp = clampTo(o.amp, L.amp, 80); out.spd = clampTo(o.spd, L.spd, 1);
+    out.pb = o.pb === true; out.pe = clampTo(o.pe, L.pe, 0.9); // (v4.3.1) players bounce off it, how much
     return out;
   }
   // a definition -> { def: the definition as kept (checked), map: the sport }
@@ -805,6 +825,7 @@
     d.crowd = def.crowd === undefined ? !!base.crowd : !!def.crowd; d.dark = def.dark === undefined ? !!base.dark : !!def.dark;
     d.gear = pick(def.gear, GEARS, base.gear || 'none');
     d.ball = pick(def.ball, BALL_LOOKS, base.ball); d.ballCol = hexCol(def.ballCol, '#ff7a3d');
+    d.shape = pick(def.shape, BALL_SHAPES, 'round');
     var dims = Object.assign({}, TYPE_DIMS.goal, TYPE_DIMS.hoop, TYPE_DIMS.posts, TYPE_DIMS.volley);
     for (k in LIMITS) {
       var dv = base[k] !== undefined ? base[k] : (dims[k] !== undefined ? dims[k] : (k === 'pScale' || k === 'itemEvery' || k === 'itemDur' ? 1 : 0));
@@ -819,10 +840,80 @@
     d.objs = (Array.isArray(def.objs) ? def.objs : []).slice(0, MAX_OBJS).map(cleanObj);
     var m = { id: d.id, name: d.name, icon: d.icon, custom: true, def: d, base: d.base, type: type, ball: d.ball, ballCol: d.ballCol,
       sky: [d.sky0, d.sky1], ground: d.ground, ground2: d.ground2, deco: d.deco, skyDeco: d.skyDeco, crowd: d.crowd, dark: d.dark, gear: d.gear, music: d.music,
-      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs };
+      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs, shape: d.shape };
     for (k in LIMITS) m[k] = d[k];
     return m;
   }
+  // ---- a custom sport as a code to send to someone (v4.3.1): typed / pasted on another device it makes the same
+  // sport. "BGP1." + every value of the definition (in the order of CODE_KEYS, without the names: shorter; all of
+  // them, not only what differs from the sport it starts from, so the code still makes the same sport after a game
+  // update changes that sport) as UTF-8 JSON in URL-safe base64 + "." + a 6-character check: a code cut short or
+  // mistyped is turned down instead of making something else. New things of a definition go at the END of these lists.
+  var CODE_TAG = 'BGP1', B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  var CODE_KEYS = ['base', 'type', 'name', 'icon', 'music', 'sky0', 'sky1', 'ground', 'ground2', 'deco', 'skyDeco', 'crowd', 'dark', 'gear',
+    'ball', 'ballCol', 'g', 'gBall', 'jump', 'legSpd', 'mu', 'ballR', 'ballM', 'ballE', 'ballDrag', 'ballRoll', 'kickE', 'lift', 'goalH', 'goalD',
+    'rimH', 'boardX', 'rimFront', 'barH', 'postX', 'netH', 'serveY', 'pScale', 'itemEvery', 'itemDur', 'solo', 'balls', 'items', 'objs', 'shape'];
+  var OBJ_CODE_KEYS = ['k', 'x', 'y', 'len', 'r', 'ang', 'e', 'col', 'mir', 'pl', 'mv', 'amp', 'spd', 'pb', 'pe'];
+  var CODE_BOOLS = { crowd: 1, dark: 1, solo: 1, mir: 1, pl: 1, pb: 1 }; // (as 1 / 0)
+  function utf8(s) {
+    var e = encodeURIComponent(s), b = [], i;
+    for (i = 0; i < e.length; i++) { if (e[i] === '%') { b.push(parseInt(e.substr(i + 1, 2), 16)); i += 2; } else b.push(e.charCodeAt(i)); }
+    return b;
+  }
+  function fromUtf8(b) { var s = ''; for (var i = 0; i < b.length; i++) s += '%' + (b[i] < 16 ? '0' : '') + b[i].toString(16); return decodeURIComponent(s); }
+  function toB64(b) {
+    var s = '', i, n;
+    for (i = 0; i < b.length; i += 3) {
+      n = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0);
+      s += B64[n >> 18 & 63] + B64[n >> 12 & 63] + (i + 1 < b.length ? B64[n >> 6 & 63] : '') + (i + 2 < b.length ? B64[n & 63] : '');
+    }
+    return s;
+  }
+  function fromB64(s) {
+    var b = [], i, j, n, c;
+    for (i = 0; i < s.length; i += 4) {
+      n = 0;
+      for (j = 0; j < 4; j++) { c = i + j < s.length ? B64.indexOf(s[i + j]) : 0; if (c < 0) throw new Error('bad code'); n = n * 64 + c; }
+      b.push(n >> 16 & 255); if (i + 2 < s.length) b.push(n >> 8 & 255); if (i + 3 < s.length) b.push(n & 255);
+    }
+    return b;
+  }
+  function codeSum(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ('000000' + ((h >>> 0) % 2176782336).toString(36)).slice(-6);
+  }
+  function packVal(k, v) { return CODE_BOOLS[k] ? (v ? 1 : 0) : v; }
+  function unpackVal(k, v) { return CODE_BOOLS[k] ? v === 1 || v === true : v; }
+  function shareCode(def) {
+    var d = normMap(def).def;
+    var arr = CODE_KEYS.map(function (k) {
+      return k === 'objs' ? d.objs.map(function (o) { return OBJ_CODE_KEYS.map(function (j) { return packVal(j, o[j]); }); }) : packVal(k, d[k]);
+    });
+    var data = toB64(utf8(JSON.stringify(arr)));
+    return CODE_TAG + '.' + data + '.' + codeSum(data);
+  }
+  // a code (spaces, line breaks and words around it don't matter) -> the sport's definition (checked; id 'c_custom':
+  // the one who adds it gives it its own), or null when it is not a whole, right code
+  function readCode(code) {
+    var m = /BGP1\.([A-Za-z0-9_-]+)\.([0-9a-z]{6})/.exec(String(code || '').replace(/\s+/g, ''));
+    if (!m || codeSum(m[1]) !== m[2]) return null;
+    var arr;
+    try { arr = JSON.parse(fromUtf8(fromB64(m[1]))); } catch (e) { return null; }
+    if (!Array.isArray(arr)) return null;
+    var o = {};
+    CODE_KEYS.forEach(function (k, i) {
+      if (i >= arr.length) return;
+      if (k !== 'objs') { o[k] = unpackVal(k, arr[i]); return; }
+      o.objs = (Array.isArray(arr[i]) ? arr[i] : []).map(function (a) {
+        var x = {};
+        if (Array.isArray(a)) OBJ_CODE_KEYS.forEach(function (j, n) { if (n < a.length) x[j] = unpackVal(j, a[n]); });
+        return x;
+      });
+    });
+    return normMap(o).def;
+  }
+
   // a custom sport becomes playable by its id (a newer definition of the same id replaces the older one)
   function registerMap(def) { var m = normMap(def); MAP_BY_ID[m.id] = m; return m; }
   function unregisterMap(id) { if (MAP_BY_ID[id] && MAP_BY_ID[id].custom) delete MAP_BY_ID[id]; }
@@ -913,7 +1004,15 @@
       // the ball is wide (with room to spare), whatever ball size the settings / beginner mode give
       var gd = Math.max(m.goalD, Math.round(2 * P.ballR + 70));
       A.goalH = A.goalH0 = gh; A.goalD = gd; A.moveGoal = !!mods.movingGoal;
-      var top = GROUND - gh;
+      if (A.moveGoal) {
+        // how high it rides: lowest a little above a player's head (and never too low for the ball), highest a little
+        // above the goal but no higher than the top of a player's head at the top of a jump plus a ball's radius (a
+        // ball under the crossbar is always one he can get to) - only a goal already taller than that stays as it is
+        var head = (BODY[HEAD][1] + BODY[HEAD][2]) * P.pscale, reach = head + P.jump * P.jump * P.pscale / (2 * P.g);
+        A.goalHi = Math.min(GOAL_MAX, Math.max(gh, Math.min(gh * MOVE_UP, reach + P.ballR)));
+        A.goalLo = Math.min(A.goalHi, Math.max(head + MOVE_GAP, 2 * P.ballR + 40));
+      }
+      var top = GROUND - (A.moveGoal ? movingGoalH(A, 0) : gh);
       A.goalTop = top;
       // crossbar slopes down towards the field so the ball never rests on it
       segs.push(seg(0, top - 20, gd, top, 7));
@@ -953,12 +1052,20 @@
     if (m.objs) m.objs.forEach(function (o) {
       for (var side = 0; side < (o.mir ? 2 : 1); side++) {
         var s0 = seg(0, 0, 0, 0, o.r);
-        s0.obj = true; s0.e = o.e; s0.pl = o.pl; s0.col = o.col; s0.vx = 0; s0.vy = 0; s0.w = 0; s0.cx = 0; s0.cy = 0;
+        s0.obj = true; s0.e = o.e; s0.pl = o.pl; s0.pe = o.pl && o.pb ? o.pe : 0; s0.col = o.col; s0.vx = 0; s0.vy = 0; s0.w = 0; s0.cx = 0; s0.cy = 0;
         A.objs.push({ o: o, side: side, s: s0 });
         segs.push(s0);
       }
     });
     placeObjs(A, 0);
+    // the ball's shape (once its size is final): sides, the radius of its corners, where the first corner is, how
+    // hard it is to turn (per unit of mass)
+    var sn = SHAPE_N[m.shape] || 0;
+    P.shapeN = sn; P.shape = sn ? m.shape : 'round';
+    P.shapeRc = sn ? P.ballR * Math.sqrt(2 * Math.PI / (sn * Math.sin(2 * Math.PI / sn))) : P.ballR;
+    P.shapeA0 = sn % 2 ? -Math.PI / 2 : -Math.PI / 2 + Math.PI / sn; // (a side at the bottom)
+    P.ballI = 0.35 * P.shapeRc * P.shapeRc;
+    if (sn) P.oval = false;
     return A;
   }
   // where the objects are at world time t (moving ones go up and down / left and right / turn round, each cycle 3 s at
@@ -998,8 +1105,8 @@
 
   function makeBall() {
     // outT: how long the ball has been out of play; stillT: how long it has been lying still untouched;
-    // touchT: world time of each team's last touch
-    return { x: W / 2, y: 200, vx: 0, vy: 0, ang: 0, spin: 0, outT: 0, stillT: 0, over: -1, lastBy: [-1, -1], touchT: [-1, -1],
+    // touchT: world time of each team's last touch; objT: world time of its last hit by an object of a custom sport
+    return { x: W / 2, y: 200, vx: 0, vy: 0, ang: 0, spin: 0, outT: 0, stillT: 0, over: -1, lastBy: [-1, -1], touchT: [-1, -1], objT: -1,
       prevX: W / 2, prevY: 200, touchGround: false, lastTeam: -1,
       lastKind: '', lastAng: 0, lastX: 0, lastPid: -1, lastAir: false, lastLeg: 0 };
   }
@@ -1033,7 +1140,7 @@
   function placeBall(b, x, y) {
     b.x = b.prevX = x; b.y = b.prevY = y; b.vx = 0; b.vy = 0; b.spin = 0; b.outT = 0; b.stillT = 0; b.over = -1;
     b.lastBy[0] = b.lastBy[1] = -1; b.touchT[0] = b.touchT[1] = -1; b.lastTeam = -1; b.lastKind = ''; b.lastPid = -1; b.lastAir = false; b.lastLeg = 0;
-    b.touchGround = false;
+    b.objT = -1; b.touchGround = false;
   }
 
   // how far from the middle each of two balls starts (and comes back): American football puts both in the middle,
@@ -1272,12 +1379,14 @@
     if (p.w > 16) p.w = 16; else if (p.w < -16) p.w = -16;
   }
 
-  function hitStatic(p, j, nx, ny, pen, e, mu, vt0) {
+  function hitStatic(p, j, nx, ny, pen, e, mu, vt0, vmin) {
     var r = p.rad[j];
     var cx = p.sx[j] - nx * r, cy = p.sy[j] - ny * r;
     var rx = cx - p.x, ry = cy - p.y;
     var vx = p.vx - p.w * ry + p.ex[j], vy = p.vy + p.w * rx + p.ey[j];
     var vn = vx * nx + vy * ny;
+    // (a bouncy object: only a real hit bounces, and never off faster than P_BOUNCE_MAX)
+    if (vmin && e > 0) e = -vn > vmin ? Math.min(e, P_BOUNCE_MAX / -vn) : 0;
     if (vn < 0) {
       var rn = rx * ny - ry * nx;
       var jn = -(1 + e) * vn / (p.invM + rn * rn * p.invI);
@@ -1348,7 +1457,8 @@
         var d2 = dx * dx + dy * dy;
         if (d2 < rr * rr && d2 > 1e-9) {
           var d = Math.sqrt(d2);
-          hitStatic(p, j, dx / d, dy / d, rr - d, 0, 0.6, 0);
+          if (s.pe > 0) hitStatic(p, j, dx / d, dy / d, rr - d, s.pe, 0.6, 0, P_BOUNCE_MIN); // (an object that bounces players)
+          else hitStatic(p, j, dx / d, dy / d, rr - d, 0, 0.6, 0);
         }
       }
     }
@@ -1482,8 +1592,95 @@
   function groundE(A, b) { return A.outX > 0 && (b.x < A.outX || b.x > W - A.outX) ? Math.min(A.outE, A.P.ballE) : A.P.ballE; }
 
   // ball vs world; `ev` is an events array or null, `w` (optional) adds power-up shields
+  // ---- a ball with corners (v4.3.1) ----
+  // how far it reaches from its centre in the direction (dx, dy); tmpS: the point that reaches there (from the centre;
+  // the middle of a side lying that way when its two corners are as far)
+  var tmpS = [0, 0], SHAPE_GRIP = 1.8, SHAPE_SETTLE = 4;
+  function reachTo(b, P, dx, dy) {
+    var n = P.shapeN, rc = P.shapeRc, a0 = b.ang + P.shapeA0, st = 2 * Math.PI / n, best = -1e9, i, a, h;
+    for (i = 0; i < n; i++) { a = a0 + i * st; h = (Math.cos(a) * dx + Math.sin(a) * dy) * rc; if (h > best) best = h; }
+    var sx = 0, sy = 0, cnt = 0, tol = rc * 0.03;
+    for (i = 0; i < n; i++) {
+      a = a0 + i * st; var vx = Math.cos(a) * rc, vy = Math.sin(a) * rc;
+      if (vx * dx + vy * dy > best - tol) { sx += vx; sy += vy; cnt++; }
+    }
+    tmpS[0] = sx / cnt; tmpS[1] = sy / cnt;
+    return best;
+  }
+  // a hit at the point (rx, ry) of the ball (from its centre) on a surface with the normal (nx, ny) moving at (svx,
+  // svy): bounce e, friction mu - it turns the ball (a corner landing first tips it over). Returns the speed it hit at
+  // (< 0), or 0 when it was not moving into it
+  function shapeHit(b, P, rx, ry, nx, ny, e, mu, svx, svy) {
+    var I = P.ballI, vx = b.vx - b.spin * ry - svx, vy = b.vy + b.spin * rx - svy, vn = vx * nx + vy * ny;
+    if (vn >= 0) return 0;
+    var rn = rx * ny - ry * nx, jn = -(1 + e) * vn / (1 + rn * rn / I);
+    b.vx += jn * nx; b.vy += jn * ny; b.spin += rn * jn / I;
+    var tx = -ny, ty = nx;
+    vx = b.vx - b.spin * ry - svx; vy = b.vy + b.spin * rx - svy;
+    var vt = vx * tx + vy * ty, rt = rx * ty - ry * tx, jt = -vt / (1 + rt * rt / I), lim = mu * jn;
+    if (jt > lim) jt = lim; else if (jt < -lim) jt = -lim;
+    b.vx += jt * tx; b.vy += jt * ty; b.spin += rt * jt / I;
+    return vn;
+  }
+  function ballStaticShaped(A, b, ev, first, w) {
+    var P = A.P, rc = P.shapeRc, h, pen, vn;
+    var cr = w && w.hz.craters.length ? groundAt(w.hz.craters, b.x, tmpG) : null;
+    var gy = GROUND, gk = 1, gnx = 0, gny = -1;
+    if (cr && cr[0] > 0) { gy = GROUND + cr[0]; gk = 1 / Math.sqrt(1 + cr[1] * cr[1]); gnx = cr[1] * gk; gny = -gk; }
+    h = reachTo(b, P, -gnx, -gny);
+    pen = h - (gy - b.y) * gk;
+    if (pen > 0) {
+      b.x += gnx * pen; b.y += gny * pen;
+      var rx = tmpS[0], ry = tmpS[1], vin = -((b.vx - b.spin * ry) * gnx + (b.vy + b.spin * rx) * gny);
+      // (the ground grips it hard enough that it tips over its corners rather than sliding along)
+      vn = shapeHit(b, P, rx, ry, gnx, gny, vin > 45 ? groundE(A, b) : 0, SHAPE_GRIP, 0, 0);
+      if (ev && -vn > 120) ev.push({ t: 'bounce', x: b.x + rx, y: gy, v: -vn });
+      b.touchGround = true;
+      if (first) {
+        b.vx -= b.vx * P.ballRoll * DT; b.spin -= b.spin * Math.min(1, SHAPE_SETTLE * DT);
+        // nearly still on the ground: it comes to lie flat on a side (no endless little rocking)
+        if (Math.abs(b.spin) < 1.5 && Math.abs(b.vx) < 40 && Math.abs(b.vy) < 40) {
+          var st = 2 * Math.PI / P.shapeN, off = b.ang - Math.round(b.ang / st) * st;
+          b.ang -= off * 0.15; b.spin *= 0.6; b.vx *= 0.9;
+        }
+      }
+    }
+    // the side walls and the sky
+    h = reachTo(b, P, -1, 0);
+    if (b.x - h < 0) { b.x = h; vn = shapeHit(b, P, tmpS[0], tmpS[1], 1, 0, 0.75, 0.2, 0, 0); if (ev && -vn > 150) ev.push({ t: 'wall', x: 0, y: b.y, v: -vn }); }
+    h = reachTo(b, P, 1, 0);
+    if (b.x + h > W) { b.x = W - h; vn = shapeHit(b, P, tmpS[0], tmpS[1], -1, 0, 0.75, 0.2, 0, 0); if (ev && -vn > 150) ev.push({ t: 'wall', x: W, y: b.y, v: -vn }); }
+    h = reachTo(b, P, 0, -1);
+    if (b.y - h < CEIL) { b.y = CEIL + h; shapeHit(b, P, tmpS[0], tmpS[1], 0, 1, 0.6, 0.2, 0, 0); }
+    // posts, crossbars, objects, shields: the ball reaches towards it as far as its shape does that way
+    var segs = A.segs, n = segs.length;
+    var s0 = w && w.fx.shield[0] > 0 ? A.shield[0] : null, s1 = w && w.fx.shield[1] > 0 ? A.shield[1] : null;
+    for (var k = 0; k < n + 2; k++) {
+      var s = k < n ? segs[k] : (k === n ? s0 : s1);
+      if (!s) continue;
+      closest(s, b.x, b.y, tmp2);
+      var dx = b.x - tmp2[0], dy = b.y - tmp2[1], d2 = dx * dx + dy * dy, rmax = rc + s.r;
+      if (d2 >= rmax * rmax || d2 < 1e-9) continue;
+      var d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
+      h = reachTo(b, P, -nx, -ny);
+      if (d >= h + s.r) continue;
+      b.x += nx * (h + s.r - d); b.y += ny * (h + s.r - d);
+      var cx = tmpS[0], cy = tmpS[1];
+      if (s.obj) {
+        var svx = s.vx - s.w * (tmp2[1] - s.cy), svy = s.vy + s.w * (tmp2[0] - s.cx);
+        vn = shapeHit(b, P, cx, cy, nx, ny, s.e, 0.1, svx, svy);
+        if (ev && vn < -150) ev.push({ t: 'obj', x: tmp2[0], y: tmp2[1], v: -vn, e: s.e });
+        if (w && vn < -40) b.objT = w.time;
+      } else {
+        vn = shapeHit(b, P, cx, cy, nx, ny, 0.6, 0.1, 0, 0);
+        if (ev && vn < -150) ev.push({ t: k < n ? 'post' : 'shield', x: tmp2[0], y: tmp2[1], v: -vn });
+      }
+    }
+  }
+
   function ballStatic(A, b, ev, first, w) {
     var P = A.P, R = P.ballR;
+    if (P.shapeN) { ballStaticShaped(A, b, ev, first, w); return; }
     var cr = w && w.hz.craters.length ? groundAt(w.hz.craters, b.x, tmpG) : null;
     if (cr && cr[0] > 0) {
       // inside a crater: bounce off (and roll down) its sloping floor
@@ -1534,6 +1731,8 @@
           var svx = s.vx - s.w * (tmp2[1] - s.cy), svy = s.vy + s.w * (tmp2[0] - s.cx), rvx = b.vx - svx, rvy = b.vy - svy, ovn = rvx * nx + rvy * ny;
           if (ovn < 0) {
             if (ev && ovn < -150) ev.push({ t: 'obj', x: tmp2[0], y: tmp2[1], v: -ovn, e: s.e });
+            // (a real hit, not the ball lying on it: a goal it goes on to is the object's, not a shot - v4.3.1)
+            if (w && ovn < -40) b.objT = w.time;
             b.vx -= (1 + s.e) * ovn * nx; b.vy -= (1 + s.e) * ovn * ny;
             var ovt = -rvx * ny + rvy * nx;
             b.vx -= -ny * ovt * 0.08; b.vy -= nx * ovt * 0.08;
@@ -1564,8 +1763,8 @@
   }
 
   function ballPlayer(w, b, bi, p, P) {
-    var R = P.ballR;
-    var dx = b.x - p.x, dy = b.y - p.y, lim = 125 * p.sc + R;
+    var R = P.ballR, Rm = P.shapeN ? P.shapeRc : R; // (a ball with corners: as far as it reaches towards each part)
+    var dx = b.x - p.x, dy = b.y - p.y, lim = 125 * p.sc + Rm;
     if (dx * dx + dy * dy > lim * lim) return;
     var kicking = p.legW > 3, popping = p.popT > 0;
     var boost = w.fx.kick[p.team] > 0 ? 1.55 : 1;
@@ -1575,11 +1774,12 @@
       // so balls lying near the feet are caught
       var lower = j < 2 || j >= NB;
       var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? POP_REACH : 0);
-      var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = R + p.rad[j] + reach;
+      var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = Rm + p.rad[j] + reach;
       var d2 = nx * nx + ny * ny;
       if (d2 >= rr * rr || d2 < 1e-9) continue;
       var d = Math.sqrt(d2);
       nx /= d; ny /= d;
+      if (P.shapeN) { rr = reachTo(b, P, -nx, -ny) + p.rad[j] + reach; if (d >= rr) continue; }
       var pen = rr - reach - d;
       var cx = p.sx[j] + nx * p.rad[j], cy = p.sy[j] + ny * p.rad[j];
       var rx = cx - p.x, ry = cy - p.y;
@@ -1630,7 +1830,7 @@
     if (t > 1) t = 1;
     var cx = hx + dx * t, cy = hy + dy * t;
     var nx = b.x - cx, ny = b.y - cy, d = Math.sqrt(nx * nx + ny * ny);
-    var rr = R + p.rad[NS - 1] + KICK_REACH;
+    var rr = (P.shapeN && d >= 1e-6 ? reachTo(b, P, -nx / d, -ny / d) : R) + p.rad[NS - 1] + KICK_REACH; // (a ball with corners: as far as it reaches that way)
     if (d >= rr || d < 1e-6) return;
     nx /= d; ny /= d;
     if (ny > -P.liftSin) { nx = p.f * P.liftCos; ny = -P.liftSin; }
@@ -1771,6 +1971,9 @@
     return stepPlayers(w, teamPress, iters);
   }
 
+  // the height of a moving crossbar at time t: from A.goalLo up to A.goalHi and back, about every 5.7 s
+  function movingGoalH(A, t) { return A.goalLo + (A.goalHi - A.goalLo) * (0.5 + 0.5 * Math.sin(t * 1.1)); }
+
   // one button per player (4-player modes); presses[i] drives w.players[i]
   function stepPlayers(w, presses, iters) {
     var A = w.arena, P = A.P, dt = DT, pl = w.players, fx = w.fx, i, j, p, b, bi, nIt = iters || ITERS;
@@ -1782,7 +1985,7 @@
     var qk = quakeLevel(hz);
     if (A.moveGoal) {
       // the crossbars ride up and down
-      var top = GROUND - Math.min(GOAL_MAX, A.goalH0 * (0.78 + 0.32 * Math.sin(w.time * 1.1)));
+      var top = GROUND - movingGoalH(A, w.time);
       A.goalTop = top;
       A.segs[0].y1 = A.segs[1].y1 = top - 20; A.segs[0].y2 = A.segs[1].y2 = top;
     }
@@ -1918,6 +2121,7 @@
     a.lastBy[0] = b.lastBy[0]; a.lastBy[1] = b.lastBy[1]; a.touchT[0] = b.touchT[0]; a.touchT[1] = b.touchT[1];
     a.prevX = b.prevX; a.prevY = b.prevY; a.touchGround = b.touchGround; a.lastTeam = b.lastTeam;
     a.lastKind = b.lastKind; a.lastAng = b.lastAng; a.lastX = b.lastX; a.lastPid = b.lastPid; a.lastAir = b.lastAir; a.lastLeg = b.lastLeg;
+    a.objT = b.objT;
   }
   function copyWorld(d, s) {
     d.time = s.time; d.arena = s.arena; d.settings = s.settings; d.seed = s.seed;
@@ -2245,7 +2449,7 @@
     HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
-    normMap: normMap, registerMap: registerMap, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
+    normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
     startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
@@ -2948,11 +3152,35 @@
         if (round) { for (var k = 1; k <= 2; k++) { c.beginPath(); c.arc(s.x1, s.y1, r * k / 3, 0, TAU); c.stroke(); } }
         else { c.setLineDash([Math.max(4, r * 0.6), Math.max(4, r * 0.6)]); line(c, s.x1, s.y1, s.x2 + 0.01, s.y2); c.setLineDash([]); }
       }
+      if (o.pb && o.pl) { // (v4.3.1) players bounce off it: a yellow zigzag spring along it
+        var zx = s.x2 - s.x1, zy = s.y2 - s.y1, zl = Math.sqrt(zx * zx + zy * zy), zn = Math.max(2, Math.round(zl / 22)), za = Math.max(3, r * 0.45), k2;
+        c.strokeStyle = '#ffd23f'; c.lineWidth = Math.max(2.5, r * 0.16); c.lineJoin = 'round'; c.beginPath();
+        if (round || zl < 1) { for (k2 = 0; k2 <= 16; k2++) { var an = k2 / 16 * TAU, rz = r * (k2 % 2 ? 0.55 : 0.8); c.lineTo(s.x1 + Math.cos(an) * rz, s.y1 + Math.sin(an) * rz); } }
+        else { var ux = zx / zl, uy = zy / zl; for (k2 = 0; k2 <= zn; k2++) { var f2 = k2 / zn, sg = k2 % 2 ? za : -za; c.lineTo(s.x1 + zx * f2 - uy * sg, s.y1 + zy * f2 + ux * sg); } }
+        c.stroke();
+      }
       if (o.mv !== 'none') { c.fillStyle = INK; circle(c, s.cx, s.cy, Math.min(5, r * 0.5)); c.fill(); }
       c.restore();
     }
     void t;
   }
+  // power-ups on the pitch, drawn the same in a match and in the editor's bot preview (v4.3.1):
+  // 🧲 magnet: faint pull lines from the ball to its holder, a magnet over him (under the players)
+  function magnet(c, w) {
+    if (!(w.fx.magnetT > 0) || w.fx.magnetId < 0) return;
+    var mp = w.players[w.fx.magnetId];
+    c.save(); c.setLineDash([10, 10]); c.strokeStyle = 'rgba(239,91,91,0.6)'; c.lineWidth = 4; line(c, mp.x, mp.y - 40, w.ball.x, w.ball.y); c.restore();
+    c.fillStyle = INK; emoji(c, '🧲', mp.x, mp.y - 150 * mp.sc, 34);
+  }
+  // 🍄 over a player made big (over everything)
+  function bigMarks(c, w) {
+    for (var i = 0; i < 4; i++) {
+      var p = w.players[i];
+      if (p.active && w.fx.big[i] > 0) { c.fillStyle = INK; emoji(c, '🍄', p.x, p.y - 170 * p.sc, 30); }
+    }
+  }
+  // the power-ups a side has now, as icons (🔥 🛡️ ❄️)
+  function powerIcons(w, t) { return (w.fx.kick[t] > 0 ? '🔥' : '') + (w.fx.shield[t] > 0 ? '🛡️' : '') + (w.fx.freeze[t] > 0 ? '❄️' : ''); }
   function shields(c, w, t) {
     var A = w.arena;
     for (var k = 0; k < 2; k++) {
@@ -3367,8 +3595,31 @@
     void t;
   }
   // extra: { skin, fuse: seconds or -1, t }
+  // (v4.3.1) a custom sport's ball with corners: the shape (as the engine has it: a side at the bottom at angle 0; the
+  // star: 5 tips) filled with the ball's own look, outlined
+  var SHAPE_N = { square: 4, triangle: 3, pentagon: 5, hexagon: 6, star: 5 };
+  var BALL_BASE = { soccer: '#ffffff', basket: '#f08a24', football: '#9a4d22', volley: '#ffffff', beach: '#ffffff', bomb: '#2b2b2b' };
+  function shapePath(shape, rc) {
+    var n = SHAPE_N[shape], p = new Path2D(), i, a;
+    if (shape === 'star') for (i = 0; i < 10; i++) { a = -Math.PI / 2 + i * Math.PI / 5; p.lineTo(Math.cos(a) * rc * (i % 2 ? 0.5 : 1), Math.sin(a) * rc * (i % 2 ? 0.5 : 1)); }
+    else { var a0 = n % 2 ? -Math.PI / 2 : -Math.PI / 2 + Math.PI / n; for (i = 0; i < n; i++) { a = a0 + i * TAU / n; p.lineTo(Math.cos(a) * rc, Math.sin(a) * rc); } }
+    p.closePath();
+    return p;
+  }
+  function shapedBall(c, b, type, R, extra) {
+    var rc = extra.rc || R, path = shapePath(extra.shape, rc), inner = {}, k;
+    for (k in extra) inner[k] = extra[k];
+    inner.shape = null;
+    c.save(); c.translate(b.x, b.y); c.rotate(b.ang);
+    c.fillStyle = type === 'plain' ? (extra.col || '#ff7a3d') : (BALL_BASE[type] || '#ffffff'); c.fill(path);
+    if (type !== 'bomb') { c.save(); c.clip(path); ball(c, { x: 0, y: 0, ang: 0 }, type, type === 'football' ? rc * 0.8 : rc * 1.02, inner); c.restore(); }
+    c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = INK; c.stroke(path);
+    c.restore();
+    if (type === 'bomb') ball(c, b, 'bomb', rc * 0.5, inner); // (its fuse and spark on a small round bomb in the middle)
+  }
   function ball(c, b, type, R, extra) {
     extra = extra || {};
+    if (extra.shape && SHAPE_N[extra.shape]) { shapedBall(c, b, type, R, extra); return; }
     c.save(); c.translate(b.x, b.y);
     if (type === 'football') {
       c.rotate(b.ang);
@@ -3553,7 +3804,7 @@
   window.BGDraw = {
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
-    background: background, structures: structures, shields: shields, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
+    background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
     craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog
   };
 })();
@@ -3950,8 +4201,9 @@
   var DT = E.DT;
   // raised whenever the game plays differently (physics, sports, bots): games of different versions do not play
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
-  // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports)
-  var VERSION = 4;
+  // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
+  // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object)
+  var VERSION = 5;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -3964,7 +4216,7 @@
   var PF = [['x'], ['y'], ['vx'], ['vy'], ['a'], ['w'], ['leg'], ['legW'], ['phase'], ['prev', 1], ['press', 1], ['gT'], ['cT'],
     ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
   var BF = [['x'], ['y'], ['vx'], ['vy'], ['ang'], ['spin'], ['outT'], ['stillT'], ['over'], ['prevX'], ['prevY'], ['touchGround', 1],
-    ['lastTeam'], ['lastAng'], ['lastX'], ['lastPid'], ['lastAir', 1], ['lastLeg']];
+    ['lastTeam'], ['lastAng'], ['lastX'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
   function n01(v) { return v ? 1 : 0; }
 
   // the whole state of a world (what the next steps depend on) as an array of doubles
@@ -4619,12 +4871,16 @@
 
   // ---------- drawing a sport (the editor's picture, the cards of the list) ----------
   var TEAM = [{ main: '#ef5b5b', dark: '#c63e44' }, { main: '#3fb4ea', dark: '#2387bd' }];
-  function look(i, p, map) {
-    return { col: TEAM[p.team], hat: 'none', hair: 'default', shirt: 'plain', num: p.role + 1, face: p.press ? 'effort' : 'normal', armT: p.press ? 1 : 0,
-      hairCol: i % 2 ? '#5b3a1f' : INK, mapId: map.id, gear: map.gear };
+  function look(i, p, map, w) {
+    var frozen = w.fx.freeze[p.team] > 0; // (❄️ frozen: in ice, cold face - as in a match)
+    return { col: TEAM[p.team], hat: 'none', hair: 'default', shirt: 'plain', num: p.role + 1, face: frozen ? 'cold' : (p.press ? 'effort' : 'normal'), frozen: frozen,
+      armT: p.press ? 1 : 0, hairCol: i % 2 ? '#5b3a1f' : INK, mapId: map.id, gear: map.gear };
   }
-  // the whole pitch fitted into a canvas of cw x ch pixels; returns the fit (to turn a touch into a place on the pitch)
-  function drawScene(c, cw, ch, w, t, sel) {
+  // the whole pitch fitted into a canvas of cw x ch pixels; returns the fit (to turn a touch into a place on the pitch).
+  // live (the bots playing it): { trails, note, noteT } - the power-ups show as in a match (v4.3.1): 🛡️ the shield over
+  // the goal, ❄️ the frozen side in ice, 🔥 the ball's fire trail, 🧲 the magnet's pull, 🍄 over a big player, each
+  // side's power-ups in its top corner and who picked up what
+  function drawScene(c, cw, ch, w, t, sel, live) {
     var A = w.arena, m = A.map, s = Math.min(cw / W, ch / H), ox = (cw - W * s) / 2, oy = (ch - H * s) / 2, i;
     c.setTransform(1, 0, 0, 1, 0, 0);
     var g = c.createLinearGradient(0, 0, 0, oy + GROUND * s);
@@ -4635,12 +4891,23 @@
     D.structures(c, A, 'back', function (side) { return TEAM[1 - side]; });
     E.placeObjs(A, w.time);
     D.objects(c, A, t, sel);
+    D.shields(c, w, t);
     c.fillStyle = 'rgba(0,0,0,0.16)';
     for (i = 0; i < 4; i++) { var p = w.players[i]; if (p.active) { c.beginPath(); c.ellipse(p.x, GROUND + 3, 32 * p.sc, 7 * p.sc, 0, 0, D.TAU); c.fill(); } }
     D.item(c, w.item, t);
-    for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], look(i, w.players[i], m));
-    for (i = 0; i < w.balls.length; i++) D.ball(c, w.balls[i], m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t });
+    D.magnet(c, w);
+    for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], look(i, w.players[i], m, w));
+    for (i = 0; i < w.balls.length; i++) {
+      var b = w.balls[i];
+      if (live) D.trail(c, live.trails[i] || [], A.P.ballR, w.fx.kick[b.lastTeam] > 0);
+      D.ball(c, b, m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t, shape: A.P.shape, rc: A.P.shapeRc });
+    }
     D.structures(c, A, 'front', function (side) { return TEAM[1 - side]; });
+    D.bigMarks(c, w);
+    if (live) {
+      for (i = 0; i < 2; i++) { var ic = D.powerIcons(w, i); if (ic) { c.fillStyle = INK; D.emoji(c, ic, i ? W - 130 : 130, 70, 52); } }
+      if (live.noteT > 0 && live.note) D.textOutlined(c, live.note, W / 2, 150, 62, '#ffd23f', INK);
+    }
     return { s: s, ox: ox, oy: oy };
   }
   function previewWorld(def) {
@@ -4672,7 +4939,7 @@
       card.appendChild(el('div', 'hint', TYPE_TXT[d.type] + ' · từ ' + E.MAP_BY_ID[d.base].icon + ' ' + E.MAP_BY_ID[d.base].name + (d.objs.length ? ' · ' + d.objs.length + ' đồ vật' : '')));
       var acts = el('div', 'cuActs');
       [['✏️ Sửa', function () { openEditor(copy(d), false); }], ['▶ Chơi thử', function () { HK.startTest(d.id); }],
-        ['📄 Nhân bản', function () { duplicate(d); }], ['🗑️ Xoá', function () { remove(d); }]].forEach(function (x) {
+        ['🔗 Mã', function () { showCode(d); }], ['📄 Nhân bản', function () { duplicate(d); }], ['🗑️ Xoá', function () { remove(d); }]].forEach(function (x) {
         var b = el('button', 'chip', x[0]); b.addEventListener('click', function (e) { e.stopPropagation(); click(); x[1](); }); acts.appendChild(b);
       });
       card.appendChild(acts);
@@ -4718,10 +4985,82 @@
     });
   }
 
+  // ---------- share codes (v4.3.1): a sport of one's own sent to someone as a code ----------
+  function copyText(t, box) {
+    var ok = function () { HK.toast('📋 Đã chép mã – dán vào tin nhắn để gửi cho bạn bè'); };
+    var byHand = function () {
+      try { box.focus(); box.select(); box.setSelectionRange(0, t.length); if (document.execCommand('copy')) { ok(); return; } } catch (e) { /* not allowed */ }
+      HK.toast('Giữ ngón tay vào ô mã để chép');
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, byHand); else byHand(); } catch (e) { byHand(); }
+  }
+  // fromHistory: the code of a sport as it was in a match of the history (v4.3.1) - it can be added to one's sports again
+  function showCode(d, fromHistory) {
+    var code = E.shareCode(d), body = el('div', 'cuCodeBox'), box = el('textarea', 'cuCode'), acts = el('div', 'cuActs');
+    body.appendChild(el('p', '', fromHistory ? 'Môn "' + d.icon + ' ' + d.name + '" đúng như lúc đá trận này (kể cả khi môn đã bị sửa hay xoá). Chép mã để gửi cho bạn bè (họ vào 🛠️ TỰ TẠO MÔN → 📥 Nhập mã), hay thêm lại vào môn của bạn.' :
+      'Gửi mã này cho bạn bè: họ vào 🛠️ TỰ TẠO MÔN → 📥 Nhập mã rồi dán vào là có môn "' + d.icon + ' ' + d.name + '" giống hệt của bạn.'));
+    box.id = 'cuCodeText'; box.readOnly = true; box.value = code; box.rows = 4; box.spellcheck = false;
+    box.addEventListener('focus', function () { try { box.select(); } catch (e) { /* old browsers */ } });
+    body.appendChild(box);
+    var cp = el('button', 'btn green', '📋 Chép mã');
+    cp.addEventListener('click', function () { click(); copyText(code, box); });
+    acts.appendChild(cp);
+    if (fromHistory) {
+      var ad = el('button', 'btn blue', '📥 Thêm vào môn của tôi');
+      ad.id = 'cuCodeAdd';
+      ad.addEventListener('click', function () {
+        click();
+        var got = addSport(copy(d));
+        var c = document.querySelector('#dlgBtns .btn'); if (c) c.click();
+        HK.toast(got.added ? '📥 Đã thêm môn "' + got.d.icon + ' ' + got.d.name + '" – có trong 🛠️ TỰ TẠO MÔN và danh sách môn khi tạo trận (dấu ✏️)' : 'Bạn đã có môn này rồi: ' + got.d.icon + ' ' + got.d.name);
+      });
+      acts.appendChild(ad);
+    }
+    if (navigator.share) {
+      var sh = el('button', 'btn blue', '📤 Gửi');
+      sh.addEventListener('click', function () { click(); try { navigator.share({ title: d.name, text: code }).catch(function () { /* closed */ }); } catch (e) { copyText(code, box); } });
+      acts.appendChild(sh);
+    }
+    body.appendChild(acts);
+    body.appendChild(el('p', 'hint', 'Mã có cả tên, sân, bóng, người, đồ vật, vật phẩm của môn. Sửa môn xong thì mã cũng đổi – gửi lại mã mới.'));
+    HK.dialog('🔗 Mã môn ' + d.icon + ' ' + d.name, body, [['Đóng', null]], null);
+  }
+  // a sport from a code added to one's own (with an id of its own), unless one has the very same sport already:
+  // { added, d: the sport added / the one one has }
+  function addSport(d) {
+    var same = list.filter(function (x) { var a = copy(x); a.id = d.id; return JSON.stringify(a) === JSON.stringify(d); })[0];
+    if (same) return { added: false, d: same };
+    d.id = newId(); d = E.normMap(d).def;
+    list.push(d); saveAll(); E.registerMap(d); if (HK.added) HK.added(d.id);
+    return { added: true, d: d };
+  }
+  function importCode() {
+    var body = el('div', 'cuCodeBox'), box = el('textarea', 'cuCode'), err = el('div', 'cuErr'), acts = el('div', 'cuActs');
+    body.appendChild(el('p', '', 'Dán mã môn bạn bè gửi vào đây (mã bắt đầu bằng BGP1.):'));
+    box.id = 'cuImportText'; box.rows = 4; box.spellcheck = false; box.placeholder = 'BGP1.…';
+    box.addEventListener('input', function () { err.textContent = ''; });
+    body.appendChild(box); body.appendChild(err);
+    var go = el('button', 'btn green', '📥 Thêm môn');
+    go.id = 'cuImportGo';
+    go.addEventListener('click', function () {
+      click();
+      var d = E.readCode(box.value);
+      if (!d) { err.textContent = box.value.trim() ? 'Mã không đúng hoặc bị thiếu – chép lại cả mã (từ BGP1. tới hết).' : 'Dán mã vào ô trên trước nhé.'; return; }
+      var got = addSport(d);
+      if (!got.added) { err.textContent = 'Bạn đã có môn này rồi: ' + got.d.icon + ' ' + got.d.name + '.'; return; }
+      d = got.d;
+      var c = document.querySelector('#dlgBtns .btn'); if (c) c.click();
+      buildList(); HK.toast('📥 Đã thêm môn "' + d.icon + ' ' + d.name + '" – có trong danh sách môn khi tạo trận (dấu ✏️)');
+    });
+    acts.appendChild(go); body.appendChild(acts);
+    HK.dialog('📥 Nhập mã môn', body, [['Huỷ', null]], null);
+    setTimeout(function () { try { box.focus(); } catch (e) { /* no keyboard */ } }, 60);
+  }
+
   // ---------- the editor ----------
   // cur: { def: the sport being edited, saved: its saved version (JSON) or '' for a new one, sec, sel: the object
   //        being edited (index) }
-  var cur = null, pv = { w: null, live: false, bots: null, t0: 0, fit: null, drag: null, raf: 0 };
+  var cur = null, pv = { w: null, live: false, bots: null, fx: { trails: [[], []], note: '', noteT: 0 }, t0: 0, fit: null, drag: null, raf: 0 };
   var TYPE_TXT = { goal: '🥅 Khung thành', hoop: '🏀 Rổ', posts: '🏈 Cột dọc', volley: '🏐 Lưới', bomb: '💣 Bom' };
   // what each section is for (shown under the picture)
   var SEC_HELP = {
@@ -4739,7 +5078,8 @@
   };
   var SECTIONS = [['gen', '📋 Chung'], ['field', '🏟️ Sân'], ['goal', ''], ['ball', '⚽ Bóng'], ['people', '🏃 Người'], ['objs', '🧱 Đồ vật'], ['items', '🎁 Vật phẩm']];
   function openEditor(def, isNew) {
-    cur = { def: E.normMap(def).def, saved: isNew ? '' : JSON.stringify(E.normMap(def).def), sec: 'gen', sel: -1 };
+    cur = { def: E.normMap(def).def, saved: isNew ? '' : JSON.stringify(E.normMap(def).def), sec: 'gen', sel: -1, orig: new Map() };
+    cur.def.objs.forEach(keepOrig);
     pv.live = false; pv.bots = null;
     HK.show('editor');
     buildEditor();
@@ -4747,6 +5087,9 @@
     startLoop();
     if (!Meta.D.edTour) setTimeout(function () { if (HK && cur && !tour) startTour(); }, 350);
   }
+  // (v4.3.1) every object's settings as they were before this editing - as saved, or as it was put on the pitch (➕ / 📄
+  // Nhân bản): its ↺ buttons put them back (cur.orig: object -> those settings)
+  function keepOrig(o) { cur.orig.set(o, copy(E.normMap({ objs: [o] }).def.objs[0])); }
   function dirty() { return !cur.saved || cur.saved !== JSON.stringify(E.normMap(cur.def).def); }
   function baseDef() { return E.normMap({ id: cur.def.id, base: cur.def.base, type: cur.def.type }).def; }
   // the sport being edited, checked (every value into its range) in place: the settings on screen keep editing the
@@ -4837,9 +5180,11 @@
         { t: 'info', text: '💣 Bom đếm ngược rồi nổ: nổ bên sân ai thì người đó thua ván. Số giây trước khi nổ chỉnh ở màn tạo trận (💣 Bom nổ sau…). Vạch giữa sân không ai qua được.' }
       ],
       ball: [
-        { k: 'ball', t: 'seg', label: 'Hình quả bóng', opts: [['soccer', '⚽ Bóng đá'], ['basket', '🏀 Bóng rổ'], ['football', '🏈 Bầu dục'], ['volley', '🏐 Bóng chuyền'], ['beach', '🎈 Bóng bãi biển'], ['bomb', '💣 Quả bom'], ['plain', '🔵 Một màu']],
+        { k: 'ball', t: 'seg', label: 'Kiểu quả bóng', opts: [['soccer', '⚽ Bóng đá'], ['basket', '🏀 Bóng rổ'], ['football', '🏈 Bầu dục'], ['volley', '🏐 Bóng chuyền'], ['beach', '🎈 Bóng bãi biển'], ['bomb', '💣 Quả bom'], ['plain', '🔵 Một màu']],
           hint: 'Bóng đá đổi được kiểu trong 🛒 Cửa hàng. 🏈 Bầu dục nảy lệch, khó đoán.' },
         { k: 'ballCol', t: 'color', label: 'Màu quả bóng', show: d.ball === 'plain', hint: 'Màu của quả bóng một màu.' },
+        { k: 'shape', t: 'seg', label: 'Hình dạng quả bóng', opts: [['round', '⚪ Tròn'], ['square', '🟥 Vuông'], ['triangle', '🔺 Tam giác'], ['pentagon', '⬟ Ngũ giác'], ['hexagon', '⬢ Lục giác'], ['star', '⭐ Ngôi sao']],
+          hint: 'Bóng có góc nằm yên trên một cạnh, lăn lộc cộc qua từng góc rồi dừng nhanh, rơi xuống bằng góc thì nảy lệch và xoay. To bằng bóng tròn cùng cỡ (cùng diện tích).' },
         { k: 'ballR', t: 'range', label: 'Cỡ bóng (bán kính)', min: 10, max: 90, step: 1, fmt: px, hint: 'Bóng đá thường là 24, bóng khổng lồ 62. Ở môn có khung thành bóng không to quá nửa chiều cao khung.' },
         { k: 'balls', t: 'seg', label: 'Số quả bóng', opts: [[1, '1 quả'], [2, '✌️ 2 quả']], show: t !== 'bomb', hint: 'Luôn có 2 quả bóng cùng lúc (quả nào vào cũng được điểm).' },
         { k: 'ballM', t: 'range', label: 'Độ nặng', min: 0.2, max: 3, step: 0.05, fmt: n2, hint: 'Nặng: sút đi chậm hơn và hất người mạnh hơn. Nhẹ: bay vèo đi.' },
@@ -4886,7 +5231,7 @@
     }
   }
   // one setting: its name and value, the control, a small ↺ (back to the base sport's value), and what it does (ⓘ)
-  function field(f, obj, base, onChange) {
+  function field(f, obj, base, onChange, resetTitle) {
     var row = el('div', 'ef'), top = el('div', 'efTop'), lab = el('span', 'efLab', f.label || ''), val = el('span', 'efVal');
     top.appendChild(lab); top.appendChild(val);
     var get = function () { var v = obj[f.k]; return f.get ? f.get(v) : v; };
@@ -4894,7 +5239,7 @@
     var showVal = function () { if (f.t === 'range') val.textContent = f.fmt ? f.fmt(get()) : String(get()); };
     if (f.k && base && f.t !== 'text' && f.t !== 'emoji' && f.t !== 'info' && f.k !== 'type' && base[f.k] !== undefined) {
       var rs = el('button', 'efReset', '↺');
-      rs.title = 'Về như môn gốc';
+      rs.title = resetTitle || 'Về như môn gốc';
       rs.addEventListener('click', function () { click(); obj[f.k] = copy(base[f.k]); onChange(); buildFields(); });
       top.appendChild(rs);
     }
@@ -4955,8 +5300,10 @@
           click();
           chooseBase('🔁 Làm lại theo môn khác').then(function (b) {
             if (!b) return;
-            var keep = { id: cur.def.id, base: b, name: cur.def.name, icon: cur.def.icon, objs: cur.def.objs };
-            cur.def = E.normMap(keep).def; changed(true); buildEditor();
+            var keep = { id: cur.def.id, base: b, name: cur.def.name, icon: cur.def.icon, objs: cur.def.objs }, old = cur.def.objs;
+            cur.def = E.normMap(keep).def;
+            cur.def.objs.forEach(function (o, i) { var g = cur.orig.get(old[i]); if (g) cur.orig.set(o, g); else keepOrig(o); });
+            changed(true); buildEditor();
           });
         });
         ctl.appendChild(cb2);
@@ -4965,6 +5312,7 @@
         ctl = el('div', 'efInfo', f.text);
         break;
     }
+    if (f.t === 'toggle' && rs) { var tr = el('div', 'efTogRow'); tr.appendChild(ctl); tr.appendChild(rs); ctl = tr; } // (an on / off one: its ↺ beside it)
     row.appendChild(ctl);
     if (f.hint) row.appendChild(el('div', 'efHint', 'ⓘ ' + f.hint));
     showVal();
@@ -5036,6 +5384,9 @@
       { k: 'col', t: 'color', label: 'Màu', hint: 'Chỉ để nhìn.' },
       { k: 'mir', t: 'toggle', label: '🪞 Đối xứng 2 bên sân', hint: 'Có thêm 1 cái giống hệt ở nửa sân bên kia (cho công bằng). Tắt: chỉ có đúng 1 cái.' },
       { k: 'pl', t: 'toggle', label: '🧍 Chặn cả người', hint: 'Bật: người cũng va vào, đứng lên được. Tắt: chỉ bóng va vào, người đi xuyên qua (vẽ hơi mờ).' },
+      { k: 'pb', t: 'toggle', label: '🤸 Người chạm vào thì nảy', show: o.pl, hint: 'Bật: người lao / rơi vào nó thì bị bật ra (như bóng), có lò xo vàng vẽ trên nó. Đứng hay nằm yên trên nó thì không nảy.' },
+      { k: 'pe', t: 'range', label: 'Độ nảy của người', min: 0, max: 1.5, step: 0.05, fmt: n2, show: o.pl && o.pb,
+        hint: '0 = không nảy, 1 = bật ra nhanh bằng lúc lao vào, trên 1 = còn nhanh hơn (mỗi lần nảy cao hơn, tối đa như một cú nhảy rất mạnh).' },
       { k: 'mv', t: 'seg', label: 'Chuyển động', opts: [['none', '⏸ Đứng yên'], ['updown', '↕️ Lên xuống'], ['leftright', '↔️ Qua lại'], ['spin', '🔄 Xoay tròn']], hint: 'Đồ vật tự di chuyển trong lúc đá (bóng chạm vào thì bị đẩy theo).' },
       { k: 'amp', t: 'range', label: 'Đi xa bao nhiêu', min: 0, max: 400, step: 5, fmt: px, show: o.mv === 'updown' || o.mv === 'leftright', hint: 'Từ chỗ đặt đi lên / sang mỗi phía bao xa.' },
       { k: 'spd', t: 'range', label: 'Tốc độ', min: 0.1, max: 3, step: 0.05, fmt: x2, show: o.mv !== 'none', hint: '×1 = mỗi vòng 3 giây.' }
@@ -5051,7 +5402,7 @@
       b.addEventListener('click', function () {
         click();
         var o = Object.assign({ mir: true, pl: true, mv: 'none', amp: 80, spd: 1 }, copy(p[1]));
-        d.objs.push(o); cur.sel = d.objs.length - 1; changed(true);
+        d.objs.push(o); keepOrig(o); cur.sel = d.objs.length - 1; changed(true);
       });
       add.appendChild(b);
     });
@@ -5072,17 +5423,34 @@
     head.appendChild(el('b', '', 'Đang sửa đồ vật ' + (cur.sel + 1)));
     var dup = el('button', 'chip', '📄 Nhân bản'), del = el('button', 'chip', '🗑️ Xoá');
     dup.disabled = d.objs.length >= E.MAX_OBJS;
-    dup.addEventListener('click', function () { click(); var n = copy(o); n.x = Math.min(W, n.x + 60); d.objs.push(n); cur.sel = d.objs.length - 1; changed(true); });
+    dup.addEventListener('click', function () { click(); var n = copy(o); n.x = Math.min(W, n.x + 60); d.objs.push(n); keepOrig(n); cur.sel = d.objs.length - 1; changed(true); });
     del.addEventListener('click', function () { click(); d.objs.splice(cur.sel, 1); cur.sel = -1; changed(true); });
     head.appendChild(dup); head.appendChild(del);
     box.appendChild(head);
-    objFields(o).forEach(function (f) { if (f.show !== false) box.appendChild(field(f, o, null, function () { changed(f.k === 'k' || f.k === 'mv'); })); });
+    // each setting with its ↺ (back to how it was: as saved, or as it was put on the pitch), as in the other sections
+    if (!cur.orig.get(o)) keepOrig(o);
+    var og = cur.orig.get(o), fields = objFields(o);
+    fields.forEach(function (f) { if (f.show !== false) box.appendChild(field(f, o, og, function () { changed(f.k === 'k' || f.k === 'mv'); }, 'Về như cũ')); });
+    var r = el('button', 'btn edReset', '↺ Cả đồ vật này về như cũ');
+    r.addEventListener('click', function () { click(); Object.assign(o, copy(og)); changed(true); });
+    box.appendChild(r);
   }
 
   // --- the picture: drawn all the time while the editor is open (moving objects move, bots play when asked) ---
   function startLive() {
     pv.bots = [new E.Bot(0, 'easy', 11), new E.Bot(1, 'easy', 12)];
     pv.w = previewWorld(cur.def);
+    pv.w.events = []; // (who picks up which power-up)
+    pv.fx = { trails: [[], []], note: '', noteT: 0 };
+  }
+  // the bots' match in the preview: power-ups picked up are written over the pitch for a moment, as in a match
+  var SIDE = ['Đỏ', 'Xanh'];
+  function liveEvents(w) {
+    for (var i = 0; i < w.events.length; i++) {
+      var e = w.events[i], info = e.t === 'pickup' && E.ITEMS[e.type];
+      if (info) { pv.fx.note = info.icon + ' ' + SIDE[w.players[e.id] ? w.players[e.id].team : 0] + ': ' + info.name + '!'; pv.fx.noteT = 1.4; }
+    }
+    w.events.length = 0;
   }
   function startLoop() {
     if (pv.raf) return;
@@ -5095,12 +5463,15 @@
       if (pv.live && pv.bots) {
         for (var n = Math.round(dt / E.DT); n > 0; n--) {
           var sc = E.step(w, pv.bots[0].update(w), pv.bots[1].update(w));
-          if (sc >= 0) { E.resetRound(w, 1 - sc); pv.bots[0].reset(); pv.bots[1].reset(); }
+          liveEvents(w);
+          if (sc >= 0) { E.resetRound(w, 1 - sc); pv.bots[0].reset(); pv.bots[1].reset(); pv.fx.trails = [[], []]; }
         }
+        for (var bi = 0; bi < w.balls.length && bi < 2; bi++) { var tr = pv.fx.trails[bi]; tr.push(w.balls[bi].x, w.balls[bi].y); if (tr.length > 20) tr.splice(0, 2); }
+        if (pv.fx.noteT > 0) pv.fx.noteT -= dt;
       } else if (!pv.drag) w.time += dt; // (moving objects keep moving)
       var cv = $('edCv'), g = canvasFor(cv);
       // (the object being edited: outlined in yellow)
-      pv.fit = drawScene(g.c, g.cw, g.ch, w, now / 1000, cur.sec === 'objs' && cur.sel >= 0 ? w.arena.map.objs[cur.sel] || null : null);
+      pv.fit = drawScene(g.c, g.cw, g.ch, w, now / 1000, cur.sec === 'objs' && cur.sel >= 0 ? w.arena.map.objs[cur.sel] || null : null, pv.live && pv.bots ? pv.fx : null);
       pv.fit.dpr = g.dpr;
     };
     pv.raf = requestAnimationFrame(tick);
@@ -5232,6 +5603,7 @@
   function init(hooks) {
     HK = hooks;
     $('cuNew').addEventListener('click', function () { click(); createNew(); });
+    $('cuImport').addEventListener('click', function () { click(); importCode(); });
     $('edBack').addEventListener('click', function () { click(); back(); });
     $('edSave').addEventListener('click', function () { click(); save(false); });
     $('edTest').addEventListener('click', function () { click(); test(); });
@@ -5248,6 +5620,7 @@
     ids: function () { return list.map(function (d) { return d.id; }); },
     defs: function () { return list.slice(); },
     open: openList,
+    showCode: showCode, // (the history: a custom sport's code as it was in a match)
     back: back,
     // back from a test match: the editor as it was (or the list when nothing was being edited)
     backFromTest: function () { if (cur) { HK.show('editor'); buildEditor(); rebuild(); startLoop(); } else openList(); },
@@ -5256,7 +5629,7 @@
     tourOn: function () { return !!tour; },
     tourClose: closeTour,
     // (for the tests)
-    _state: function () { return cur; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _drawScene: drawScene
+    _state: function () { return cur; }, _preview: function () { return pv; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _drawScene: drawScene
   };
 })();
 
@@ -6095,10 +6468,17 @@
   }
 
   // ---------- scoring ----------
+  var OBJ_IN = { goal: ' vào lưới', hoop: ' vào rổ', posts: ' bay qua cột', volley: '' };
   function commentary(w, team) {
     var A = w.arena, b = w.balls[w.scoreBall] || w.ball, word = SCORE_WORDS[A.type], sub = '';
     if (A.type === 'bomb') { return { word: word, sub: 'Bom nổ bên sân ' + (team === 0 ? 'phải' : 'trái') + '!' }; }
-    var own = b.lastTeam >= 0 && b.lastTeam !== team;
+    // (v4.3.1) the ball went in off an object of a custom sport after anybody's last touch, or nobody touched it at
+    // all: no shot of anybody's ("SÚT XA SIÊU PHẨM!" was called for a ball pushed in by a moving bar nobody had kicked:
+    // the last touch's place was then the edge of the pitch)
+    var last = Math.max(b.touchT[0], b.touchT[1]);
+    if (b.objT > last) return { word: 'ĐỒ VẬT GHI!', sub: last < 0 ? 'Không ai chạm bóng – đồ vật tự đưa vào! 🧱' : 'Bóng dội đồ vật' + OBJ_IN[A.type] + '! 🧱' };
+    if (b.lastTeam < 0) return { word: word, sub: '' };
+    var own = b.lastTeam !== team;
     if (own && A.type !== 'volley') return { word: 'PHẢN LƯỚI!', sub: 'Ôi không, đưa bóng vào lưới nhà!' };
     var goalX = team === 0 ? W : 0, far = Math.abs(goalX - b.lastX) > 900;
     if (E.isBicycle(b, team)) sub = 'XE ĐẠP CHỔNG NGƯỢC! 🚲';
@@ -6215,8 +6595,9 @@
     // what everybody wore (the history shows the match in its own colours)
     if (G.looks) { r.side = G.looks.side.map(function (c) { return { main: c.main, dark: c.dark }; }); r.cols = G.looks.p.map(function (x) { return { main: x.col.main, dark: x.col.dark }; }); }
     if (mode === 'team4' && G.looks && G.looks.teamNames) r.teamNames = G.looks.teamNames.slice();
-    // custom sports: their icon and name (shown even after the sport is deleted)
-    r.maps.forEach(function (id) { var m = E.MAP_BY_ID[id]; if (m && m.custom) { r.mapInfo = r.mapInfo || {}; r.mapInfo[id] = { icon: m.icon, name: m.name }; } });
+    // custom sports: their icon and name (shown even after the sport is deleted) and (v4.3.1) their share code, as
+    // they were in this match: the sport can be had again from the history, even after it is changed or deleted
+    r.maps.forEach(function (id) { var m = E.MAP_BY_ID[id]; if (m && m.custom) { r.mapInfo = r.mapInfo || {}; r.mapInfo[id] = { icon: m.icon, name: m.name, code: E.shareCode(m.def) }; } });
     if (G.cfg.test) r.test = true;
     if (mode === 'bot') r.level = G.cfg.level;
     else if (G.bots.some(Boolean)) {
@@ -8206,9 +8587,16 @@
     }
     main.addEventListener('click', function () { if (hOpen[r.id]) delete hOpen[r.id]; else hOpen[r.id] = true; Snd.click(); buildHistory(); });
     card.appendChild(main);
-    if (has && !hSel) {
+    // (v4.3.1) a custom sport of the match: 🔗 its code as it was then (a match from before v4.3.1: the sport as it is
+    // now, while it is still there)
+    var codes = [];
+    (r.maps || []).forEach(function (id) {
+      var info = r.mapInfo && r.mapInfo[id], now = E.MAP_BY_ID[id], code = info && info.code ? info.code : (now && now.custom ? E.shareCode(now.def) : '');
+      if (code && ED) codes.push(['🔗 Mã ' + (info || now).icon + ((r.maps.length > 1 ? ' ' + (info || now).name : '')), function () { ED.showCode(E.readCode(code), true); }]);
+    });
+    if ((has || codes.length) && !hSel) {
       var acts = el('div', 'hacts');
-      [['🎬 Xem', function () { openHL(r, false); }], ['⬇️ Tải', function () { openHL(r, true); }], ['🗑️ ' + fmtMB(r.hl.bytes), function () { deleteHL([r]); }]].forEach(function (a) {
+      (has ? [['🎬 Xem', function () { openHL(r, false); }], ['⬇️ Tải', function () { openHL(r, true); }], ['🗑️ ' + fmtMB(r.hl.bytes), function () { deleteHL([r]); }]] : []).concat(codes).forEach(function (a) {
         var b = el('button', 'chip', a[0]);
         b.addEventListener('click', function (e) { e.stopPropagation(); Snd.click(); a[1](); });
         acts.appendChild(b);
@@ -8839,28 +9227,20 @@
       c.beginPath(); c.ellipse(b.x, GROUND + 3, R * 1.1 * bk, R * 0.3 * bk, 0, 0, TAU); c.fill();
     }
     D.item(c, w.item, clock);
-    // magnet: faint pull lines from the ball to its holder
-    if (w.fx.magnetT > 0 && w.fx.magnetId >= 0) {
-      var mp = w.players[w.fx.magnetId];
-      c.save(); c.setLineDash([10, 10]); c.strokeStyle = 'rgba(239,91,91,0.6)'; c.lineWidth = 4; D.line(c, mp.x, mp.y - 40, w.ball.x, w.ball.y); c.restore();
-      c.fillStyle = INK; D.emoji(c, '🧲', mp.x, mp.y - 150 * mp.sc, 34);
-    }
+    D.magnet(c, w); // (magnet: faint pull lines from the ball to its holder)
     for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], lookFor(i, w.players[i], w));
     for (i = 0; i < w.balls.length; i++) {
       if (wv.bombGone) break;
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
       var bb = w.balls[i], fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && m.ball === 'soccer');
       D.trail(c, G.trails[i] || [], R, fire);
-      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol,
+      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
     D.structures(c, A, 'front', targetColor);
     D.bolt(c, wv.bolt);
     drawRedropSpots(c, w);
-    for (i = 0; i < 4; i++) {
-      p = w.players[i];
-      if (p.active && w.fx.big[i] > 0) { c.fillStyle = INK; D.emoji(c, '🍄', p.x, p.y - 170 * p.sc, 30); }
-    }
+    D.bigMarks(c, w);
   }
 
   // ---------- HUD ----------
@@ -9028,10 +9408,7 @@
       D.textOutlined(c, line2, cx, top + bh + 3.6 * u, (G.clock > 0 && G.clock <= 10 ? 4.4 : 3.4) * u, G.clock > 0 && G.clock <= 10 ? '#ffd23f' : '#ffffff', INK);
       // active power-ups per side
       for (var t = 0; t < 2; t++) {
-        var icons = '';
-        if (w.fx.kick[t] > 0) icons += '🔥';
-        if (w.fx.shield[t] > 0) icons += '🛡️';
-        if (w.fx.freeze[t] > 0) icons += '❄️';
+        var icons = D.powerIcons(w, t);
         if (icons) { c.fillStyle = INK; D.emoji(c, icons, cx + (t === 0 ? -1 : 1) * (is4(G.mode) ? 26 * u : 24 * u + sideW[t]), top + bh / 2, 4.6 * u); }
       }
     }

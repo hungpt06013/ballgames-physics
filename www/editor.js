@@ -26,12 +26,16 @@
 
   // ---------- drawing a sport (the editor's picture, the cards of the list) ----------
   var TEAM = [{ main: '#ef5b5b', dark: '#c63e44' }, { main: '#3fb4ea', dark: '#2387bd' }];
-  function look(i, p, map) {
-    return { col: TEAM[p.team], hat: 'none', hair: 'default', shirt: 'plain', num: p.role + 1, face: p.press ? 'effort' : 'normal', armT: p.press ? 1 : 0,
-      hairCol: i % 2 ? '#5b3a1f' : INK, mapId: map.id, gear: map.gear };
+  function look(i, p, map, w) {
+    var frozen = w.fx.freeze[p.team] > 0; // (❄️ frozen: in ice, cold face - as in a match)
+    return { col: TEAM[p.team], hat: 'none', hair: 'default', shirt: 'plain', num: p.role + 1, face: frozen ? 'cold' : (p.press ? 'effort' : 'normal'), frozen: frozen,
+      armT: p.press ? 1 : 0, hairCol: i % 2 ? '#5b3a1f' : INK, mapId: map.id, gear: map.gear };
   }
-  // the whole pitch fitted into a canvas of cw x ch pixels; returns the fit (to turn a touch into a place on the pitch)
-  function drawScene(c, cw, ch, w, t, sel) {
+  // the whole pitch fitted into a canvas of cw x ch pixels; returns the fit (to turn a touch into a place on the pitch).
+  // live (the bots playing it): { trails, note, noteT } - the power-ups show as in a match (v4.3.1): 🛡️ the shield over
+  // the goal, ❄️ the frozen side in ice, 🔥 the ball's fire trail, 🧲 the magnet's pull, 🍄 over a big player, each
+  // side's power-ups in its top corner and who picked up what
+  function drawScene(c, cw, ch, w, t, sel, live) {
     var A = w.arena, m = A.map, s = Math.min(cw / W, ch / H), ox = (cw - W * s) / 2, oy = (ch - H * s) / 2, i;
     c.setTransform(1, 0, 0, 1, 0, 0);
     var g = c.createLinearGradient(0, 0, 0, oy + GROUND * s);
@@ -42,12 +46,23 @@
     D.structures(c, A, 'back', function (side) { return TEAM[1 - side]; });
     E.placeObjs(A, w.time);
     D.objects(c, A, t, sel);
+    D.shields(c, w, t);
     c.fillStyle = 'rgba(0,0,0,0.16)';
     for (i = 0; i < 4; i++) { var p = w.players[i]; if (p.active) { c.beginPath(); c.ellipse(p.x, GROUND + 3, 32 * p.sc, 7 * p.sc, 0, 0, D.TAU); c.fill(); } }
     D.item(c, w.item, t);
-    for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], look(i, w.players[i], m));
-    for (i = 0; i < w.balls.length; i++) D.ball(c, w.balls[i], m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t });
+    D.magnet(c, w);
+    for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], look(i, w.players[i], m, w));
+    for (i = 0; i < w.balls.length; i++) {
+      var b = w.balls[i];
+      if (live) D.trail(c, live.trails[i] || [], A.P.ballR, w.fx.kick[b.lastTeam] > 0);
+      D.ball(c, b, m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t, shape: A.P.shape, rc: A.P.shapeRc });
+    }
     D.structures(c, A, 'front', function (side) { return TEAM[1 - side]; });
+    D.bigMarks(c, w);
+    if (live) {
+      for (i = 0; i < 2; i++) { var ic = D.powerIcons(w, i); if (ic) { c.fillStyle = INK; D.emoji(c, ic, i ? W - 130 : 130, 70, 52); } }
+      if (live.noteT > 0 && live.note) D.textOutlined(c, live.note, W / 2, 150, 62, '#ffd23f', INK);
+    }
     return { s: s, ox: ox, oy: oy };
   }
   function previewWorld(def) {
@@ -79,7 +94,7 @@
       card.appendChild(el('div', 'hint', TYPE_TXT[d.type] + ' · từ ' + E.MAP_BY_ID[d.base].icon + ' ' + E.MAP_BY_ID[d.base].name + (d.objs.length ? ' · ' + d.objs.length + ' đồ vật' : '')));
       var acts = el('div', 'cuActs');
       [['✏️ Sửa', function () { openEditor(copy(d), false); }], ['▶ Chơi thử', function () { HK.startTest(d.id); }],
-        ['📄 Nhân bản', function () { duplicate(d); }], ['🗑️ Xoá', function () { remove(d); }]].forEach(function (x) {
+        ['🔗 Mã', function () { showCode(d); }], ['📄 Nhân bản', function () { duplicate(d); }], ['🗑️ Xoá', function () { remove(d); }]].forEach(function (x) {
         var b = el('button', 'chip', x[0]); b.addEventListener('click', function (e) { e.stopPropagation(); click(); x[1](); }); acts.appendChild(b);
       });
       card.appendChild(acts);
@@ -125,10 +140,82 @@
     });
   }
 
+  // ---------- share codes (v4.3.1): a sport of one's own sent to someone as a code ----------
+  function copyText(t, box) {
+    var ok = function () { HK.toast('📋 Đã chép mã – dán vào tin nhắn để gửi cho bạn bè'); };
+    var byHand = function () {
+      try { box.focus(); box.select(); box.setSelectionRange(0, t.length); if (document.execCommand('copy')) { ok(); return; } } catch (e) { /* not allowed */ }
+      HK.toast('Giữ ngón tay vào ô mã để chép');
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, byHand); else byHand(); } catch (e) { byHand(); }
+  }
+  // fromHistory: the code of a sport as it was in a match of the history (v4.3.1) - it can be added to one's sports again
+  function showCode(d, fromHistory) {
+    var code = E.shareCode(d), body = el('div', 'cuCodeBox'), box = el('textarea', 'cuCode'), acts = el('div', 'cuActs');
+    body.appendChild(el('p', '', fromHistory ? 'Môn "' + d.icon + ' ' + d.name + '" đúng như lúc đá trận này (kể cả khi môn đã bị sửa hay xoá). Chép mã để gửi cho bạn bè (họ vào 🛠️ TỰ TẠO MÔN → 📥 Nhập mã), hay thêm lại vào môn của bạn.' :
+      'Gửi mã này cho bạn bè: họ vào 🛠️ TỰ TẠO MÔN → 📥 Nhập mã rồi dán vào là có môn "' + d.icon + ' ' + d.name + '" giống hệt của bạn.'));
+    box.id = 'cuCodeText'; box.readOnly = true; box.value = code; box.rows = 4; box.spellcheck = false;
+    box.addEventListener('focus', function () { try { box.select(); } catch (e) { /* old browsers */ } });
+    body.appendChild(box);
+    var cp = el('button', 'btn green', '📋 Chép mã');
+    cp.addEventListener('click', function () { click(); copyText(code, box); });
+    acts.appendChild(cp);
+    if (fromHistory) {
+      var ad = el('button', 'btn blue', '📥 Thêm vào môn của tôi');
+      ad.id = 'cuCodeAdd';
+      ad.addEventListener('click', function () {
+        click();
+        var got = addSport(copy(d));
+        var c = document.querySelector('#dlgBtns .btn'); if (c) c.click();
+        HK.toast(got.added ? '📥 Đã thêm môn "' + got.d.icon + ' ' + got.d.name + '" – có trong 🛠️ TỰ TẠO MÔN và danh sách môn khi tạo trận (dấu ✏️)' : 'Bạn đã có môn này rồi: ' + got.d.icon + ' ' + got.d.name);
+      });
+      acts.appendChild(ad);
+    }
+    if (navigator.share) {
+      var sh = el('button', 'btn blue', '📤 Gửi');
+      sh.addEventListener('click', function () { click(); try { navigator.share({ title: d.name, text: code }).catch(function () { /* closed */ }); } catch (e) { copyText(code, box); } });
+      acts.appendChild(sh);
+    }
+    body.appendChild(acts);
+    body.appendChild(el('p', 'hint', 'Mã có cả tên, sân, bóng, người, đồ vật, vật phẩm của môn. Sửa môn xong thì mã cũng đổi – gửi lại mã mới.'));
+    HK.dialog('🔗 Mã môn ' + d.icon + ' ' + d.name, body, [['Đóng', null]], null);
+  }
+  // a sport from a code added to one's own (with an id of its own), unless one has the very same sport already:
+  // { added, d: the sport added / the one one has }
+  function addSport(d) {
+    var same = list.filter(function (x) { var a = copy(x); a.id = d.id; return JSON.stringify(a) === JSON.stringify(d); })[0];
+    if (same) return { added: false, d: same };
+    d.id = newId(); d = E.normMap(d).def;
+    list.push(d); saveAll(); E.registerMap(d); if (HK.added) HK.added(d.id);
+    return { added: true, d: d };
+  }
+  function importCode() {
+    var body = el('div', 'cuCodeBox'), box = el('textarea', 'cuCode'), err = el('div', 'cuErr'), acts = el('div', 'cuActs');
+    body.appendChild(el('p', '', 'Dán mã môn bạn bè gửi vào đây (mã bắt đầu bằng BGP1.):'));
+    box.id = 'cuImportText'; box.rows = 4; box.spellcheck = false; box.placeholder = 'BGP1.…';
+    box.addEventListener('input', function () { err.textContent = ''; });
+    body.appendChild(box); body.appendChild(err);
+    var go = el('button', 'btn green', '📥 Thêm môn');
+    go.id = 'cuImportGo';
+    go.addEventListener('click', function () {
+      click();
+      var d = E.readCode(box.value);
+      if (!d) { err.textContent = box.value.trim() ? 'Mã không đúng hoặc bị thiếu – chép lại cả mã (từ BGP1. tới hết).' : 'Dán mã vào ô trên trước nhé.'; return; }
+      var got = addSport(d);
+      if (!got.added) { err.textContent = 'Bạn đã có môn này rồi: ' + got.d.icon + ' ' + got.d.name + '.'; return; }
+      d = got.d;
+      var c = document.querySelector('#dlgBtns .btn'); if (c) c.click();
+      buildList(); HK.toast('📥 Đã thêm môn "' + d.icon + ' ' + d.name + '" – có trong danh sách môn khi tạo trận (dấu ✏️)');
+    });
+    acts.appendChild(go); body.appendChild(acts);
+    HK.dialog('📥 Nhập mã môn', body, [['Huỷ', null]], null);
+    setTimeout(function () { try { box.focus(); } catch (e) { /* no keyboard */ } }, 60);
+  }
+
   // ---------- the editor ----------
   // cur: { def: the sport being edited, saved: its saved version (JSON) or '' for a new one, sec, sel: the object
   //        being edited (index) }
-  var cur = null, pv = { w: null, live: false, bots: null, t0: 0, fit: null, drag: null, raf: 0 };
+  var cur = null, pv = { w: null, live: false, bots: null, fx: { trails: [[], []], note: '', noteT: 0 }, t0: 0, fit: null, drag: null, raf: 0 };
   var TYPE_TXT = { goal: '🥅 Khung thành', hoop: '🏀 Rổ', posts: '🏈 Cột dọc', volley: '🏐 Lưới', bomb: '💣 Bom' };
   // what each section is for (shown under the picture)
   var SEC_HELP = {
@@ -146,7 +233,8 @@
   };
   var SECTIONS = [['gen', '📋 Chung'], ['field', '🏟️ Sân'], ['goal', ''], ['ball', '⚽ Bóng'], ['people', '🏃 Người'], ['objs', '🧱 Đồ vật'], ['items', '🎁 Vật phẩm']];
   function openEditor(def, isNew) {
-    cur = { def: E.normMap(def).def, saved: isNew ? '' : JSON.stringify(E.normMap(def).def), sec: 'gen', sel: -1 };
+    cur = { def: E.normMap(def).def, saved: isNew ? '' : JSON.stringify(E.normMap(def).def), sec: 'gen', sel: -1, orig: new Map() };
+    cur.def.objs.forEach(keepOrig);
     pv.live = false; pv.bots = null;
     HK.show('editor');
     buildEditor();
@@ -154,6 +242,9 @@
     startLoop();
     if (!Meta.D.edTour) setTimeout(function () { if (HK && cur && !tour) startTour(); }, 350);
   }
+  // (v4.3.1) every object's settings as they were before this editing - as saved, or as it was put on the pitch (➕ / 📄
+  // Nhân bản): its ↺ buttons put them back (cur.orig: object -> those settings)
+  function keepOrig(o) { cur.orig.set(o, copy(E.normMap({ objs: [o] }).def.objs[0])); }
   function dirty() { return !cur.saved || cur.saved !== JSON.stringify(E.normMap(cur.def).def); }
   function baseDef() { return E.normMap({ id: cur.def.id, base: cur.def.base, type: cur.def.type }).def; }
   // the sport being edited, checked (every value into its range) in place: the settings on screen keep editing the
@@ -244,9 +335,11 @@
         { t: 'info', text: '💣 Bom đếm ngược rồi nổ: nổ bên sân ai thì người đó thua ván. Số giây trước khi nổ chỉnh ở màn tạo trận (💣 Bom nổ sau…). Vạch giữa sân không ai qua được.' }
       ],
       ball: [
-        { k: 'ball', t: 'seg', label: 'Hình quả bóng', opts: [['soccer', '⚽ Bóng đá'], ['basket', '🏀 Bóng rổ'], ['football', '🏈 Bầu dục'], ['volley', '🏐 Bóng chuyền'], ['beach', '🎈 Bóng bãi biển'], ['bomb', '💣 Quả bom'], ['plain', '🔵 Một màu']],
+        { k: 'ball', t: 'seg', label: 'Kiểu quả bóng', opts: [['soccer', '⚽ Bóng đá'], ['basket', '🏀 Bóng rổ'], ['football', '🏈 Bầu dục'], ['volley', '🏐 Bóng chuyền'], ['beach', '🎈 Bóng bãi biển'], ['bomb', '💣 Quả bom'], ['plain', '🔵 Một màu']],
           hint: 'Bóng đá đổi được kiểu trong 🛒 Cửa hàng. 🏈 Bầu dục nảy lệch, khó đoán.' },
         { k: 'ballCol', t: 'color', label: 'Màu quả bóng', show: d.ball === 'plain', hint: 'Màu của quả bóng một màu.' },
+        { k: 'shape', t: 'seg', label: 'Hình dạng quả bóng', opts: [['round', '⚪ Tròn'], ['square', '🟥 Vuông'], ['triangle', '🔺 Tam giác'], ['pentagon', '⬟ Ngũ giác'], ['hexagon', '⬢ Lục giác'], ['star', '⭐ Ngôi sao']],
+          hint: 'Bóng có góc nằm yên trên một cạnh, lăn lộc cộc qua từng góc rồi dừng nhanh, rơi xuống bằng góc thì nảy lệch và xoay. To bằng bóng tròn cùng cỡ (cùng diện tích).' },
         { k: 'ballR', t: 'range', label: 'Cỡ bóng (bán kính)', min: 10, max: 90, step: 1, fmt: px, hint: 'Bóng đá thường là 24, bóng khổng lồ 62. Ở môn có khung thành bóng không to quá nửa chiều cao khung.' },
         { k: 'balls', t: 'seg', label: 'Số quả bóng', opts: [[1, '1 quả'], [2, '✌️ 2 quả']], show: t !== 'bomb', hint: 'Luôn có 2 quả bóng cùng lúc (quả nào vào cũng được điểm).' },
         { k: 'ballM', t: 'range', label: 'Độ nặng', min: 0.2, max: 3, step: 0.05, fmt: n2, hint: 'Nặng: sút đi chậm hơn và hất người mạnh hơn. Nhẹ: bay vèo đi.' },
@@ -293,7 +386,7 @@
     }
   }
   // one setting: its name and value, the control, a small ↺ (back to the base sport's value), and what it does (ⓘ)
-  function field(f, obj, base, onChange) {
+  function field(f, obj, base, onChange, resetTitle) {
     var row = el('div', 'ef'), top = el('div', 'efTop'), lab = el('span', 'efLab', f.label || ''), val = el('span', 'efVal');
     top.appendChild(lab); top.appendChild(val);
     var get = function () { var v = obj[f.k]; return f.get ? f.get(v) : v; };
@@ -301,7 +394,7 @@
     var showVal = function () { if (f.t === 'range') val.textContent = f.fmt ? f.fmt(get()) : String(get()); };
     if (f.k && base && f.t !== 'text' && f.t !== 'emoji' && f.t !== 'info' && f.k !== 'type' && base[f.k] !== undefined) {
       var rs = el('button', 'efReset', '↺');
-      rs.title = 'Về như môn gốc';
+      rs.title = resetTitle || 'Về như môn gốc';
       rs.addEventListener('click', function () { click(); obj[f.k] = copy(base[f.k]); onChange(); buildFields(); });
       top.appendChild(rs);
     }
@@ -362,8 +455,10 @@
           click();
           chooseBase('🔁 Làm lại theo môn khác').then(function (b) {
             if (!b) return;
-            var keep = { id: cur.def.id, base: b, name: cur.def.name, icon: cur.def.icon, objs: cur.def.objs };
-            cur.def = E.normMap(keep).def; changed(true); buildEditor();
+            var keep = { id: cur.def.id, base: b, name: cur.def.name, icon: cur.def.icon, objs: cur.def.objs }, old = cur.def.objs;
+            cur.def = E.normMap(keep).def;
+            cur.def.objs.forEach(function (o, i) { var g = cur.orig.get(old[i]); if (g) cur.orig.set(o, g); else keepOrig(o); });
+            changed(true); buildEditor();
           });
         });
         ctl.appendChild(cb2);
@@ -372,6 +467,7 @@
         ctl = el('div', 'efInfo', f.text);
         break;
     }
+    if (f.t === 'toggle' && rs) { var tr = el('div', 'efTogRow'); tr.appendChild(ctl); tr.appendChild(rs); ctl = tr; } // (an on / off one: its ↺ beside it)
     row.appendChild(ctl);
     if (f.hint) row.appendChild(el('div', 'efHint', 'ⓘ ' + f.hint));
     showVal();
@@ -443,6 +539,9 @@
       { k: 'col', t: 'color', label: 'Màu', hint: 'Chỉ để nhìn.' },
       { k: 'mir', t: 'toggle', label: '🪞 Đối xứng 2 bên sân', hint: 'Có thêm 1 cái giống hệt ở nửa sân bên kia (cho công bằng). Tắt: chỉ có đúng 1 cái.' },
       { k: 'pl', t: 'toggle', label: '🧍 Chặn cả người', hint: 'Bật: người cũng va vào, đứng lên được. Tắt: chỉ bóng va vào, người đi xuyên qua (vẽ hơi mờ).' },
+      { k: 'pb', t: 'toggle', label: '🤸 Người chạm vào thì nảy', show: o.pl, hint: 'Bật: người lao / rơi vào nó thì bị bật ra (như bóng), có lò xo vàng vẽ trên nó. Đứng hay nằm yên trên nó thì không nảy.' },
+      { k: 'pe', t: 'range', label: 'Độ nảy của người', min: 0, max: 1.5, step: 0.05, fmt: n2, show: o.pl && o.pb,
+        hint: '0 = không nảy, 1 = bật ra nhanh bằng lúc lao vào, trên 1 = còn nhanh hơn (mỗi lần nảy cao hơn, tối đa như một cú nhảy rất mạnh).' },
       { k: 'mv', t: 'seg', label: 'Chuyển động', opts: [['none', '⏸ Đứng yên'], ['updown', '↕️ Lên xuống'], ['leftright', '↔️ Qua lại'], ['spin', '🔄 Xoay tròn']], hint: 'Đồ vật tự di chuyển trong lúc đá (bóng chạm vào thì bị đẩy theo).' },
       { k: 'amp', t: 'range', label: 'Đi xa bao nhiêu', min: 0, max: 400, step: 5, fmt: px, show: o.mv === 'updown' || o.mv === 'leftright', hint: 'Từ chỗ đặt đi lên / sang mỗi phía bao xa.' },
       { k: 'spd', t: 'range', label: 'Tốc độ', min: 0.1, max: 3, step: 0.05, fmt: x2, show: o.mv !== 'none', hint: '×1 = mỗi vòng 3 giây.' }
@@ -458,7 +557,7 @@
       b.addEventListener('click', function () {
         click();
         var o = Object.assign({ mir: true, pl: true, mv: 'none', amp: 80, spd: 1 }, copy(p[1]));
-        d.objs.push(o); cur.sel = d.objs.length - 1; changed(true);
+        d.objs.push(o); keepOrig(o); cur.sel = d.objs.length - 1; changed(true);
       });
       add.appendChild(b);
     });
@@ -479,17 +578,34 @@
     head.appendChild(el('b', '', 'Đang sửa đồ vật ' + (cur.sel + 1)));
     var dup = el('button', 'chip', '📄 Nhân bản'), del = el('button', 'chip', '🗑️ Xoá');
     dup.disabled = d.objs.length >= E.MAX_OBJS;
-    dup.addEventListener('click', function () { click(); var n = copy(o); n.x = Math.min(W, n.x + 60); d.objs.push(n); cur.sel = d.objs.length - 1; changed(true); });
+    dup.addEventListener('click', function () { click(); var n = copy(o); n.x = Math.min(W, n.x + 60); d.objs.push(n); keepOrig(n); cur.sel = d.objs.length - 1; changed(true); });
     del.addEventListener('click', function () { click(); d.objs.splice(cur.sel, 1); cur.sel = -1; changed(true); });
     head.appendChild(dup); head.appendChild(del);
     box.appendChild(head);
-    objFields(o).forEach(function (f) { if (f.show !== false) box.appendChild(field(f, o, null, function () { changed(f.k === 'k' || f.k === 'mv'); })); });
+    // each setting with its ↺ (back to how it was: as saved, or as it was put on the pitch), as in the other sections
+    if (!cur.orig.get(o)) keepOrig(o);
+    var og = cur.orig.get(o), fields = objFields(o);
+    fields.forEach(function (f) { if (f.show !== false) box.appendChild(field(f, o, og, function () { changed(f.k === 'k' || f.k === 'mv'); }, 'Về như cũ')); });
+    var r = el('button', 'btn edReset', '↺ Cả đồ vật này về như cũ');
+    r.addEventListener('click', function () { click(); Object.assign(o, copy(og)); changed(true); });
+    box.appendChild(r);
   }
 
   // --- the picture: drawn all the time while the editor is open (moving objects move, bots play when asked) ---
   function startLive() {
     pv.bots = [new E.Bot(0, 'easy', 11), new E.Bot(1, 'easy', 12)];
     pv.w = previewWorld(cur.def);
+    pv.w.events = []; // (who picks up which power-up)
+    pv.fx = { trails: [[], []], note: '', noteT: 0 };
+  }
+  // the bots' match in the preview: power-ups picked up are written over the pitch for a moment, as in a match
+  var SIDE = ['Đỏ', 'Xanh'];
+  function liveEvents(w) {
+    for (var i = 0; i < w.events.length; i++) {
+      var e = w.events[i], info = e.t === 'pickup' && E.ITEMS[e.type];
+      if (info) { pv.fx.note = info.icon + ' ' + SIDE[w.players[e.id] ? w.players[e.id].team : 0] + ': ' + info.name + '!'; pv.fx.noteT = 1.4; }
+    }
+    w.events.length = 0;
   }
   function startLoop() {
     if (pv.raf) return;
@@ -502,12 +618,15 @@
       if (pv.live && pv.bots) {
         for (var n = Math.round(dt / E.DT); n > 0; n--) {
           var sc = E.step(w, pv.bots[0].update(w), pv.bots[1].update(w));
-          if (sc >= 0) { E.resetRound(w, 1 - sc); pv.bots[0].reset(); pv.bots[1].reset(); }
+          liveEvents(w);
+          if (sc >= 0) { E.resetRound(w, 1 - sc); pv.bots[0].reset(); pv.bots[1].reset(); pv.fx.trails = [[], []]; }
         }
+        for (var bi = 0; bi < w.balls.length && bi < 2; bi++) { var tr = pv.fx.trails[bi]; tr.push(w.balls[bi].x, w.balls[bi].y); if (tr.length > 20) tr.splice(0, 2); }
+        if (pv.fx.noteT > 0) pv.fx.noteT -= dt;
       } else if (!pv.drag) w.time += dt; // (moving objects keep moving)
       var cv = $('edCv'), g = canvasFor(cv);
       // (the object being edited: outlined in yellow)
-      pv.fit = drawScene(g.c, g.cw, g.ch, w, now / 1000, cur.sec === 'objs' && cur.sel >= 0 ? w.arena.map.objs[cur.sel] || null : null);
+      pv.fit = drawScene(g.c, g.cw, g.ch, w, now / 1000, cur.sec === 'objs' && cur.sel >= 0 ? w.arena.map.objs[cur.sel] || null : null, pv.live && pv.bots ? pv.fx : null);
       pv.fit.dpr = g.dpr;
     };
     pv.raf = requestAnimationFrame(tick);
@@ -639,6 +758,7 @@
   function init(hooks) {
     HK = hooks;
     $('cuNew').addEventListener('click', function () { click(); createNew(); });
+    $('cuImport').addEventListener('click', function () { click(); importCode(); });
     $('edBack').addEventListener('click', function () { click(); back(); });
     $('edSave').addEventListener('click', function () { click(); save(false); });
     $('edTest').addEventListener('click', function () { click(); test(); });
@@ -655,6 +775,7 @@
     ids: function () { return list.map(function (d) { return d.id; }); },
     defs: function () { return list.slice(); },
     open: openList,
+    showCode: showCode, // (the history: a custom sport's code as it was in a match)
     back: back,
     // back from a test match: the editor as it was (or the list when nothing was being edited)
     backFromTest: function () { if (cur) { HK.show('editor'); buildEditor(); rebuild(); startLoop(); } else openList(); },
@@ -663,6 +784,6 @@
     tourOn: function () { return !!tour; },
     tourClose: closeTour,
     // (for the tests)
-    _state: function () { return cur; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _drawScene: drawScene
+    _state: function () { return cur; }, _preview: function () { return pv; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _drawScene: drawScene
   };
 })();

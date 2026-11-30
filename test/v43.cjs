@@ -13,9 +13,10 @@ const E = require('../www/engine.js');
   {
     const A = E.buildArena('giant', E.DEFAULT_SETTINGS, {}), S = E.buildArena('soccer', E.DEFAULT_SETTINGS, {});
     const ratio = A.goalH / (2 * A.P.ballR), sr = S.goalH / (2 * S.P.ballR);
-    check('the giant ball\'s goal: 700 high, crossbar on the screen (5.6 balls high; the ordinary goal 6.9)', A.goalH === 700 && A.goalTop - 20 > 0 && ratio > 5.5, A.goalH + ' top ' + A.goalTop + ' ratio ' + ratio.toFixed(2) + ' / ' + sr.toFixed(2));
+    // (v4.3.1: 455 high - 700 in v4.3 - test/v431.cjs)
+    check('the giant ball\'s goal: 455 high (v4.3.1), crossbar on the screen (3.7 balls high; the ordinary goal 6.9)', A.goalH === 455 && A.goalTop - 20 > 0 && ratio > 3.5, A.goalH + ' top ' + A.goalTop + ' ratio ' + ratio.toFixed(2) + ' / ' + sr.toFixed(2));
     const B = E.buildArena('giant', Object.assign({}, E.DEFAULT_SETTINGS, { beginner: true }), {});
-    check('...beginner mode (bigger goals) still keeps its crossbar on the screen', B.goalTop - 20 >= 0 && B.goalH === E.GOAL_MAX, 'top ' + B.goalTop);
+    check('...beginner mode (bigger goals) still keeps its crossbar on the screen', B.goalTop - 20 >= 0 && B.goalH === 546, 'top ' + B.goalTop);
     const w = E.createWorld('giant', null, 3, { movingGoal: true });
     let hi = 1e9; for (let i = 0; i < 120 * 8; i++) { E.step(w, false, false); hi = Math.min(hi, w.arena.goalTop); }
     check('...a moving crossbar too', hi - 20 >= 0, 'highest ' + hi.toFixed(0));
