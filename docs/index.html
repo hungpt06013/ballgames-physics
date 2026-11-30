@@ -756,8 +756,9 @@
       sky: ['#ffd9ec', '#fff6e8'], ground: '#62b84f', ground2: '#6dc35a', deco: 'grass',
       g: 2000, gBall: 1000, jump: 1050, legSpd: 15, mu: 0.9,
       ballR: 62, ballM: 0.75, ballE: 0.72, ballDrag: 0.15, ballRoll: 0.8, kickE: 0.7, lift: 0.6,
-      goalH: 455, goalD: 210 }, // v4.3.1: 455 high (v4.3: 700, nearly up to the top of the screen) - a big goal for
-      // the big ball, but still one a player keeps the ball out of with a jump (he reaches about 410-450 up)
+      goalH: 480, goalD: 210 }, // v4.3.2: 480 high (v4.3.1: 455; v4.3: 700, nearly up to the top of the screen) - a
+      // big goal for the big ball, but still one a player keeps the ball out of with a jump (he reaches about 410-450
+      // up; a ball touching the crossbar has its bottom about 350 up)
     { id: 'bomb', name: 'Bóng bom', icon: '💣', type: 'bomb', ball: 'bomb',
       sky: ['#ffd7c2', '#fff0e3'], ground: '#8d6e4f', ground2: '#977757', deco: 'dirt',
       g: 2000, gBall: 1500, jump: 1050, legSpd: 16, mu: 0.9,
@@ -2492,11 +2493,12 @@
             var ac = this.ac = new AC();
             this.master = ac.createGain(); this.master.gain.value = 0.8; this.master.connect(ac.destination);
             this.sfx = ac.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(this.master);
-            this.mus = ac.createGain(); this.mus.gain.value = this.musicOn ? 0.16 : 0; this.mus.connect(this.master);
+            this.mus = ac.createGain(); this.mus.gain.value = this.musLevel(); this.mus.connect(this.master);
           }
         } catch (e) { this.ac = null; }
       }
-      if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+      // (out of sight the context sleeps: it wakes when the page / app is back - setAway)
+      if (this.ac && this.ac.state === 'suspended' && !this.away()) this.ac.resume();
       if (this.ac && !this.timer) {
         var self = this;
         this.timer = setInterval(function () { self.tick(); }, 30);
@@ -2625,7 +2627,36 @@
     // ---- music ----
     setMusic: function (on) {
       this.musicOn = on;
-      if (this.mus) this.mus.gain.setTargetAtTime(on ? 0.16 : 0, this.ac.currentTime, 0.1);
+      if (this.mus) this.mus.gain.setTargetAtTime(this.musLevel(), this.ac.currentTime, 0.1);
+    },
+    // The music on hold (v4.3.2), whatever the music setting says: holds[why] - 'pause' (the match paused), 'hidden'
+    // (the page out of sight: another tab or app, the home screen, the screen turned off, the window minimised),
+    // 'app' (the Android app sent to the background). While anything holds it no note is played; once nothing does
+    // it goes on where it stopped.
+    holds: {},
+    held: function () { for (var k in this.holds) return true; return false; },
+    musLevel: function () { return this.musicOn && !this.held() ? 0.16 : 0; },
+    hold: function (why, on) {
+      if (!this.holds[why] === !on) return;
+      if (on) this.holds[why] = true; else delete this.holds[why];
+      if (!this.mus) return;
+      var g = this.mus.gain, t = this.ac.currentTime, v = this.musLevel();
+      // into a hold: silent at once (the notes already lined up for the next moment too - without a click); out of
+      // it: a short fade in
+      g.cancelScheduledValues(t); g.setTargetAtTime(v, t, on ? 0.012 : 0.08);
+    },
+    away: function () { return !!(this.holds.hidden || this.holds.app); },
+    // The page / the app out of sight (why: 'hidden' or 'app'): the music held, and the whole audio context put to
+    // sleep - no sound at all (the crowd, effects), nothing worked out for it - until it is back in sight.
+    setAway: function (why, on) {
+      this.hold(why, on);
+      var ac = this.ac, away = this.away(), p;
+      if (!ac || typeof ac.suspend !== 'function') return;
+      try {
+        if (away && ac.state === 'running') { this.slept = true; p = ac.suspend(); }
+        else if (!away && this.slept) { this.slept = false; p = ac.resume(); } // (only a context it put to sleep)
+      } catch (e) { p = null; }
+      if (p && p.catch) p.catch(function () { /* resumed on the next touch / key instead (init) */ });
     },
     styles: STYLES, style: 'menu', step: 0, nextT: 0, bar: 0, hype: false,
     setStyle: function (mapId) {
@@ -2658,7 +2689,7 @@
     },
     tick: function () {
       var ac = this.ac;
-      if (!ac || !this.musicOn || ac.state !== 'running') { if (ac) this.nextT = ac.currentTime + 0.05; return; }
+      if (!ac || !this.musicOn || this.held() || ac.state !== 'running') { if (ac) this.nextT = ac.currentTime + 0.05; return; }
       var st = STYLES[this.style], spb = 60 / st.bpm / 4;
       if (!this.mel) this.mel = this.melody(st);
       if (this.nextT < ac.currentTime) this.nextT = ac.currentTime + 0.05;
@@ -2706,6 +2737,15 @@
       }
     }
   };
+
+  // out of sight: another tab, another app, the home screen, the screen turned off, the page left (back / forward
+  // cache) - and back
+  function seen() { S.setAway('hidden', !!document.hidden); }
+  document.addEventListener('visibilitychange', seen);
+  window.addEventListener('pagehide', function () { S.setAway('hidden', true); });
+  window.addEventListener('pageshow', seen);
+  document.addEventListener('freeze', function () { S.setAway('hidden', true); });
+  document.addEventListener('resume', seen);
 
   window.BGAudio = S;
 })();
@@ -4202,8 +4242,9 @@
   // raised whenever the game plays differently (physics, sports, bots): games of different versions do not play
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
-  // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object)
-  var VERSION = 5;
+  // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
+  // 6: v4.3.2 (the giant ball's goal 480 high)
+  var VERSION = 6;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -6624,13 +6665,14 @@
     if (netGuest()) { netAskLeave(); return; } // (a guest can't stop everybody's match: he can leave it)
     if (!inGame() || G.state === 'replay') return;
     G.prev = G.state; G.state = 'paused'; clearInput();
+    Snd.hold('pause', true); // (v4.3.2) no music while the match stands still - see update()
     if (netHosting()) G.net.sess.stop();
     $('pauseEdit').classList.toggle('hidden', !(G.cfg && G.cfg.test));
     show('pause');
   }
   function resume() {
     if (G.state !== 'paused') return;
-    G.state = G.prev; G.acc = 0; clearInput();
+    G.state = G.prev; G.acc = 0; clearInput(); Snd.hold('pause', false);
     if (netHosting() && G.state === 'play') G.net.sess.go(netRate());
     show(null);
   }
@@ -6641,7 +6683,13 @@
     startDemo(); refreshMenu(); show('menu');
     G.fade = 1; G.fadeDir = -1;
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (netGuest()) clearInput(); else pauseGame(); } });
+  // out of sight (another tab / app, the home screen, the screen off): the match pauses (audio.js puts the sound to sleep)
+  function outOfSight() { if (netGuest()) clearInput(); else pauseGame(); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) outOfSight(); });
+  // the Android app sent to the background / brought back (MainActivity.onPause / onResume) - also where the WebView
+  // does not tell the page it is hidden
+  window.__appPause = function () { Snd.setAway('app', true); outOfSight(); };
+  window.__appResume = function () { Snd.setAway('app', false); };
   // Android back button (called from the native wrapper); returns true when handled
   window.__back = function () {
     if (dlg) { if (dlg.cancel !== undefined) dlg.close(dlg.cancel); return true; }
@@ -8977,6 +9025,9 @@
     }
     // the music gets busier in the last 10 seconds of a timed match and during a golden goal
     Snd.setHype((G.state === 'play' || G.state === 'scored') && !G.demo && (G.golden || (G.clock > 0 && G.clock <= 10)));
+    // (v4.3.2) the music stops while the match is paused (here, or by the host of an online match) and goes on after
+    // it, however the pause ends (on with the match, back to the menu, ...)
+    Snd.hold('pause', G.state === 'paused');
     G.shake = Math.max(0, G.shake - dt * 2.5);
     G.excite = Math.max(0, G.excite - dt * 0.45);
     if (G.noteT > 0) G.noteT -= dt;

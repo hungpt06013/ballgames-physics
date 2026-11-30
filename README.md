@@ -1,4 +1,4 @@
-# ⚽ Ballgames Physics – v4.3.1
+# ⚽ Ballgames Physics – v4.3.2
 
 Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội chỉ **1 nút**.
 
@@ -22,11 +22,13 @@ Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội ch�
 | ↗️ **Mẹo** | bấm lúc người nghiêng về trước để lao lên |
 | 🦵 **Giữ nút quá 5 giây** | chân mỏi, tự hạ xuống |
 
+🎵 **Nhạc nền tự tắt** (mới ở v4.3.2) khi tạm dừng trận, sang tab / app khác, về màn hình chính hay tắt màn hình; quay lại là chạy tiếp (đang tạm dừng thì chờ bấm ▶ Tiếp tục).
+
 **Chạm:** đấu bot – đâu cũng được · 2 người – nửa trái / phải · 4 người – mỗi người 1 góc · online – đâu cũng được.
 **Bàn phím:** Đỏ `A` `W` `Space` · Xanh `L` `↑` `Enter` · 4 người `A` `G` `K` `↑` · `Esc` tạm dừng.
 
 ## 🏟️ 8 môn
-⚽ Bóng đá · 🏀 Bóng rổ · 🏈 Bóng bầu dục · 🏐 Bóng chuyền bãi biển · 🌙 Bóng đá Mặt Trăng · 🧊 Sân băng · 🎈 Bóng khổng lồ (khung thành cao 455 – to cho quả bóng to, mà nhảy lên vẫn cản được bóng sát xà) · 💣 Bóng bom (bom nổ bên sân ai thì người đó thua)
+⚽ Bóng đá · 🏀 Bóng rổ · 🏈 Bóng bầu dục · 🏐 Bóng chuyền bãi biển · 🌙 Bóng đá Mặt Trăng · 🧊 Sân băng · 🎈 Bóng khổng lồ (khung thành cao 480 – to cho quả bóng to, mà nhảy lên vẫn cản được bóng sát xà) · 💣 Bóng bom (bom nổ bên sân ai thì người đó thua)
 
 ## 🛠️ Tự tạo môn (mới ở v4.3)
 Menu → **🛠️ TỰ TẠO MÔN** → **➕ Tạo môn mới**, chọn môn để bắt đầu rồi sửa gần như mọi thứ, xem ngay trên hình:
@@ -65,7 +67,7 @@ Mỗi dòng có chữ nhỏ **ⓘ** nói nó làm gì và nút **↺** về như
 
 ## 🛠️ Cho người sửa game
 - Code nằm trong `www/`: `engine.js` (vật lý, bot, môn tự tạo), `game.js` (luồng game), `editor.js` (trang tự tạo môn), `draw.js` (hình), `audio.js` (âm thanh), `net.js` + `online.js` (chơi online). Mở `www/index.html` bằng Chrome là chơi được.
-- Kiểm tra: `node test/sanity2.cjs`; các bài dùng Playwright như `node test/cases.cjs`; cứu thua: `node test/sweep.cjs` (66.906 tình huống chấm lại bằng một trọng tài độc lập); thống kê trận + chặn bóng: `node test/stats.cjs` (2.505 tình huống, cũng có trọng tài độc lập); bấm là nhảy: `node test/jumpalways.cjs`; ngã 60–90° rồi bật dậy: `node test/fallflip.cjs`; bản 4.3 (highlight ⏮/⏭, khung thành, Bình thường, 2 vs 2, tự tạo môn): `node test/v43.cjs`; bản 4.3.1 (khung thành bóng khổng lồ, xà di động, mã môn, vật phẩm khi xem bot đá thử): `node test/v431.cjs`; chơi online: `node test/netsync.cjs` (mạng giả lập) và `node test/online.cjs` (trình duyệt thật).
+- Kiểm tra: `node test/sanity2.cjs`; các bài dùng Playwright như `node test/cases.cjs`; cứu thua: `node test/sweep.cjs` (66.906 tình huống chấm lại bằng một trọng tài độc lập); thống kê trận + chặn bóng: `node test/stats.cjs` (2.505 tình huống, cũng có trọng tài độc lập); bấm là nhảy: `node test/jumpalways.cjs`; ngã 60–90° rồi bật dậy: `node test/fallflip.cjs`; bản 4.3 (highlight ⏮/⏭, khung thành, Bình thường, 2 vs 2, tự tạo môn): `node test/v43.cjs`; bản 4.3.1 (khung thành bóng khổng lồ, xà di động, mã môn, vật phẩm khi xem bot đá thử): `node test/v431.cjs`; bản 4.3.2 (khung thành bóng khổng lồ 480, nhạc nền tự tắt): `node test/v432.cjs`; chơi online: `node test/netsync.cjs` (mạng giả lập) và `node test/online.cjs` (trình duyệt thật).
 - **APK:** GitHub tự build và ký mỗi khi đẩy code (khoá nằm trong secret `KEYSTORE_B64`, không có trong repo). Ra bản mới thì tăng `VERSION_CODE` trong `android/version.env`.
 - File HTML chơi offline: `python3 build_html.py dist/BallgamesPhysics.html`
 - Mọi luật chính xác và ghi chú kỹ thuật: [CHI_TIET.md](CHI_TIET.md)
