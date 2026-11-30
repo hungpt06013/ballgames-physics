@@ -13,7 +13,7 @@ const E = require('../www/engine.js');
   const arena = (m, size, beg) => E.buildArena(m, Object.assign({}, E.DEFAULT_SETTINGS, { ballSize: size, beginner: !!beg }), {});
   let A = arena('giant', 1);
   // (v4.3: the goal is tall again - 700, as tall for its ball as the ordinary goal for its ball, as far as the screen allows)
-  check('the giant ball\'s goal: 700 high (v4.3), 210 deep', A.goalH === 700 && A.goalD === 210, A.goalD + 'x' + A.goalH);
+  check('the giant ball\'s goal: 455 high (v4.3.1; v4.3: 700), 210 deep', A.goalH === 455 && A.goalD === 210, A.goalD + 'x' + A.goalH);
   const sizes = [0.7, 1, 1.2, 1.4, 1.6].map(s => ({ s, R: arena('giant', s).P.ballR, Rb: arena('giant', s, true).P.ballR, H: arena('giant', s).goalH, Hb: arena('giant', s, true).goalH }));
   check('every giant ball size is at most half the goal\'s height (beginner mode too)', sizes.every(x => 2 * x.R <= x.H / 2 + 1e-9 && 2 * x.Rb <= x.Hb / 2 + 1e-9) && sizes[0].R < 62,
     JSON.stringify(sizes.map(x => [x.s, x.R, x.Rb])));

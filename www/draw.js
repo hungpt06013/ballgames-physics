@@ -283,11 +283,35 @@
         if (round) { for (var k = 1; k <= 2; k++) { c.beginPath(); c.arc(s.x1, s.y1, r * k / 3, 0, TAU); c.stroke(); } }
         else { c.setLineDash([Math.max(4, r * 0.6), Math.max(4, r * 0.6)]); line(c, s.x1, s.y1, s.x2 + 0.01, s.y2); c.setLineDash([]); }
       }
+      if (o.pb && o.pl) { // (v4.3.1) players bounce off it: a yellow zigzag spring along it
+        var zx = s.x2 - s.x1, zy = s.y2 - s.y1, zl = Math.sqrt(zx * zx + zy * zy), zn = Math.max(2, Math.round(zl / 22)), za = Math.max(3, r * 0.45), k2;
+        c.strokeStyle = '#ffd23f'; c.lineWidth = Math.max(2.5, r * 0.16); c.lineJoin = 'round'; c.beginPath();
+        if (round || zl < 1) { for (k2 = 0; k2 <= 16; k2++) { var an = k2 / 16 * TAU, rz = r * (k2 % 2 ? 0.55 : 0.8); c.lineTo(s.x1 + Math.cos(an) * rz, s.y1 + Math.sin(an) * rz); } }
+        else { var ux = zx / zl, uy = zy / zl; for (k2 = 0; k2 <= zn; k2++) { var f2 = k2 / zn, sg = k2 % 2 ? za : -za; c.lineTo(s.x1 + zx * f2 - uy * sg, s.y1 + zy * f2 + ux * sg); } }
+        c.stroke();
+      }
       if (o.mv !== 'none') { c.fillStyle = INK; circle(c, s.cx, s.cy, Math.min(5, r * 0.5)); c.fill(); }
       c.restore();
     }
     void t;
   }
+  // power-ups on the pitch, drawn the same in a match and in the editor's bot preview (v4.3.1):
+  // 🧲 magnet: faint pull lines from the ball to its holder, a magnet over him (under the players)
+  function magnet(c, w) {
+    if (!(w.fx.magnetT > 0) || w.fx.magnetId < 0) return;
+    var mp = w.players[w.fx.magnetId];
+    c.save(); c.setLineDash([10, 10]); c.strokeStyle = 'rgba(239,91,91,0.6)'; c.lineWidth = 4; line(c, mp.x, mp.y - 40, w.ball.x, w.ball.y); c.restore();
+    c.fillStyle = INK; emoji(c, '🧲', mp.x, mp.y - 150 * mp.sc, 34);
+  }
+  // 🍄 over a player made big (over everything)
+  function bigMarks(c, w) {
+    for (var i = 0; i < 4; i++) {
+      var p = w.players[i];
+      if (p.active && w.fx.big[i] > 0) { c.fillStyle = INK; emoji(c, '🍄', p.x, p.y - 170 * p.sc, 30); }
+    }
+  }
+  // the power-ups a side has now, as icons (🔥 🛡️ ❄️)
+  function powerIcons(w, t) { return (w.fx.kick[t] > 0 ? '🔥' : '') + (w.fx.shield[t] > 0 ? '🛡️' : '') + (w.fx.freeze[t] > 0 ? '❄️' : ''); }
   function shields(c, w, t) {
     var A = w.arena;
     for (var k = 0; k < 2; k++) {
@@ -702,8 +726,31 @@
     void t;
   }
   // extra: { skin, fuse: seconds or -1, t }
+  // (v4.3.1) a custom sport's ball with corners: the shape (as the engine has it: a side at the bottom at angle 0; the
+  // star: 5 tips) filled with the ball's own look, outlined
+  var SHAPE_N = { square: 4, triangle: 3, pentagon: 5, hexagon: 6, star: 5 };
+  var BALL_BASE = { soccer: '#ffffff', basket: '#f08a24', football: '#9a4d22', volley: '#ffffff', beach: '#ffffff', bomb: '#2b2b2b' };
+  function shapePath(shape, rc) {
+    var n = SHAPE_N[shape], p = new Path2D(), i, a;
+    if (shape === 'star') for (i = 0; i < 10; i++) { a = -Math.PI / 2 + i * Math.PI / 5; p.lineTo(Math.cos(a) * rc * (i % 2 ? 0.5 : 1), Math.sin(a) * rc * (i % 2 ? 0.5 : 1)); }
+    else { var a0 = n % 2 ? -Math.PI / 2 : -Math.PI / 2 + Math.PI / n; for (i = 0; i < n; i++) { a = a0 + i * TAU / n; p.lineTo(Math.cos(a) * rc, Math.sin(a) * rc); } }
+    p.closePath();
+    return p;
+  }
+  function shapedBall(c, b, type, R, extra) {
+    var rc = extra.rc || R, path = shapePath(extra.shape, rc), inner = {}, k;
+    for (k in extra) inner[k] = extra[k];
+    inner.shape = null;
+    c.save(); c.translate(b.x, b.y); c.rotate(b.ang);
+    c.fillStyle = type === 'plain' ? (extra.col || '#ff7a3d') : (BALL_BASE[type] || '#ffffff'); c.fill(path);
+    if (type !== 'bomb') { c.save(); c.clip(path); ball(c, { x: 0, y: 0, ang: 0 }, type, type === 'football' ? rc * 0.8 : rc * 1.02, inner); c.restore(); }
+    c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = INK; c.stroke(path);
+    c.restore();
+    if (type === 'bomb') ball(c, b, 'bomb', rc * 0.5, inner); // (its fuse and spark on a small round bomb in the middle)
+  }
   function ball(c, b, type, R, extra) {
     extra = extra || {};
+    if (extra.shape && SHAPE_N[extra.shape]) { shapedBall(c, b, type, R, extra); return; }
     c.save(); c.translate(b.x, b.y);
     if (type === 'football') {
       c.rotate(b.ang);
@@ -888,7 +935,7 @@
   window.BGDraw = {
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
-    background: background, structures: structures, shields: shields, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
+    background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
     craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog
   };
 })();

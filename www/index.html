@@ -309,6 +309,14 @@
   .cuActs .chip { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
   .cuBases { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(1 * var(--u)); }
   .cuBases .btn { font-size: calc(3.3 * var(--u)); padding: calc(1.2 * var(--u)); }
+  /* custom sports: share codes (v4.3.1) */
+  .cuErr { color: #d93636; font-weight: 800; font-size: calc(3 * var(--u)); text-align: left; min-height: 0; margin-top: calc(0.4 * var(--u)); }
+  .cuErr:empty { display: none; }
+  .cuCode { font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(2.7 * var(--u)); width: 100%; box-sizing: border-box; resize: none;
+    padding: calc(1 * var(--u)); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(2 * var(--u)); background: var(--btn); color: var(--text);
+    word-break: break-all; user-select: text; -webkit-user-select: text; }
+  .cuCodeBox .cuActs { justify-content: center; margin-top: calc(1 * var(--u)); }
+  .cuCodeBox .cuActs .btn { font-size: calc(3.4 * var(--u)); }
   /* custom sports: the editor (the picture on the left, the settings on the right; one above the other on a tall screen) */
   #editor { padding: calc(1.2 * var(--u)) max(8px, env(safe-area-inset-right)) calc(1.2 * var(--u)) max(8px, env(safe-area-inset-left)); }
   .edPanel { width: min(99vw, calc(190 * var(--u))); height: 97vh; max-height: 97vh; display: flex; flex-direction: column; padding: calc(1.4 * var(--u)) calc(2 * var(--u)); overflow: hidden; }
@@ -333,6 +341,7 @@
   .efHint { font-weight: 700; font-size: calc(2.7 * var(--u)); color: var(--muted); line-height: 1.3; margin-top: calc(0.3 * var(--u)); }
   .efSeg { margin-top: calc(0.5 * var(--u)); } .efSeg button { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
   .efToggle { font-size: calc(3.1 * var(--u)); }
+  .efTogRow { display: flex; align-items: center; gap: calc(1 * var(--u)); }
   .efEmoji { display: flex; flex-wrap: wrap; gap: calc(0.5 * var(--u)); margin-top: calc(0.5 * var(--u)); }
   .efEmoji button { width: calc(7 * var(--u)); height: calc(7 * var(--u)); min-width: 30px; min-height: 30px; border-radius: calc(1.6 * var(--u)); border: calc(0.4 * var(--u)) solid var(--rule); background: var(--btn); font-size: calc(4 * var(--u)); padding: 0; cursor: pointer; }
   .efEmoji button.on { border-color: var(--ink); background: var(--ok-soft); }
@@ -461,9 +470,9 @@
 <div id="customs" class="overlay dim hidden">
   <div class="panel wide">
     <h2>🛠️ Môn tự tạo</h2>
-    <p class="onIntro">Tự làm môn của riêng bạn: đổi sân, khung thành / rổ, quả bóng, người, đặt đồ vật lên sân… Môn đã lưu có trong <b>danh sách môn khi tạo trận</b> (dấu ✏️) – chơi được ở mọi chế độ, cả online. Lần đầu vào trang sửa sẽ có hướng dẫn từng bước.</p>
+    <p class="onIntro">Tự làm môn của riêng bạn: đổi sân, khung thành / rổ, quả bóng, người, đặt đồ vật lên sân… Môn đã lưu có trong <b>danh sách môn khi tạo trận</b> (dấu ✏️) – chơi được ở mọi chế độ, cả online. Bấm <b>🔗 Mã</b> để lấy mã gửi cho bạn bè, họ bấm <b>📥 Nhập mã</b> là có môn giống hệt. Lần đầu vào trang sửa sẽ có hướng dẫn từng bước.</p>
     <div class="cuGrid" id="cuList"></div>
-    <div class="tools"><button class="btn" data-act="back">← Quay lại</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
+    <div class="tools"><button class="btn" data-act="back">← Quay lại</button><button class="btn blue" id="cuImport">📥 Nhập mã</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
   </div>
 </div>
 
