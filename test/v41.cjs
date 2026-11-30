@@ -73,10 +73,16 @@ const path = require('path');
   check('4 players all picking purple: four different colours, P1 keeps purple', allDiff(r.cols) && r.cols[0] === BGMetaColor(4), JSON.stringify(r.cols));
   r = await looks('ffa', { cols: [0, 2, 3, 1], slots: ['h', 'b', 'b', 'b'], bot: 0 });
   check('4 players, three bots: every bot in a colour of its own, none in the player\'s', allDiff(r.cols) && r.cols[0] === BGMetaColor(0), JSON.stringify(r.cols));
+  // v4.3: 2 vs 2 - both players of a team in the team's colour (shirt and shorts, the shorts its darker shade), the two
+  // teams apart; the team colours are chosen in the players screen (default: left red, right blue)
+  await ev(() => { BGMeta.D.teamCols = [0, 2]; });
   r = await looks('team4', { cols: [0, 2, 3, 1], slots: ['h', 'h', 'h', 'h'] });
-  check('2 vs 2: four different shirts, the team\'s colour on the shorts', allDiff(r.cols) && r.shorts[0] === r.shorts[1] && r.shorts[2] === r.shorts[3] && r.shorts[0] !== r.shorts[2], JSON.stringify(r));
+  check('2 vs 2: team-mates in the same shirt and shorts, the two teams in different colours (red / blue)', r.cols[0] === r.cols[1] && r.cols[2] === r.cols[3] && r.cols[0] !== r.cols[2] &&
+    r.shorts.every(x => x === null) && r.cols[0] === BGMetaColor(0) && r.cols[2] === BGMetaColor(2) && r.side[0] === r.cols[0] && r.side[1] === r.cols[2], JSON.stringify(r));
+  await ev(() => { BGMeta.D.teamCols = [6, 6]; });
   r = await looks('team4', { cols: [6, 6, 6, 6], slots: ['h', 'b', 'h', 'b'] });
-  check('2 vs 2 with bots, everybody wanting yellow: still four different shirts', allDiff(r.cols), JSON.stringify(r.cols));
+  check('2 vs 2, both teams set to yellow (with bots): the right team takes another colour', r.cols[0] === r.cols[1] && r.cols[2] === r.cols[3] && r.cols[0] === BGMetaColor(6) && r.cols[2] !== r.cols[0], JSON.stringify(r.cols));
+  await ev(() => { BGMeta.D.teamCols = [0, 2]; });
   // the bot's outfit
   r = await ev(() => { const B = BGMeta.D.bot; BGMeta.D.owned.hat.crown = 1; BGMeta.D.owned.shirt.stars = 1; BGMeta.equip('hat', 'crown', 'bot'); BGMeta.equip('shirt', 'stars', 'bot'); B.color = 7; return B; });
   let q = await looks('bot', { cols: [0, 2, 3, 1] });

@@ -39,22 +39,26 @@
   // ---------- background ----------
   var CROWD_COLS = ['#ef5b5b', '#3fb4ea', '#f5a524', '#4cc36b', '#a66bea', '#f37ac1', '#f2d33a', '#ffffff', '#5a5f6b'];
   // the calm crowd is drawn once into an offscreen canvas; only a cheering crowd is animated per frame
-  var crowdCache = { key: '', cv: null };
+  // (a few of them: the game's screen and the editor's picture of a custom sport draw different crowds at once)
+  var crowdCache = [];
   function crowd(c, m, x0, x1, t, excite) {
     var top = GROUND - 205;
     if (excite < 0.05 && typeof document !== 'undefined') {
       var k = c.getTransform ? c.getTransform().a : 1, y0 = top - 30, h = GROUND - y0;
-      var key = m.id + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3);
-      if (crowdCache.key !== key) {
-        var cv = crowdCache.cv || document.createElement('canvas');
+      var key = m.id + '|' + (m.dark ? 1 : 0) + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3), hit = null;
+      for (var q = 0; q < crowdCache.length; q++) if (crowdCache[q].key === key) { hit = crowdCache[q]; crowdCache.splice(q, 1); break; }
+      if (!hit) {
+        hit = crowdCache.length >= 3 ? crowdCache.pop() : { key: '', cv: document.createElement('canvas') };
+        var cv = hit.cv;
         cv.width = Math.ceil((x1 - x0) * k); cv.height = Math.ceil(h * k);
         var cc = cv.getContext('2d');
         cc.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
         cc.clearRect(x0, y0, x1 - x0, h);
         crowdDraw(cc, m, x0, x1, 0, 0);
-        crowdCache.key = key; crowdCache.cv = cv;
+        hit.key = key;
       }
-      c.drawImage(crowdCache.cv, x0, y0, x1 - x0, h);
+      crowdCache.unshift(hit);
+      c.drawImage(hit.cv, x0, y0, x1 - x0, h);
       return;
     }
     crowdDraw(c, m, x0, x1, t, excite);
@@ -89,9 +93,12 @@
     c.restore();
   }
 
+  // the sky's decoration: stars and the Earth (the Moon), the sun over the sea (the beach), clouds, or nothing - a
+  // custom sport chooses it, the others go with their ground
   function skyDeco(c, m, x0, x1, t) {
-    var i;
-    if (m.deco === 'moon') {
+    var i, sd = m.skyDeco || (m.deco === 'moon' ? 'stars' : (m.deco === 'sand' ? 'beach' : 'clouds'));
+    if (sd === 'none') return;
+    if (sd === 'stars') {
       c.fillStyle = '#ffffff';
       for (i = 0; i < 90; i++) {
         var sx = x0 + hash(i) * (x1 - x0), sy = -60 + hash(i + 50) * (GROUND - 80);
@@ -105,7 +112,7 @@
       c.beginPath(); c.ellipse(1310, 172, 18, 11, -0.3, 0, TAU); c.fill();
       return;
     }
-    if (m.deco === 'sand') {
+    if (sd === 'beach') {
       circle(c, 1340, 140, 62); c.fillStyle = '#ffd23f'; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
       c.fillStyle = '#39b7e3'; c.fillRect(x0, GROUND - 80, x1 - x0, 80);
       c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.beginPath();
@@ -248,6 +255,38 @@
       case 'volley': if (layer === 'back') drawNet(c, A); break;
       case 'bomb': if (layer === 'back') drawMidline(c); break;
     }
+  }
+  // the objects of a custom sport: bars (walls, slopes, platforms) and round posts in their colour; a bouncy one (it
+  // sends the ball off faster than it came) has white rings; one players go through is see-through. sel: the one being
+  // edited (the editor), outlined in yellow
+  function shade(hex, k) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); };
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+  function objects(c, A, t, sel) {
+    if (!A.objs || !A.objs.length) return;
+    for (var i = 0; i < A.objs.length; i++) {
+      var q = A.objs[i], s = q.s, o = q.o, r = s.r, round = o.k === 'round';
+      c.save();
+      if (!o.pl) c.globalAlpha = 0.72;
+      c.lineCap = 'round';
+      if (sel === o) { c.strokeStyle = '#ffd23f'; c.lineWidth = 2 * r + 16; line(c, s.x1, s.y1, s.x2 + 0.01, s.y2); }
+      c.strokeStyle = INK; c.lineWidth = 2 * r + 7; line(c, s.x1, s.y1, s.x2 + 0.01, s.y2);
+      c.strokeStyle = o.col; c.lineWidth = 2 * r; line(c, s.x1, s.y1, s.x2 + 0.01, s.y2);
+      // a light edge on top
+      c.strokeStyle = shade(o.col, 0.35); c.lineWidth = Math.max(2, r * 0.45);
+      if (round) { c.beginPath(); c.arc(s.x1, s.y1, r * 0.62, Math.PI * 1.1, Math.PI * 1.6); c.stroke(); }
+      else { var dx = s.x2 - s.x1, dy = s.y2 - s.y1, l = Math.sqrt(dx * dx + dy * dy) || 1, ox = dy / l * r * 0.45, oy = -dx / l * r * 0.45; if (oy > 0) { ox = -ox; oy = -oy; } line(c, s.x1 + ox, s.y1 + oy, s.x2 + ox + 0.01, s.y2 + oy); }
+      if (o.e >= 1) { // bouncy: rings
+        c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = Math.max(2, r * 0.18);
+        if (round) { for (var k = 1; k <= 2; k++) { c.beginPath(); c.arc(s.x1, s.y1, r * k / 3, 0, TAU); c.stroke(); } }
+        else { c.setLineDash([Math.max(4, r * 0.6), Math.max(4, r * 0.6)]); line(c, s.x1, s.y1, s.x2 + 0.01, s.y2); c.setLineDash([]); }
+      }
+      if (o.mv !== 'none') { c.fillStyle = INK; circle(c, s.cx, s.cy, Math.min(5, r * 0.5)); c.fill(); }
+      c.restore();
+    }
+    void t;
   }
   function shields(c, w, t) {
     var A = w.arena;
@@ -517,7 +556,10 @@
     shirtPattern(c, look.shirt, col, look.num, tx, ty, tw, th);
     rrect(c, -16, HIP_Y - 7, 32, 20, 6); c.fillStyle = look.shorts || col.dark; c.fill(); c.stroke(); // (2 vs 2: the team's shorts)
     // head
-    var hx = 3, hy = HEAD_Y, r = 19, gear = mid === 'football';
+    // what the sport puts on the head: a helmet (American football), a headband (basketball), a cap (beach volleyball),
+    // a space helmet (the Moon) - look.gear, or from the sport's id for older callers
+    var gk = look.gear || (mid === 'football' ? 'helmet' : (mid === 'basket' ? 'band' : (mid === 'volley' ? 'cap' : (mid === 'moon' ? 'space' : 'none'))));
+    var hx = 3, hy = HEAD_Y, r = 19, gear = gk === 'helmet';
     var hairKind = look.hair || 'default';
     if (!gear && hairKind === 'afro') hairPath(c, 'afro', hx, hy, r, look.hairCol);
     circle(c, hx, hy, r); c.fillStyle = skin; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -530,16 +572,16 @@
     } else {
       if (hairKind !== 'afro') hairPath(c, hairKind, hx, hy, r, look.hairCol);
       var h = look.hat && look.hat !== 'none' ? look.hat : null;
-      if (!h && mid === 'basket') {
+      if (!h && gk === 'band') {
         c.save(); circle(c, hx, hy, r - 1.5); c.clip();
         c.fillStyle = '#ffffff'; c.fillRect(hx - r, hy - 12, 2 * r, 9);
         c.restore();
         c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(hx - r + 1, hy - 12, 2 * r - 2, 9);
-      } else if (!h && mid === 'volley') h = 'cap';
+      } else if (!h && gk === 'cap') h = 'cap';
       if (h) hat(c, h, hx, hy, r, col);
     }
     face(c, look.face, hx, hy);
-    if (mid === 'moon') {
+    if (gk === 'space') {
       circle(c, hx, hy, r + 9); c.fillStyle = 'rgba(190,225,255,0.28)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy, r + 3, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
     }
@@ -708,6 +750,11 @@
       c.strokeStyle = '#b48a52'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -R - 8); c.quadraticCurveTo(10, -R - 20, 4, -R - 26); c.stroke();
       var flick = 4 + Math.random() * 4;
       c.fillStyle = '#ffb02e'; circle(c, 4, -R - 27, flick); c.fill(); c.fillStyle = '#fff6a0'; circle(c, 4, -R - 27, flick * 0.5); c.fill();
+    } else if (type === 'plain') {
+      // one colour (a custom sport), with a shine
+      c.fillStyle = extra.col || '#ff7a3d'; c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.35)'; circle(c, -R * 0.35, -R * 0.38, R * 0.3); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = Math.max(2, R * 0.08); c.beginPath(); c.arc(0, 0, R * 0.7, 0.3, 1.6); c.stroke();
     } else soccerSkin(c, extra.skin, R, extra.t);
     circle(c, 0, 0, R); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
     c.restore();
@@ -725,7 +772,7 @@
       c.restore();
       textOutlined(c, '⚡' + Math.ceil(extra.zap), b.x, b.y - R - 26, 30, '#ffd23f', INK);
     }
-    if (type === 'bomb' && extra.fuse >= 0) {
+    if (extra.fuse >= 0) { // (the bomb game: whatever the ball looks like)
       var urgent = extra.fuse < 3;
       textOutlined(c, String(Math.max(0, Math.ceil(extra.fuse))), b.x, b.y + 2, R * 1.05, urgent && Math.floor(extra.t * 8) % 2 ? '#ff4040' : '#ffffff', INK);
     }
@@ -841,7 +888,7 @@
   window.BGDraw = {
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
-    background: background, structures: structures, shields: shields, player: player, ball: ball, trail: trail, item: item,
+    background: background, structures: structures, shields: shields, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
     craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog
   };
 })();

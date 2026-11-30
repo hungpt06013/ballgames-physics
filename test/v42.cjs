@@ -12,10 +12,17 @@ const E = require('../www/engine.js');
   console.log('--- the goal of the giant ball, the ball size ---');
   const arena = (m, size, beg) => E.buildArena(m, Object.assign({}, E.DEFAULT_SETTINGS, { ballSize: size, beginner: !!beg }), {});
   let A = arena('giant', 1);
-  check('the giant ball\'s goal is smaller (300 high, 210 deep; it was 400 x 300)', A.goalH === 300 && A.goalD === 210, A.goalD + 'x' + A.goalH);
+  // (v4.3: the goal is tall again - 700, as tall for its ball as the ordinary goal for its ball, as far as the screen allows)
+  check('the giant ball\'s goal: 700 high (v4.3), 210 deep', A.goalH === 700 && A.goalD === 210, A.goalD + 'x' + A.goalH);
   const sizes = [0.7, 1, 1.2, 1.4, 1.6].map(s => ({ s, R: arena('giant', s).P.ballR, Rb: arena('giant', s, true).P.ballR, H: arena('giant', s).goalH, Hb: arena('giant', s, true).goalH }));
-  check('giant ball x1.4 / x1.6: quietly brought down to half the goal\'s height (beginner mode too)', sizes.every(x => 2 * x.R <= x.H / 2 + 1e-9 && 2 * x.Rb <= x.Hb / 2 + 1e-9) && sizes[3].R === 75 && sizes[0].R < 62,
+  check('every giant ball size is at most half the goal\'s height (beginner mode too)', sizes.every(x => 2 * x.R <= x.H / 2 + 1e-9 && 2 * x.Rb <= x.Hb / 2 + 1e-9) && sizes[0].R < 62,
     JSON.stringify(sizes.map(x => [x.s, x.R, x.Rb])));
+  {
+    // the rule still holds for a small goal: a custom sport with a 200 high goal and a big ball
+    E.registerMap({ id: 'c_v42', name: 'v42', type: 'goal', base: 'giant', goalH: 200, ballR: 80 });
+    const C = arena('c_v42', 1);
+    check('...a ball that would be taller than half the goal is quietly brought down (a custom sport with a small goal)', C.P.ballR === 50, 'R ' + C.P.ballR + ' goal ' + C.goalH);
+  }
   check('...the sizes that fit are left alone (giant x1, every size on the ordinary pitch)', arena('giant', 1).P.ballR === 62 && [0.7, 1, 1.6].every(s => Math.abs(arena('soccer', s).P.ballR - 24 * s) < 1e-9),
     [0.7, 1, 1.6].map(s => arena('soccer', s).P.ballR).join());
 

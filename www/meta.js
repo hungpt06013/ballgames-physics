@@ -111,6 +111,10 @@
   if (!(D.bot.color >= 0 && D.bot.color < COLORS.length)) D.bot.color = 2;
   D.profiles.forEach(function (p, k) { if (!(p.color >= 0 && p.color < COLORS.length)) p.color = DEFAULT_COLOR[k]; });
   D.ball = D.ball || 'classic';
+  // 2 vs 2 (v4.3): each team's colour - both players of a team in the same shirt and shorts, the two teams apart
+  // (left team red, right team blue unless changed)
+  if (!Array.isArray(D.teamCols)) D.teamCols = [0, 2];
+  D.teamCols = [0, 1].map(function (t) { var c = Math.floor(+D.teamCols[t]); return c >= 0 && c < COLORS.length ? c : [0, 2][t]; });
   D.stats = Object.assign(defaultStats(), D.stats || {});
   // data of removed features (challenges, tournament) from older versions
   delete D.stars; delete D.best; delete D.tourney; delete D.stats.cups;

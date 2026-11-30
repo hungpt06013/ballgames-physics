@@ -1,4 +1,4 @@
-# ⚽ Ballgames Physics – v4.2.1
+# ⚽ Ballgames Physics – v4.3
 
 Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội chỉ **1 nút**.
 
@@ -12,11 +12,12 @@ Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội ch�
 | ![Menu](docs/screens/menu.png) | ![Sét đánh trên Mặt Trăng](docs/screens/moon_lightning.png) |
 | ![Bóng khổng lồ](docs/screens/giant_tornado.png) | ![Highlight: cứu thua](docs/screens/highlight_save.png) |
 | ![Thống kê trận + MVP](docs/screens/match_stats.png) | ![Người chơi · Trang phục](docs/screens/players.png) |
+| ![Tự tạo môn: trang sửa](docs/screens/editor.png) | ![Môn tự tạo: đồ vật trên sân](docs/screens/custom_match.png) |
 
 ## 🎮 Cách chơi
 | | |
 |---|---|
-| 👆 **Bấm** | nhảy + vung chân sút – lúc nào cũng nhảy, kể cả đang nghiêng / nằm hay bấm sớm ngay trước khi chạm đất |
+| 👆 **Bấm** | nhảy + vung chân sút – lúc nào cũng nhảy, kể cả đang nghiêng / nằm / đang tự bật dậy hay bấm sớm ngay trước khi chạm đất |
 | ✊ **Giữ khi đang bay** | lộn người – móc xe đạp |
 | ↗️ **Mẹo** | bấm lúc người nghiêng về trước để lao lên |
 | 🦵 **Giữ nút quá 5 giây** | chân mỏi, tự hạ xuống |
@@ -25,7 +26,19 @@ Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội ch�
 **Bàn phím:** Đỏ `A` `W` `Space` · Xanh `L` `↑` `Enter` · 4 người `A` `G` `K` `↑` · `Esc` tạm dừng.
 
 ## 🏟️ 8 môn
-⚽ Bóng đá · 🏀 Bóng rổ · 🏈 Bóng bầu dục · 🏐 Bóng chuyền bãi biển · 🌙 Bóng đá Mặt Trăng · 🧊 Sân băng · 🎈 Bóng khổng lồ · 💣 Bóng bom (bom nổ bên sân ai thì người đó thua)
+⚽ Bóng đá · 🏀 Bóng rổ · 🏈 Bóng bầu dục · 🏐 Bóng chuyền bãi biển · 🌙 Bóng đá Mặt Trăng · 🧊 Sân băng · 🎈 Bóng khổng lồ (khung thành cao 700 – cao so với quả bóng gần như khung thành bóng đá so với quả bóng đá) · 💣 Bóng bom (bom nổ bên sân ai thì người đó thua)
+
+## 🛠️ Tự tạo môn (mới ở v4.3)
+Menu → **🛠️ TỰ TẠO MÔN** → **➕ Tạo môn mới**, chọn môn để bắt đầu rồi sửa gần như mọi thứ, xem ngay trên hình:
+- 📋 **Chung**: tên, biểu tượng, cách ghi điểm (🥅 khung thành · 🏀 rổ · 🏈 cột · 🏐 lưới · 💣 bom), nhạc nền
+- 🏟️ **Sân**: màu trời, trang trí trời (mây / sao / biển), kiểu + màu mặt sân, khán giả, ban đêm
+- 🥅 **Khung thành / rổ / cột / lưới**: cao, sâu, rộng, đặt ở đâu
+- ⚽ **Bóng**: hình (cả bóng một màu tuỳ chọn), cỡ, 1 hay 2 quả, nặng, nảy, trọng lực, sức cản, ma sát lăn, độ bật, góc sút bổng
+- 🏃 **Người**: cỡ người, 1 hay 2 người mỗi bên, lực nhảy, trọng lực, tốc độ vung chân, độ bám sân, đồ đội đầu
+- 🧱 **Đồ vật**: thanh ngang, tường, dốc, cột tròn, nấm nảy, bục… (tối đa 12) – kéo trên hình để dời, chỉnh dài / dày / góc / độ nảy / màu, đối xứng 2 bên, chặn hay không chặn người, đứng yên / lên xuống / qua lại / xoay
+- 🎁 **Vật phẩm**: vật phẩm nào được rơi, rơi dày / thưa, tác dụng lâu / ngắn
+
+Mỗi dòng có chữ nhỏ **ⓘ** nói nó làm gì và nút **↺** về như môn gốc; lần đầu vào có **hướng dẫn từng bước** (bấm **❓ Hướng dẫn** để xem lại). **🤖 Xem bot đá thử** ngay trên hình, **▶ Chơi thử** đấu bot luôn, **💾 Lưu** là môn có trong danh sách môn khi tạo trận (dấu ✏️) – chơi được ở mọi chế độ, cả online.
 
 ## 👥 Chế độ
 - 🤖 Đấu bot (Dễ / Thường / Khó) · 👥 2 người · 🙋 4 người · 🤝 2 vs 2 – thỉnh thoảng bot cũng giữ nút làm **xe đạp chổng ngược** (hiếm: bot Khó khoảng 1 lần mỗi 6 phút)
@@ -38,18 +51,19 @@ Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội ch�
 - 🎁 **Vật phẩm:** 🔥 siêu sút · 🛡️ khiên · 🧲 nam châm · ❄️ đóng băng · 🍄 phóng to
 - 🎲 **Biến thể:** 2 bóng · người khổng lồ / tí hon · sàn nhún · xà di động · bóng siêu nảy · trọng lực thấp · quay chậm
 - ⛈️ **Thời tiết:** 🌫️ sương mù · 🏚️ động đất · ⚡ sấm sét · 🌪️ lốc xoáy
+- Mỗi danh sách có thêm **😐 Bình thường** (những lúc không có gì đặc biệt): bỏ tích thì **lúc nào cũng có** – ván nào cũng có biến thể, vật phẩm rơi liên tục, thiên tai nối tiếp nhau
 
 ## 🏆 Sau trận
 - 📊 **Thống kê trận**: kiểm soát bóng · bóng ở phần sân đối phương · sút (trúng đích) · trúng cột / xà · suýt vào · phá bóng
 - Thống kê từng người: ⚽ bàn thắng · 🧤 cứu thua · 🛑 chặn bóng · 🎯 sút trúng đích · 👟 chạm bóng + 🏅 MVP
-- 🎬 Highlight (bàn thắng, cứu thua, suýt vào) – tải về thành video MP4
+- 🎬 Highlight (bàn thắng, cứu thua, suýt vào) – nút **⏮ Pha trước / Pha sau ⏭** (bàn phím ← →), tải về thành video MP4
 - 📜 Lịch sử trận · 🛒 Cửa hàng (18 mũ, 12 kiểu tóc, 12 áo, 14 quả bóng) · ⚙️ Cài đặt vật lý · 🌙 Giao diện tối
 - 👤 Người chơi: đổi tên, chọn đồ theo từng mục 🎩 Mũ · 💇 Tóc · 👕 Áo cho mỗi người **và cho bot**, ⚽ Bóng dùng chung
-- 🎨 **Mỗi người một màu áo** ở mọi chế độ (cả 2 vs 2 – quần theo màu đội): 16 màu, không có 2 màu nào gần giống nhau, không bao giờ 2 người trùng màu; tên nhỏ trên đầu mỗi cầu thủ; bóng / người bay quá màn hình có cả độ cao (vd. "12m")
+- 🎨 **Mỗi người một màu áo** (đấu bot, 2 người, 4 người): 16 màu, không có 2 màu nào gần giống nhau, không bao giờ 2 người trùng màu. **2 vs 2: hai người cùng đội cùng màu áo và quần**, 2 đội khác màu (chọn màu đội ở 👤 Người chơi → 🙋 4 người → 🤝 2 vs 2); tên nhỏ trên đầu mỗi cầu thủ; bóng / người bay quá màn hình có cả độ cao (vd. "12m")
 
 ## 🛠️ Cho người sửa game
-- Code nằm trong `www/`: `engine.js` (vật lý, bot), `game.js` (luồng game), `draw.js` (hình), `audio.js` (âm thanh), `net.js` + `online.js` (chơi online). Mở `www/index.html` bằng Chrome là chơi được.
-- Kiểm tra: `node test/sanity2.cjs`; các bài dùng Playwright như `node test/cases.cjs`; cứu thua: `node test/sweep.cjs` (66.906 tình huống chấm lại bằng một trọng tài độc lập); thống kê trận + chặn bóng: `node test/stats.cjs` (2.505 tình huống, cũng có trọng tài độc lập); bấm là nhảy: `node test/jumpalways.cjs`; chơi online: `node test/netsync.cjs` (mạng giả lập) và `node test/online.cjs` (trình duyệt thật).
+- Code nằm trong `www/`: `engine.js` (vật lý, bot, môn tự tạo), `game.js` (luồng game), `editor.js` (trang tự tạo môn), `draw.js` (hình), `audio.js` (âm thanh), `net.js` + `online.js` (chơi online). Mở `www/index.html` bằng Chrome là chơi được.
+- Kiểm tra: `node test/sanity2.cjs`; các bài dùng Playwright như `node test/cases.cjs`; cứu thua: `node test/sweep.cjs` (66.906 tình huống chấm lại bằng một trọng tài độc lập); thống kê trận + chặn bóng: `node test/stats.cjs` (2.505 tình huống, cũng có trọng tài độc lập); bấm là nhảy: `node test/jumpalways.cjs`; ngã 60–90° rồi bật dậy: `node test/fallflip.cjs`; bản 4.3 (highlight ⏮/⏭, khung thành, Bình thường, 2 vs 2, tự tạo môn): `node test/v43.cjs`; chơi online: `node test/netsync.cjs` (mạng giả lập) và `node test/online.cjs` (trình duyệt thật).
 - **APK:** GitHub tự build và ký mỗi khi đẩy code (khoá nằm trong secret `KEYSTORE_B64`, không có trong repo). Ra bản mới thì tăng `VERSION_CODE` trong `android/version.env`.
 - File HTML chơi offline: `python3 build_html.py dist/BallgamesPhysics.html`
 - Mọi luật chính xác và ghi chú kỹ thuật: [CHI_TIET.md](CHI_TIET.md)

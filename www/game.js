@@ -12,7 +12,8 @@
   var SCORE_WORDS = { goal: 'VÀOOO!', hoop: 'VÀO RỔ!', posts: 'QUA CỘT!', volley: 'ĂN ĐIỂM!', bomb: 'BÙM!' };
   var FLASH_WORDS = { goal: 'VÀO! ✔', hoop: 'VÀO RỔ! ✔', posts: 'QUA CỘT! ✔', volley: 'CHẠM SÂN!', bomb: 'BÙM!' };
   var NO_SCORER = '#aab4bf';
-  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'pause', 'over', 'vote', 'firstRun', 'online'];
+  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
+  var ED = window.BGEditor; // the custom sports (editor.js): made, kept and edited there
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
     fog: { name: 'Sương mù', icon: '🌫️', every: [5, 10], dur: 6 },
@@ -21,14 +22,23 @@
     tornado: { name: 'Lốc xoáy', icon: '🌪️', every: [8, 15], dur: 6 }
   };
   var WX_IDS = Object.keys(WX), MOD_IDS = Object.keys(E.MODS), ITEM_IDS = Object.keys(E.ITEMS);
+  // v4.3: every one of these lists also has "😐 Bình thường" - the ordinary times with nothing special: ticked, rounds
+  // without a variant, waits between power-ups, calm between the weather's phenomena come as before; not ticked, there
+  // is always something (a variant every round, power-ups one after another, one phenomenon after another)
+  var NORMAL = 'normal', NORMAL_INFO = { icon: '😐', name: 'Bình thường' };
+  function hasNormal(list) { return !list || list.indexOf(NORMAL) >= 0; }
   var WARN_TIME = 0.8, ZAP_TIME = 5;
 
   // ---------- storage ----------
   var load = Meta.load, store = Meta.store;
   var ALL_MAPS = E.MAPS.map(function (m) { return m.id; });
+  // every sport that can be ticked: the 8 of the game, then the custom ones (v4.3)
+  function allMapIds() { return ALL_MAPS.concat(ED ? ED.ids() : []); }
+  // a sport's icon / name, also of a custom one deleted since (a highlight or the history keeps what it was)
+  function mapInfo(id, def) { var m = E.MAP_BY_ID[id]; return m ? m : (def ? { icon: def.icon, name: def.name } : { icon: '✏️', name: 'Môn tự tạo' }); }
   var settings = Object.assign({}, E.DEFAULT_SETTINGS, load('settings', {}));
   var prefs = Object.assign({ level: 'hard', fmtType: 'p', fmtPoints: 5, fmtMinutes: 2, bombTime: 12,
-    mods: true, modList: MOD_IDS.slice(), items: true, itemList: ITEM_IDS.slice(), weather: false, wxList: WX_IDS.slice(), beginner: false,
+    mods: true, modList: [NORMAL].concat(MOD_IDS), items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, wxList: [NORMAL].concat(WX_IDS), beginner: false,
     slots: ['h', 'h', 'h', 'h'], slotLv: null, slots2: ['h', 'h'], slotLv2: null, replay: true, music: true, sound: true, maps: ALL_MAPS.slice(),
     hlAsked: false, hlMode: 'all', hlKeep: 30, side: 'L', askDress: true }, load('prefs', {}));
   // older versions stored the format as 'p5' / 't120'
@@ -39,7 +49,9 @@
   }
   delete prefs.fmt; delete prefs.target;
   function keepKnown(list, ids) { list = (list || []).filter(function (k) { return ids.indexOf(k) >= 0; }); return list.length ? list : ids.slice(); }
-  prefs.modList = keepKnown(prefs.modList, MOD_IDS); prefs.itemList = keepKnown(prefs.itemList, ITEM_IDS); prefs.wxList = keepKnown(prefs.wxList, WX_IDS);
+  // (lists saved before v4.3 had no "Bình thường": it is ticked, as the game played then)
+  if (!prefs.normalV) { [prefs.modList, prefs.itemList, prefs.wxList].forEach(function (l) { if (Array.isArray(l) && l.indexOf(NORMAL) < 0) l.unshift(NORMAL); }); prefs.normalV = 1; }
+  prefs.modList = keepKnown(prefs.modList, [NORMAL].concat(MOD_IDS)); prefs.itemList = keepKnown(prefs.itemList, [NORMAL].concat(ITEM_IDS)); prefs.wxList = keepKnown(prefs.wxList, [NORMAL].concat(WX_IDS));
   // prefs.maps: the sports ticked in the match setup (sports removed in later versions are dropped)
   prefs.maps = (prefs.maps || []).filter(function (id) { return E.MAP_BY_ID[id]; });
   if (!prefs.maps.length) prefs.maps = ALL_MAPS.slice();
@@ -121,10 +133,24 @@
     });
     return out;
   }
-  // the colours the people of the slots `sl` ('h' / 'b') will wear (the setup screen shows them as in the match)
-  function slotsColors(sl) {
+  // 2 vs 2: the two teams' colours (indexes into Meta.COLORS) - both players of a team wear the same shirt and shorts,
+  // never the same as the other team (the right team takes the next free colour if both were the same)
+  function teamColors() {
+    var t = Meta.D.teamCols, a = t[0], b = t[1];
+    if (a === b) b = COLOR_ORDER.filter(function (x) { return x !== a; })[0];
+    return [a, b];
+  }
+  // the colours the people of the slots `sl` ('h' / 'b') will wear (the setup screen shows them as in the match;
+  // 2 vs 2: their team's colour)
+  function slotsColors(sl, mode) {
+    if (mode === 'team4') { var tc = teamColors(); return sl.map(function (x, k) { return Meta.COLORS[tc[slotTeam(k)]]; }); }
     return distinctColors(sl.map(function (x, k) { return x === 'h' ? { c: Meta.profile(k).color } : { c: Meta.profile('bot').color, bot: true }; }))
       .map(function (c) { return Meta.COLORS[c]; });
+  }
+  // a 2 vs 2 team's name ("ĐỎ"): the colour it wears in that match (older highlights / history: red / blue)
+  function teamName(t, r) {
+    var n = r ? r.teamNames : (G.looks && G.looks.teamNames);
+    return n && n[t] ? n[t] : DEF_TEAM[t].name;
   }
   function slotLabel(i) { var n = nameOf(i); return n === 'P' + (i + 1) ? n : 'P' + (i + 1) + ' · ' + n; }
 
@@ -183,7 +209,12 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     if (dlg) { if (e.code === 'Escape' && dlg.cancel !== undefined) dlg.close(dlg.cancel); return; }
     if (G.state === 'highlight') {
-      if (e.code === 'Escape') closeHighlight(); else if (!e.repeat && !G.hlp.exporting) hlNext();
+      // ← previous clip, → / Space / Enter next clip (v4.3: other keys no longer skip)
+      if (e.code === 'Escape') closeHighlight();
+      else if (!e.repeat && !G.hlp.exporting) {
+        if (e.code === 'ArrowLeft' || e.code === 'PageUp') hlPrev();
+        else if (e.code === 'ArrowRight' || e.code === 'PageDown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') hlNext();
+      }
       return;
     }
     if (e.code === 'Escape') { if (G.state === 'paused') resume(); else pauseGame(); return; }
@@ -199,7 +230,7 @@
   touch.addEventListener('pointerdown', function (e) {
     e.preventDefault(); Snd.init();
     if (G.state === 'replay') { skipReplay(); return; }
-    if (G.state === 'highlight') { if (!G.hlp.exporting) hlNext(); return; }
+    if (G.state === 'highlight') return; // (v4.3: the ⏮ / ⏭ buttons go to another clip, a tap on the pitch does nothing)
     var slot = pointSlot(e.clientX, e.clientY);
     if (slot < 0) return;
     pointers[e.pointerId] = slot; latch[slot] = true;
@@ -227,6 +258,7 @@
     var playing = id === null && G.state !== 'menu';
     $('pauseBtn').classList.toggle('hidden', !playing || G.state === 'replay' || G.state === 'highlight');
     $('hlClose').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
+    $('hlNav').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
     $('coach').classList.toggle('hidden', !(G.mode === 'tutorial' && id === null && G.state !== 'menu'));
     G.screen = id;
   }
@@ -257,7 +289,7 @@
     fv.min = pts ? 1 : 0.5; fv.max = pts ? 99 : 60; fv.step = pts ? 1 : 0.5;
     if (document.activeElement !== fv) fv.value = pts ? prefs.fmtPoints : prefs.fmtMinutes;
     $('fmtUnit').textContent = pts ? 'điểm thì thắng' : 'phút';
-    $('rowBomb').classList.toggle('hidden', prefs.maps.indexOf('bomb') < 0);
+    $('rowBomb').classList.toggle('hidden', !prefs.maps.some(function (id) { return E.MAP_BY_ID[id] && E.MAP_BY_ID[id].type === 'bomb'; }));
     if (document.activeElement !== $('bombTime')) $('bombTime').value = prefs.bombTime;
     var sb = $('slotBtns'), sl = two ? prefs.slots2 : prefs.slots, lv = two ? prefs.slotLv2 : prefs.slotLv;
     sb.innerHTML = '';
@@ -265,7 +297,7 @@
       var b = document.createElement('button'); b.className = 'chip' + (sl[i] === 'h' ? ' on' : '');
       var nm = nameOf(i), tag = 'P' + (i + 1);
       b.textContent = sl[i] === 'h' ? '🙋 ' + (nm === tag ? nm : tag + ' ' + nm) : '🤖 ' + tag + ' Bot ' + LEVEL_LABEL[lv[i]];
-      b.style.boxShadow = 'inset 0 -6px 0 ' + slotsColors(sl)[i].main; // (the shirt he will wear)
+      b.style.boxShadow = 'inset 0 -6px 0 ' + slotsColors(sl, setupMode)[i].main; // (the shirt he will wear)
       b.addEventListener('click', function () {
         // person -> bot Dễ -> Thường -> Khó -> person (all of them may be bots: a match to watch)
         if (sl[i] === 'h') { sl[i] = 'b'; lv[i] = 'easy'; }
@@ -276,8 +308,10 @@
       });
       sb.appendChild(b);
     })(i);
-    buildChecks($('sportChecks'), 'sportBox', ALL_MAPS, E.MAP_BY_ID, prefs.maps);
-    var all = prefs.maps.length === ALL_MAPS.length;
+    var ids = allMapIds(), info = {};
+    ids.forEach(function (id) { var m = E.MAP_BY_ID[id]; info[id] = { icon: m.icon, name: m.name + (m.custom ? ' ✏️' : '') }; });
+    buildChecks($('sportChecks'), 'sportBox', ids, info, prefs.maps);
+    var all = prefs.maps.length === ids.length;
     $('sportAll').textContent = all ? 'Chỉ bóng đá' : 'Chọn tất cả';
     // each option has its own list of things to tick, shown while the option is on
     [['tgMods', 'modChecks', prefs.mods, MOD_IDS, E.MODS, prefs.modList],
@@ -285,7 +319,7 @@
       ['tgWeather', 'wxChecks', prefs.weather, WX_IDS, WX, prefs.wxList]].forEach(function (o) {
       $(o[0]).classList.toggle('on', o[2]);
       $(o[1]).classList.toggle('hidden', !o[2]);
-      if (o[2]) buildChecks($(o[1]), 'optBox', o[3], o[4], o[5]);
+      if (o[2]) buildChecks($(o[1]), 'optBox', [NORMAL].concat(o[3]), Object.assign({ normal: NORMAL_INFO }, o[4]), o[5]);
     });
     $('tgBeginner').classList.toggle('on', prefs.beginner);
   }
@@ -336,7 +370,7 @@
   $('tgWeather').addEventListener('click', function () { prefs.weather = !prefs.weather; savePrefs(); Snd.click(); refreshSetup(); });
   $('tgBeginner').addEventListener('click', function () { prefs.beginner = !prefs.beginner; savePrefs(); Snd.click(); refreshSetup(); });
   $('sportAll').addEventListener('click', function () {
-    prefs.maps = prefs.maps.length === ALL_MAPS.length ? ['soccer'] : ALL_MAPS.slice();
+    prefs.maps = prefs.maps.length === allMapIds().length ? ['soccer'] : allMapIds();
     savePrefs(); Snd.click(); refreshSetup();
   });
 
@@ -429,7 +463,9 @@
   function profCount() { return profPlayers === 4 ? 4 : 2; }
   function profKey(i) { return profPlayers === 'bot' && i === 1 ? 'bot' : i; }
   // what each card's person wears there (nobody in the same colour as anyone else, as in the match)
+  function profTeam4() { return profPlayers === 4 && profFour === 'team4'; }
   function profColors() {
+    if (profTeam4()) { var tc = teamColors(); return [0, 1, 2, 3].map(function (k) { return Meta.COLORS[tc[slotTeam(k)]]; }); }
     var n = profCount(), wants = [];
     for (var k = 0; k < n; k++) wants.push({ c: Meta.profile(profKey(k)).color, bot: profKey(k) === 'bot' });
     return distinctColors(wants).map(function (c) { return Meta.COLORS[c]; });
@@ -473,19 +509,30 @@
     // the shirt colour, in every mode: a colour someone else on this screen wears is marked with his number, and
     // choosing it swaps the two (nobody wears the same colour as anyone else)
     $('profColorBox').classList.toggle('hidden', cat !== 'shirt');
-    var sw = $('profColors'), cols = profColors(), mine = cols[profSlot];
+    var sw = $('profColors'), cols = profColors(), mine = cols[profSlot], t4 = profTeam4(), myTeam = slotTeam(profSlot);
+    // 2 vs 2: the colour is the team's (both players of a team in the same shirt and shorts)
+    $('profColorHint').textContent = t4 ? 'Màu áo đội ' + (myTeam === 0 ? 'trái (P1 + P2)' : 'phải (P3 + P4)') + ' – cả đội cùng màu áo và quần, 2 đội khác màu (chọn màu đội kia đang mặc thì hai đội đổi cho nhau)'
+      : 'Màu áo – mỗi người một màu (chọn màu người khác đang mặc thì hai người đổi cho nhau)';
     sw.innerHTML = '';
     Meta.COLORS.forEach(function (c, ci) {
       var b = document.createElement('button'), who = -1;
-      for (var k = 0; k < profCount(); k++) if (k !== profSlot && cols[k] === c) who = k;
-      b.style.background = c.main; b.title = c.name + (who >= 0 ? ' – ' + (profKey(who) === 'bot' ? '🤖 Bot' : nameOf(who)) + ' đang mặc' : '');
+      if (t4) { if (cols[myTeam === 0 ? 2 : 0] === c) who = myTeam === 0 ? 2 : 0; }
+      else for (var k = 0; k < profCount(); k++) if (k !== profSlot && cols[k] === c) who = k;
+      b.style.background = c.main; b.title = c.name + (who >= 0 ? ' – ' + (t4 ? 'đội ' + (who < 2 ? 'trái' : 'phải') : (profKey(who) === 'bot' ? '🤖 Bot' : nameOf(who))) + ' đang mặc' : '');
       b.className = c === mine ? 'on' : (who >= 0 ? 'taken' : '');
-      if (who >= 0) { b.dataset.who = profKey(who) === 'bot' ? '🤖' : 'P' + (who + 1); b.style.color = lum(c.main) > 0.55 ? INK : '#ffffff'; }
+      if (who >= 0) { b.dataset.who = t4 ? (who < 2 ? '◀' : '▶') : (profKey(who) === 'bot' ? '🤖' : 'P' + (who + 1)); b.style.color = lum(c.main) > 0.55 ? INK : '#ffffff'; }
       b.addEventListener('click', function () {
         if (c === mine) return;
         var old = Meta.COLORS.indexOf(mine);
-        if (who >= 0) Meta.profile(profKey(who)).color = old; // (the other one takes this one's colour)
-        pr.color = ci; Meta.save(); Snd.click(); buildProfiles();
+        if (t4) {
+          var tc = Meta.D.teamCols;
+          if (who >= 0) tc[1 - myTeam] = old; // (the other team takes this team's colour)
+          tc[myTeam] = ci;
+        } else {
+          if (who >= 0) Meta.profile(profKey(who)).color = old; // (the other one takes this one's colour)
+          pr.color = ci;
+        }
+        Meta.save(); Snd.click(); buildProfiles();
       });
       sw.appendChild(b);
     });
@@ -530,7 +577,7 @@
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, Wc, Hc);
     c.fillStyle = '#4fae48'; c.fillRect(0, gy, Wc, Hc - gy); c.fillStyle = '#3f9a39'; c.fillRect(0, gy, Wc, 6);
     var two = profPlayers !== 4, side = two ? i : slotTeam(i), face = side === 0 ? 1 : -1;
-    var col = profColors()[i], shorts = !two && profFour === 'team4' ? DEF_TEAM[side].main : null; // (2 vs 2: the team's shorts)
+    var col = profColors()[i], shorts = null; // (2 vs 2: the whole team in its colour, shorts too)
     var bodies = two ? [{ id: side * 2, x: Wc / 2 - face * 50, role: 1 }, { id: side * 2 + 1, x: Wc / 2 + face * 34, role: 0 }] : [{ id: i, x: Wc / 2, role: 0 }];
     var sc = two ? 1.05 : 1.3, fs = two ? 26 : 22;
     bodies.forEach(function (b, k) {
@@ -579,7 +626,7 @@
     var s = Meta.stats(), rows = [];
     function wl(l) { return s.botWins[l] + ' thắng · ' + s.botLosses[l] + ' thua' + (s.botDraws && s.botDraws[l] ? ' · ' + s.botDraws[l] + ' hoà' : ''); }
     var fav = '', best = 0;
-    for (var k in s.goalsBySport) if (s.goalsBySport[k] > best) { best = s.goalsBySport[k]; fav = E.MAP_BY_ID[k] ? E.MAP_BY_ID[k].icon + ' ' + E.MAP_BY_ID[k].name : k; }
+    for (var k in s.goalsBySport) if (s.goalsBySport[k] > best) { best = s.goalsBySport[k]; fav = mapInfo(k).icon + ' ' + mapInfo(k).name; }
     rows.push(['🎮 Trận đã chơi', s.played]);
     rows.push(['🤖 Đấu bot Dễ', wl('easy')]);
     rows.push(['🤖 Đấu bot Thường', wl('normal')]);
@@ -619,12 +666,15 @@
       case 'restart': restart(); break;
       case 'toMenu': toMenu(); break;
       case 'online': openOnline(); break;
+      case 'custom': if (ED) ED.open(); break;
+      case 'editBack': if (ED) { ED.restore(); netClose(); G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null; startDemo(); ED.backFromTest(); G.fade = 1; G.fadeDir = -1; } break;
       case 'netRoom': netBackToRoom(); break;
       case 'netLeave': netClose(); toMenu(); break;
     }
   });
   $('pauseBtn').addEventListener('click', function () { pauseGame(); });
   function backFromScreen() {
+    if (G.screen === 'editor' && ED) { ED.back(); return; }
     if (G.screen === 'shop' && G.shopFrom === 'profiles') { buildProfiles(); show('profiles'); return; }
     if (G.screen === 'setup' && G.netRules) { netRulesDone(); return; }
     if (G.screen === 'profiles' && G.profFrom === 'online') { G.profFrom = null; netLookChanged(); openOnline(); return; }
@@ -637,7 +687,8 @@
   // ---------- flow ----------
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function makeQueue(first, avoid) {
-    var q = shuffle(((G.cfg && G.cfg.maps) || prefs.maps).slice());
+    var q = shuffle(((G.cfg && G.cfg.maps) || prefs.maps).filter(function (id) { return !!E.MAP_BY_ID[id]; }));
+    if (!q.length) q = ['soccer']; // (a custom sport deleted since)
     if (first && q.indexOf('soccer') > 0) { q.splice(q.indexOf('soccer'), 1); q.unshift('soccer'); }
     if (avoid && q.length > 1 && q[0] === avoid) q.push(q.shift());
     return q;
@@ -654,11 +705,13 @@
   }
   function matchSettings() {
     var cfg = G.cfg || {};
-    return Object.assign({}, settings, { beginner: !!cfg.beginner, powerups: !!cfg.items, itemList: cfg.itemList, bombTime: cfg.bombTime });
+    return Object.assign({}, settings, { beginner: !!cfg.beginner, powerups: !!cfg.items, itemList: cfg.itemList, itemNormal: hasNormal(cfg.itemList), bombTime: cfg.bombTime,
+      allowSolo: cfg.mode === '2p' || cfg.mode === 'bot' }); // (a custom sport with 1 player a side: only where one button plays a whole side)
   }
   // a random modifier for the round, from the ones ticked in the setup that suit this sport
+  // (😐 Bình thường ticked: 45% of the rounds without one, as before; not ticked: a variant every round)
   function pickMods(id) {
-    if (!G.cfg || !G.cfg.mods || Math.random() > 0.55) return {};
+    if (!G.cfg || !G.cfg.mods || (hasNormal(G.cfg.modList) && Math.random() > 0.55)) return {};
     var list = E.modsFor(id).filter(function (k) { return !G.cfg.modList || G.cfg.modList.indexOf(k) >= 0; }), m = {};
     if (!list.length) return m;
     m[list[Math.floor(Math.random() * list.length)]] = true;
@@ -765,7 +818,7 @@
     // a tap's minimum hold is measured in world time, which restarts with every round
     for (var i = 0; i < 4; i++) { G.hold[i] = 0; latch[i] = false; }
     G.rec = new Recorder();
-    Snd.setStyle(id); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd);
+    Snd.setStyle(E.MAP_BY_ID[id].music || id); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd);
     G.view = null;
     if (G.net && G.net.host && G.net.sess) netRound(id, mods);
   }
@@ -846,7 +899,7 @@
       if (!draw) { txt = slotName(w) + ' THẮNG! 🏆'; color = textCol(pCol(w)); }
       reward += 5;
     } else if (mode === 'team4') {
-      if (!draw) { var t = w < 2 ? 0 : 1; txt = 'ĐỘI ' + DEF_TEAM[t].name + ' THẮNG! 🏆'; color = textCol(teamCol(t)); }
+      if (!draw) { var t = w < 2 ? 0 : 1; txt = 'ĐỘI ' + teamName(t).toUpperCase() + ' THẮNG! 🏆'; color = textCol(teamCol(t)); }
       reward += 5;
     } else if (mode === '2p') {
       if (!draw) { txt = slotName(w) + ' THẮNG! 🏆'; color = textCol(teamCol(w)); }
@@ -880,6 +933,7 @@
       mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null }, clips: clips } : null;
     G.lastHL = hl;
     var tools = [['☰ Menu', 'toMenu']];
+    if (G.cfg.test) tools.unshift(['🛠️ Sửa tiếp', 'editBack']); // (a test match from the editor)
     if (hl) tools.push(['🎬 Xem highlight', 'hlWatch'], ['⬇️ Tải highlight', 'hlExport']);
     setOverButtons([['↻ CHƠI LẠI', 'restart']], tools);
     if (G.net && G.net.host) { tools.splice(1, 0, ['🌐 Về phòng', 'netRoom']); setOverButtons([['↻ CHƠI LẠI', 'restart']], tools); netOver(txt, color, ms); }
@@ -896,6 +950,10 @@
     };
     // what everybody wore (the history shows the match in its own colours)
     if (G.looks) { r.side = G.looks.side.map(function (c) { return { main: c.main, dark: c.dark }; }); r.cols = G.looks.p.map(function (x) { return { main: x.col.main, dark: x.col.dark }; }); }
+    if (mode === 'team4' && G.looks && G.looks.teamNames) r.teamNames = G.looks.teamNames.slice();
+    // custom sports: their icon and name (shown even after the sport is deleted)
+    r.maps.forEach(function (id) { var m = E.MAP_BY_ID[id]; if (m && m.custom) { r.mapInfo = r.mapInfo || {}; r.mapInfo[id] = { icon: m.icon, name: m.name }; } });
+    if (G.cfg.test) r.test = true;
     if (mode === 'bot') r.level = G.cfg.level;
     else if (G.bots.some(Boolean)) {
       r.levels = G.botLv.slice();
@@ -922,6 +980,7 @@
     if (!inGame() || G.state === 'replay') return;
     G.prev = G.state; G.state = 'paused'; clearInput();
     if (netHosting()) G.net.sess.stop();
+    $('pauseEdit').classList.toggle('hidden', !(G.cfg && G.cfg.test));
     show('pause');
   }
   function resume() {
@@ -931,6 +990,7 @@
     show(null);
   }
   function toMenu() {
+    if (G.cfg && G.cfg.test && ED) ED.restore(); // (after a test match: the saved version of the sport is the one played again)
     netClose();
     G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null;
     startDemo(); refreshMenu(); show('menu');
@@ -947,6 +1007,7 @@
     if (G.state === 'over') { toMenu(); return true; }
     // (changing names / outfits on the way into a match: back goes back to the match setup, not into the match)
     if (G.screen === 'profiles' && G.dressThen) { G.dressThen = null; refreshSetup(); show('setup'); return true; }
+    if (ED && ED.tourOn()) { ED.tourClose(); return true; }
     if (G.screen && G.screen !== 'menu') { backFromScreen(); return true; }
     return false;
   };
@@ -1042,14 +1103,16 @@
     var ns = netSlots(v.mode), four = ns === 4;
     box.classList.toggle('four', four);
     for (var i = 0; i < ns; i++) (function (i) {
-      var s = v.slots[i] || {}, card = document.createElement('div'), col = four ? (v.mode === 'ffa' ? null : DEF_TEAM[slotTeam(i)]) : DEF_TEAM[i];
+      var tcol = v.mode === 'team4' && v.tc ? Meta.COLORS[v.tc[slotTeam(i)]] : null;
+      var s = v.slots[i] || {}, card = document.createElement('div'), col = four ? (v.mode === 'ffa' ? null : tcol || DEF_TEAM[slotTeam(i)]) : DEF_TEAM[i];
       card.className = 'onSlot' + (s.kind === 'open' ? ' open' : '') + (s.mine ? ' mine' : '');
-      var where = four ? 'P' + (i + 1) + ' · ' + (v.mode === 'ffa' ? 'mỗi người 1 đội' : (i < 2 ? 'đội đỏ' : 'đội xanh')) : (i === 0 ? '◀ bên trái (đỏ)' : 'bên phải (xanh) ▶');
+      var where = four ? 'P' + (i + 1) + ' · ' + (v.mode === 'ffa' ? 'mỗi người 1 đội' : 'đội ' + (tcol ? tcol.name.toLowerCase() : (i < 2 ? 'đỏ' : 'xanh'))) : (i === 0 ? '◀ bên trái (đỏ)' : 'bên phải (xanh) ▶');
       var who = s.kind === 'open' ? '⏳ Đang chờ người vào…' : (s.kind === 'bot' ? '🤖 Bot ' + (LEVEL_LABEL[s.bot] || '') : (s.kind === 'host' ? '👑 ' : '🙋 ') + s.name + (s.mine ? ' (bạn)' : ''));
       var what = s.kind === 'host' ? 'chủ phòng' : (s.kind === 'guest' ? (s.ping ? 'ping ' + s.ping + ' ms' : 'đã vào') :
         (n.host ? 'chạm để đổi: trống → bot Dễ → Thường → Khó' : (s.kind === 'open' ? 'chạm để vào chỗ này' : 'bot đá chỗ này')));
       [['where', where], ['who', who], ['what', what]].forEach(function (x) { var e = document.createElement('div'); e.className = x[0]; e.textContent = x[1]; card.appendChild(e); });
-      if (s.color >= 0 && Meta.COLORS[s.color] && s.kind !== 'bot' && s.kind !== 'open') card.style.borderLeftColor = Meta.COLORS[s.color].main;
+      if (tcol) card.style.borderLeftColor = tcol.main; // (2 vs 2: the team's colour)
+      else if (s.color >= 0 && Meta.COLORS[s.color] && s.kind !== 'bot' && s.kind !== 'open') card.style.borderLeftColor = Meta.COLORS[s.color].main;
       else if (col) card.style.borderLeftColor = col.main;
       card.addEventListener('click', function () {
         if (n.host) { if (s.kind === 'open' || s.kind === 'bot') { Snd.click(); netCycleBot(i); } }
@@ -1069,7 +1132,7 @@
       slots.push({ kind: s.who === 'host' ? 'host' : (s.who ? 'guest' : (s.bot ? 'bot' : 'open')), name: p ? p.name : '', bot: s.bot || '', color: p ? p.color : -1,
         ping: p && s.who !== 'host' ? p.ping || 0 : 0, mine: forId ? s.who === forId : s.who === 'host' });
     }
-    return { mode: n.mode, slots: slots, rules: netRulesText(), playing: !!n.match };
+    return { mode: n.mode, slots: slots, rules: netRulesText(), playing: !!n.match, tc: teamColors() };
   }
   function netBroadcastRoom() {
     var n = G.net;
@@ -1192,7 +1255,9 @@
   // (from startRound) a new round for everybody
   function netRound(id, mods) {
     var n = G.net;
-    n.sess.round(G.round, G.world, { map: id, mods: mods, settings: matchSettings(), rate: netRate(), modName: G.modName });
+    var m = E.MAP_BY_ID[id], info = { map: id, mods: mods, settings: matchSettings(), rate: netRate(), modName: G.modName };
+    if (m && m.custom) info.def = m.def; // (a custom sport: the guests play it from its definition)
+    n.sess.round(G.round, G.world, info);
     n.statusT = 0;
   }
   // a frame of a round being played: the real match goes on as far as everybody's buttons are known; this device
@@ -1317,7 +1382,9 @@
     switch (m.t) {
       case 'room':
         if (m.v && typeof m.v === 'object' && Array.isArray(m.v.slots)) {
+          var tc = Array.isArray(m.v.tc) ? m.v.tc.slice(0, 2).map(function (c) { c = Math.floor(+c); return Meta.COLORS[c] ? c : -1; }) : [];
           n.view = { mode: ['2p', 'ffa', 'team4'].indexOf(m.v.mode) >= 0 ? m.v.mode : '2p', rules: cleanText(m.v.rules), playing: !!m.v.playing,
+            tc: tc.length === 2 && tc[0] >= 0 && tc[1] >= 0 ? tc : [0, 2],
             slots: m.v.slots.slice(0, 4).map(function (x) { x = x || {}; return { kind: ['host', 'guest', 'bot', 'open'].indexOf(x.kind) >= 0 ? x.kind : 'open',
               name: cleanName(x.name), bot: okLevel(x.bot) ? x.bot : '', ping: Math.round(+x.ping) || 0, color: Math.floor(+x.color), mine: !!x.mine }; }) };
           if (typeof m.code === 'string') n.code = BGOnline.cleanCode(m.code);
@@ -1353,7 +1420,7 @@
     }
   }
   function netMakeWorld(info) {
-    var map = info && E.MAP_BY_ID[info.map] ? info.map : 'soccer';
+    var map = info && info.def && typeof info.def === 'object' ? E.normMap(info.def) : (info && E.MAP_BY_ID[info.map] && !E.MAP_BY_ID[info.map].custom ? info.map : 'soccer');
     var w = E.createWorld(map, info && info.settings ? info.settings : null, 1, info && info.mods && typeof info.mods === 'object' ? info.mods : {});
     w.events = null;
     return w;
@@ -1392,7 +1459,9 @@
     }
     // (a host of an older version sends no side colours: red / blue)
     var side = [0, 1].map(function (t) { var y = L && Array.isArray(L.side) && L.side[t] || {}, d = DEF_TEAM[t]; return { main: hex(y.main, d.main), dark: hex(y.dark, d.dark) }; });
-    return { four: is4(G.mode), ffa: G.mode === 'ffa', p: out, ball: L && typeof L.ball === 'string' && Meta.find('ball', L.ball) ? L.ball : 'classic', side: side };
+    var res = { four: is4(G.mode), ffa: G.mode === 'ffa', p: out, ball: L && typeof L.ball === 'string' && Meta.find('ball', L.ball) ? L.ball : 'classic', side: side };
+    if (L && Array.isArray(L.teamNames)) res.teamNames = L.teamNames.slice(0, 2).map(function (x, t) { return String(x == null ? '' : x).replace(/[<>]/g, '').slice(0, 16).trim().toUpperCase() || DEF_TEAM[t].name; });
+    return res;
   }
   function netGuestRound(m) {
     var n = G.net, info = m.info || {};
@@ -1401,8 +1470,8 @@
     G.world = n.sess.base; G.view = null; G.round = m.r;
     G.modName = cleanText(info.modName); G.trails = [[], []]; G.roundT = 0;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
-    var map = E.MAP_BY_ID[info.map] ? info.map : 'soccer';
-    Snd.setStyle(map); Snd.setCrowd(!!E.MAP_BY_ID[map].crowd);
+    var mm = n.mirW.arena.map;
+    Snd.setStyle(mm.music || mm.id); Snd.setCrowd(!!mm.crowd);
     G.fade = 1; G.fadeDir = -1;
   }
   function netGuestStatus(m) {
@@ -1617,11 +1686,12 @@
     if (this.evs.length > 4000) this.evs = this.evs.filter(function (x) { return x[0] > this.n - RB; }, this);
     this.n++;
   };
-  Recorder.prototype.apply = function (w, k) { applyFrame(w, this.buf, (k % RB) * FS); };
+  Recorder.prototype.apply = function (w, k) { applyFrame(w, this.buf, (k % RB) * FS, 0); };
   // puts one recorded frame (array f, starting at offset o) into world w: used by the replay and the highlights
-  function applyFrame(w, f, o) {
+  // (t0: the world time of a highlight clip's start - its frames count from there; 0 for the replay's frames)
+  function applyFrame(w, f, o, t0) {
     var i, p, b, fx = w.fx, hz = w.hz, it = w.item;
-    o++; // the time
+    w.time = (t0 || 0) + f[o++]; // (where a custom sport's moving objects are)
     for (i = 0; i < 4; i++) {
       p = w.players[i];
       p.x = f[o++]; p.y = f[o++]; p.a = f[o++]; p.leg = f[o++];
@@ -1706,9 +1776,13 @@
 
   // ---------- weather & disasters ----------
   function rnd(a, b) { return a + Math.random() * (b - a); }
+  // calm: "😐 Bình thường" ticked - the usual waits between phenomena; otherwise the next one comes almost at once
+  var WX_NO_CALM = [0.4, 1.2];
+  function wxWait(wx, id) { var e = wx.calm ? WX[id].every : WX_NO_CALM; return rnd(e[0], e[1]); }
   function newWeather(list) {
-    var wx = { list: list.slice(), timer: {}, active: {}, warn: null, bolt: null, zap: null, fog: 0, bombGone: false, strikeK: -1, strikeT: -1, rumbleT: 0 };
-    list.forEach(function (id) { wx.timer[id] = rnd(WX[id].every[0], WX[id].every[1]); });
+    var ids = list.filter(function (id) { return !!WX[id]; });
+    var wx = { list: ids, calm: hasNormal(list), timer: {}, active: {}, warn: null, bolt: null, zap: null, fog: 0, bombGone: false, strikeK: -1, strikeT: -1, rumbleT: 0 };
+    ids.forEach(function (id) { wx.timer[id] = wxWait(wx, id); });
     return wx;
   }
   function anyWeather(wx) { for (var k in wx.active) return true; return !!wx.warn; }
@@ -1719,7 +1793,7 @@
     var others = shuffle(wx.list.filter(function (id) { return id !== first; }));
     var set = [first].concat(others.slice(0, extra)), names = [];
     set.forEach(function (id) { startPhenomenon(w, id); names.push(WX[id].icon + ' ' + WX[id].name.toUpperCase()); });
-    wx.list.forEach(function (id) { wx.timer[id] = rnd(WX[id].every[0], WX[id].every[1]); });
+    wx.list.forEach(function (id) { wx.timer[id] = wxWait(wx, id); });
     G.note = names.join(' + ') + '!'; G.noteT = 1.6;
   }
   function startPhenomenon(w, id) {
@@ -2092,7 +2166,7 @@
     var clk = null;
     if (G.cfg && G.cfg.fmt[0] === 't') { clk = []; for (var k = from; k <= to; k += HL.STEP) clk.push(Math.round(rec.clk[k % RB] * 10) / 10); }
     return Object.assign({
-      frames: HL.encode(rec.buf, RB, from, to), map: G.world.arena.map.id, mods: G.roundMods || {}, swap: is4(G.mode) && G.round % 2 === 0,
+      frames: HL.encode(rec.buf, RB, from, to), map: G.world.arena.map.id, def: G.world.arena.map.custom ? G.world.arena.map.def : undefined, mods: G.roundMods || {}, swap: is4(G.mode) && G.round % 2 === 0,
       round: G.round, t: base, sounds: sounds, clk: clk, sc0: G.score.slice(), sc: G.score.slice(),
       marks: marks.map(function (m) { return { t: rel(m.t), kind: m.kind, bi: m.bi, by: m.by, team: m.team, danger: m.danger, beauty: m.beauty }; }),
       slow: slow.map(function (q) { return [rel(q[0]), rel(q[1])]; })
@@ -2436,12 +2510,21 @@
     Snd.setCrowd(on);
   }
   function loadClip(ci) {
-    var h = G.hlp, c = h.hl.clips[ci], w = E.createWorld(c.map, h.hl.match.settings, 1, c.mods || {});
+    var h = G.hlp, c = h.hl.clips[ci], w = E.createWorld(c.def ? E.normMap(c.def) : c.map, h.hl.match.settings, 1, c.mods || {});
     if (c.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
     h.ci = ci; h.c = c; h.k = 0; h.n = c.frames.length / FS; h.speed = inSlow(c, 0) ? REPLAY_SLOW : 1; h.hold = 0; h.si = 0;
     G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0;
-    HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0);
-    hlCrowd(!!(E.MAP_BY_ID[c.map] && E.MAP_BY_ID[c.map].crowd));
+    HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0, c.t);
+    hlCrowd(!!w.arena.map.crowd);
+    hlNavRefresh();
+  }
+  // the ⏮ / ⏭ buttons: the first clip goes back to its own start, the last one's ⏭ ends the highlight
+  function hlNavRefresh() {
+    var h = G.hlp;
+    if (!h || h.bg) return;
+    var last = h.ci + 1 >= h.hl.clips.length;
+    $('hlPrevBtn').textContent = h.ci > 0 ? '⏮ Pha trước' : '⏮ Xem lại';
+    $('hlNextBtn').textContent = last ? 'Kết thúc ⏹' : 'Pha sau ⏭';
   }
   function inSlow(c, t) { for (var i = 0; i < c.slow.length; i++) if (t >= c.slow[i][0] && t <= c.slow[i][1]) return true; return false; }
   // seconds the whole highlight takes to play (for the export's progress)
@@ -2459,7 +2542,7 @@
     h.elapsed += dt;
     h.speed += ((inSlow(c, t0) ? REPLAY_SLOW : 1) - h.speed) * Math.min(1, dt * 8);
     h.k = Math.min(h.n - 1, h.k + dt * h.speed * HL.RATE);
-    HL.frameAt(c.frames, h.k, h.f); applyFrame(G.world, h.f, 0);
+    HL.frameAt(c.frames, h.k, h.f); applyFrame(G.world, h.f, 0, c.t);
     var t1 = h.k / HL.RATE, snd = c.sounds || [];
     // the sounds of the match (with their sparks and dust) as the clip reaches them
     for (; h.si < snd.length && snd[h.si][0] <= t1; h.si++) {
@@ -2486,11 +2569,14 @@
     }
     burst(b.x, b.y, txt, col, w.arena.P.ballR);
   }
-  function hlNext() { if (G.state === 'highlight' && !G.fadeDir) G.fadeDir = 1; }
+  function hlNext() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = null; G.fadeDir = 1; } }
+  // ⏮: the clip before (the first one starts again)
+  function hlPrev() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = Math.max(0, G.hlp.ci - 1); G.fadeDir = 1; } }
   // called when the screen has faded out
   function hlAdvance() {
-    var h = G.hlp;
-    if (h.ci + 1 < h.hl.clips.length) { loadClip(h.ci + 1); G.fadeDir = -1; }
+    var h = G.hlp, to = h.go != null ? h.go : h.ci + 1;
+    h.go = null;
+    if (to < h.hl.clips.length) { loadClip(to); G.fadeDir = -1; }
     else endHighlight();
   }
   function endHighlight() {
@@ -2510,7 +2596,7 @@
     if (G.hlp && G.hlp.exporting && G.exportJob) G.exportJob.cancel(); else endHighlight();
   }
   function clipTitle(c) {
-    var icon = E.MAP_BY_ID[c.map] ? E.MAP_BY_ID[c.map].icon + ' ' : '';
+    var icon = mapInfo(c.map, c.def).icon + ' ';
     if (c.kind === 'save') return '🧤 ' + (c.mixed ? 'Cứu thua cả hai bên ×' + c.n : (c.n > 1 ? 'Cứu thua liên tiếp ×' + c.n : 'Cứu thua')) + (c.name ? ' · ' + c.name : '');
     if (c.kind === 'zap') return icon + '⚡ Không ai được điểm';
     if (c.kind === 'miss') return '😱 Suýt vào' + (c.name ? ' · ' + c.name : '');
@@ -2545,7 +2631,7 @@
       if (mode === 'ffa') for (i = 0; i < 4; i++) pills.push({ col: G.looks.p[i].col, v: sc[i], n: names && names[i] });
       else pills = [{ col: teamCol(0), v: sc[0], n: names && names[0] }, { col: teamCol(1), v: mode === 'team4' ? sc[2] : sc[1], n: names && names[1] }];
     }
-    var ph = 6 * u, pw = (pills.length > 2 ? 6.5 : 8) * u, gap = u, fs = 3.4 * u, nfs = 2.8 * u, icon = pills.length === 2 && E.MAP_BY_ID[cl.map] ? E.MAP_BY_ID[cl.map].icon : '';
+    var ph = 6 * u, pw = (pills.length > 2 ? 6.5 : 8) * u, gap = u, fs = 3.4 * u, nfs = 2.8 * u, icon = pills.length === 2 ? mapInfo(cl.map, cl.def).icon : '';
     var iconW = icon ? 5 * u : 0, infoW = info ? textW(info, fs) + 2 * u : 0;
     // a name wider than its score widens its slot; too wide altogether, the names shrink (to 60 %)
     var nw = pills.map(function (p) { return p.n ? textW(p.n, nfs) + 1.5 * u : 0; });
@@ -2578,9 +2664,9 @@
     if (mvp) mw = barText(c, '🏅 MVP: ' + mvp.n + ' · ⭐ ' + fmtRating(mvp.r), right, ty, 3.2 * u, '#ffd23f', 'right');
     var side = Math.max(pad + lw, v.cw - right + mw) + 2 * u;
     drawHlScoreboard(c, u, cx, named ? HL_SCORE * u : ty, cl, h.k / HL.RATE, named ? HL_NAMES * u : 0, v.cw - 2 * side);
-    // bottom bar: slow motion, what the clip is (the moment itself while it flashes), what a tap does
-    var tip = h.exporting ? 'BALLGAMES PHYSICS' : (h.ci + 1 < N ? 'Chạm để xem pha tiếp ⏭' : 'Chạm để kết thúc ⏹');
-    var tw = barText(c, tip, v.cw - pad, by, 3.2 * u, '#ffffff', 'right');
+    // bottom bar: slow motion, what the clip is (the moment itself while it flashes), and the ⏮ / ⏭ buttons at its
+    // right end (a video shows the game's name there)
+    var nav = $('hlNav'), tw = h.exporting ? barText(c, 'BALLGAMES PHYSICS', v.cw - pad, by, 3.2 * u, '#ffffff', 'right') : (nav.offsetWidth || 40 * u) + u;
     if (h.speed < 0.7) barText(c, SLOW_TXT, pad, by, 3.4 * u, '#ffd23f', 'left');
     barMiddle(c, u, by, clipLine(cl), v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
   }
@@ -2804,9 +2890,11 @@
   function resultTag(r) {
     if (r.draw) return ['🤝 Hoà', 'draw'];
     if (r.mode === 'bot') return r.result === 'win' ? ['🏆 Thắng', 'win'] : ['Thua', 'loss'];
-    return ['🏆 ' + (r.mode === 'team4' ? 'Đội ' + DEF_TEAM[r.winner < 2 ? 0 : 1].name : histName(r, r.winner)), 'win'];
+    var tn = r.mode === 'team4' ? teamName(r.winner < 2 ? 0 : 1, r) : '';
+    return ['🏆 ' + (r.mode === 'team4' ? 'Đội ' + tn.charAt(0) + tn.slice(1).toLowerCase() : histName(r, r.winner)), 'win'];
   }
   function buildHistory() {
+    fillSportFilter();
     segSelect('hfMode', hf.mode); segSelect('hfLevel', hf.level); segSelect('hfResult', hf.result);
     $('hfSport').value = hf.sport; $('hfSort').value = hf.sort;
     var list = filtered(), all = HL.history(), box = $('hList');
@@ -2836,7 +2924,7 @@
     main.appendChild(el('div', 'hmeta', fmtDate(r.date) + ' · ' + (MODE_LABEL[r.mode] || r.mode) + (r.level ? ' ' + LEVEL_LABEL[r.level] : '') + ' · ' + fmtFormat(r.fmt)));
     var sl = el('div', 'hscore'); sl.innerHTML = scoreLine(r) + ' <span class="htag ' + tag[1] + '">' + esc(tag[0]) + '</span>';
     main.appendChild(sl);
-    var icons = (r.maps || []).map(function (m) { return E.MAP_BY_ID[m] ? E.MAP_BY_ID[m].icon : ''; }).join('');
+    var icons = (r.maps || []).map(function (m) { return mapInfo(m, r.mapInfo && r.mapInfo[m]).icon; }).join('');
     main.appendChild(el('div', 'hmeta', icons + ' · ⏱ ' + fmtDur(r.dur) + ' · ' + (r.goals || []).length + ' điểm · ' +
       (has ? '🎬 ' + r.hl.clips + ' pha · ' + fmtMB(r.hl.bytes) : (r.hl ? 'không còn highlight' : 'không lưu highlight')) +
       (r.ps ? ' · 🏅 MVP ' + r.ps[r.mvp].n : '')));
@@ -2845,7 +2933,7 @@
       if (r.ps) main.appendChild(statsTable({ list: r.ps, mvp: r.mvp }, r.mode, r));
       var gl = el('div', 'hgoals');
       (r.goals || []).forEach(function (g) {
-        var line = el('div', '', fmtDur(g.t) + '  ' + (E.MAP_BY_ID[g.map] ? E.MAP_BY_ID[g.map].icon : '') + ' ' + (g.who || '') + (g.sub ? ' — ' + g.sub : ''));
+        var line = el('div', '', fmtDur(g.t) + '  ' + mapInfo(g.map, r.mapInfo && r.mapInfo[g.map]).icon + ' ' + (g.who || '') + (g.sub ? ' — ' + g.sub : ''));
         line.style.color = textCol(r.mode === 'ffa' && g.credit >= 0 ? (r.cols ? r.cols[g.credit] : Meta.color(g.credit)) : (r.side ? r.side[g.team] : DEF_TEAM[g.team]));
         gl.appendChild(line);
       });
@@ -2883,10 +2971,18 @@
       Promise.all(list.map(HL.dropHL)).then(function () { if (hSel) hSel = {}; buildHistory(); toast('Đã xoá highlight (' + mb + ')'); });
     });
   }
-  (function () {
+  // the sports of the history's filter: the game's 8, then the custom ones there are now
+  function fillSportFilter() {
     var sp = $('hfSport');
+    sp.innerHTML = '';
     sp.appendChild(new Option('Mọi môn', ''));
     E.MAPS.forEach(function (m) { sp.appendChild(new Option(m.icon + ' ' + m.name, m.id)); });
+    if (ED) ED.ids().forEach(function (id) { var m = E.MAP_BY_ID[id]; sp.appendChild(new Option(m.icon + ' ' + m.name + ' ✏️', id)); });
+    if (hf.sport && !E.MAP_BY_ID[hf.sport]) hf.sport = '';
+  }
+  (function () {
+    var sp = $('hfSport');
+    fillSportFilter();
     [['hfMode', 'mode'], ['hfLevel', 'level'], ['hfResult', 'result']].forEach(function (o) {
       $(o[0]).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; hf[o[1]] = b.dataset.v; Snd.click(); buildHistory(); });
     });
@@ -3155,6 +3251,8 @@
   function exportProgress(f) { $('exportPct').textContent = Math.max(0, Math.min(99, Math.floor(f * 100))) + '%'; }
   $('exportCancel').addEventListener('click', function () { if (G.exportJob) G.exportJob.cancel(); });
   $('hlClose').addEventListener('click', function () { Snd.click(); closeHighlight(); });
+  $('hlPrevBtn').addEventListener('click', function () { Snd.click(); hlPrev(); });
+  $('hlNextBtn').addEventListener('click', function () { Snd.click(); hlNext(); });
 
   // ---------- simulation ----------
   function updateBot(b, w) { var t0 = performance.now(); var r = b.update(w); G.botMs += performance.now() - t0; return r; }
@@ -3353,6 +3451,7 @@
       case 'bounce': sfx('bounce', e.v); if (e.v > 380) dust(e.x, e.y, 4); break;
       case 'wall': sfx('bounce', e.v * 0.8); break;
       case 'post': sfx('post'); sparks(e.x, e.y, 4); break;
+      case 'obj': if (e.e >= 1) { sfx('boing', e.v); sparks(e.x, e.y, 6, '#ffd23f'); } else { sfx('bounce', e.v); sparks(e.x, e.y, 3); } break;
       case 'shield': sfx('shield'); sparks(e.x, e.y, 6, '#7fe3ff'); break;
       case 'jump': sfx('jump'); dust(e.x, e.y, 3); break;
       case 'explode': sfx('explode'); explosion(e.x, e.y); G.shake = 1.4; break;
@@ -3415,10 +3514,17 @@
       var k = four ? i : slotTeam(i), pr = prof[k], col = cols[k];
       var L = { hat: pr.hat, hair: pr.hair, shirt: pr.shirt, col: copy(col), mark: copy(col), label: four ? slotName(i) : '',
         name: four ? slotName(i) : sideNames()[slotTeam(i)] }; // (the small name over him in the match)
-      if (G.mode === 'team4') L.shorts = DEF_TEAM[slotTeam(i)].main;
       out.push(L);
     }
-    return { four: four, ffa: G.mode === 'ffa', p: out, ball: Meta.D.ball, side: (four ? DEF_TEAM : cols).map(copy) };
+    var res = { four: four, ffa: G.mode === 'ffa', p: out, ball: Meta.D.ball, side: (four ? DEF_TEAM : cols).map(copy) };
+    if (G.mode === 'team4') {
+      // 2 vs 2 (v4.3): both players of a team in the team's colour - shirt and shorts - and the two teams apart
+      var tc = teamColors().map(function (c) { return Meta.COLORS[c]; });
+      out.forEach(function (L, i) { L.col = copy(tc[slotTeam(i)]); L.mark = copy(tc[slotTeam(i)]); });
+      res.side = tc.map(copy);
+      res.teamNames = tc.map(function (c) { return c.name.toUpperCase(); });
+    }
+    return res;
   }
   var DEMO_LOOK = { hat: 'none', hair: 'default', shirt: 'plain' };
   // the side cheering right now (scored, replay or highlight after the ball went in), or -1
@@ -3438,7 +3544,7 @@
     else if (Math.abs(p.a) > 1.4 && p.cT < 0.1) face = 'dizzy';
     else if (p.press) face = 'effort';
     return { col: col, shorts: !burnt && L ? L.shorts : null, hat: prof.hat, hair: prof.hair, shirt: prof.shirt, num: L && G.looks.four ? i + 1 : p.role + 1, face: face, frozen: frozen,
-      burnt: burnt, hairCol: burnt ? INK : (p.id % 2 ? '#5b3a1f' : INK), armT: G.armT[i], mapId: m.id };
+      burnt: burnt, hairCol: burnt ? INK : (p.id % 2 ? '#5b3a1f' : INK), armT: G.armT[i], mapId: m.id, gear: m.gear || 'none' };
   }
   // replay or highlight: recorded frames are being shown
   function playback() { return G.state === 'replay' || G.state === 'highlight'; }
@@ -3449,6 +3555,7 @@
     for (i = 0; i < 4; i++) G.armT[i] += ((w.players[i].press ? 1 : 0) - G.armT[i]) * Math.min(1, dt * 16);
     var wv = wxView();
     D.structures(c, A, 'back', targetColor);
+    if (A.objs.length) { E.placeObjs(A, w.time); D.objects(c, A, clock); } // (a custom sport's objects, where they are now)
     D.shields(c, w, clock);
     D.craters(c, w.hz, clock);
     D.tornado(c, w.hz, clock);
@@ -3480,7 +3587,7 @@
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
       var bb = w.balls[i], fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && m.ball === 'soccer');
       D.trail(c, G.trails[i] || [], R, fire);
-      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock,
+      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
     D.structures(c, A, 'front', targetColor);
@@ -3544,7 +3651,7 @@
         heightLabel(c, u, sx, y, E.GROUND - low);
       } else if (name) {
         // (above his hat, if he wears one - not on the American football pitch, where everybody wears a helmet)
-        if (L.hat && L.hat !== 'none' && w.arena.map.id !== 'football') sy -= 26 * p.sc * v.s;
+        if (L.hat && L.hat !== 'none' && w.arena.map.gear !== 'helmet') sy -= 26 * p.sc * v.s;
         var ty = Math.max(fs * 0.7, sy - 8 - fs * 0.55), py = ty + fs * 0.6;
         c.beginPath(); c.moveTo(sx - 5, py); c.lineTo(sx + 5, py); c.lineTo(sx, py + 6); c.closePath();
         c.fillStyle = col.main; c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke();
@@ -3819,6 +3926,12 @@
     G.perfUpd += (t1 - t0 - G.perfUpd) * 0.05; G.perfRen += (t2 - t1 - G.perfRen) * 0.05;
   }
 
+  // the custom sports' screens: what they need from here
+  if (ED) ED.init({ show: show, dialog: dialog, toast: toast, isDark: isDark, prefs: prefs, savePrefs: savePrefs, refreshMenu: refreshMenu,
+    startTest: function (id) { show(null); startMatch({ mode: 'bot', level: 'normal', fmt: 't90', maps: [id], mods: false, items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, side: 'L', test: true }); },
+    // a custom sport deleted: off the ticked sports (soccer if none is left)
+    removed: function (id) { var i = prefs.maps.indexOf(id); if (i >= 0) prefs.maps.splice(i, 1); if (!prefs.maps.length) prefs.maps = ['soccer']; savePrefs(); },
+    added: function (id) { if (prefs.maps.indexOf(id) < 0) { prefs.maps.push(id); savePrefs(); } } });
   refreshMenu();
   startDemo();
   show('menu');
