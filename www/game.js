@@ -987,13 +987,14 @@
     if (netGuest()) { netAskLeave(); return; } // (a guest can't stop everybody's match: he can leave it)
     if (!inGame() || G.state === 'replay') return;
     G.prev = G.state; G.state = 'paused'; clearInput();
+    Snd.hold('pause', true); // (v4.3.2) no music while the match stands still - see update()
     if (netHosting()) G.net.sess.stop();
     $('pauseEdit').classList.toggle('hidden', !(G.cfg && G.cfg.test));
     show('pause');
   }
   function resume() {
     if (G.state !== 'paused') return;
-    G.state = G.prev; G.acc = 0; clearInput();
+    G.state = G.prev; G.acc = 0; clearInput(); Snd.hold('pause', false);
     if (netHosting() && G.state === 'play') G.net.sess.go(netRate());
     show(null);
   }
@@ -1004,7 +1005,13 @@
     startDemo(); refreshMenu(); show('menu');
     G.fade = 1; G.fadeDir = -1;
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (netGuest()) clearInput(); else pauseGame(); } });
+  // out of sight (another tab / app, the home screen, the screen off): the match pauses (audio.js puts the sound to sleep)
+  function outOfSight() { if (netGuest()) clearInput(); else pauseGame(); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) outOfSight(); });
+  // the Android app sent to the background / brought back (MainActivity.onPause / onResume) - also where the WebView
+  // does not tell the page it is hidden
+  window.__appPause = function () { Snd.setAway('app', true); outOfSight(); };
+  window.__appResume = function () { Snd.setAway('app', false); };
   // Android back button (called from the native wrapper); returns true when handled
   window.__back = function () {
     if (dlg) { if (dlg.cancel !== undefined) dlg.close(dlg.cancel); return true; }
@@ -3340,6 +3347,9 @@
     }
     // the music gets busier in the last 10 seconds of a timed match and during a golden goal
     Snd.setHype((G.state === 'play' || G.state === 'scored') && !G.demo && (G.golden || (G.clock > 0 && G.clock <= 10)));
+    // (v4.3.2) the music stops while the match is paused (here, or by the host of an online match) and goes on after
+    // it, however the pause ends (on with the match, back to the menu, ...)
+    Snd.hold('pause', G.state === 'paused');
     G.shake = Math.max(0, G.shake - dt * 2.5);
     G.excite = Math.max(0, G.excite - dt * 0.45);
     if (G.noteT > 0) G.noteT -= dt;

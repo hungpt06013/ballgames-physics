@@ -13,8 +13,9 @@ const E = require('../www/engine.js');
   console.log('--- the giant ball\'s goal ---');
   {
     const A = E.buildArena('giant', E.DEFAULT_SETTINGS, {});
-    // the red line the player drew on a screenshot: about 485 above the pitch at the goals
-    check('455 high: the whole goal (the back of its sloping crossbar too) a little under 485', A.goalH === 455 && E.GROUND - (A.goalTop - 20) + 7 < 485 && E.GROUND - A.goalTop > 440,
+    // the red line the player drew on a screenshot: about 485 above the pitch at the goals (v4.3.2: a little higher -
+    // 475-485 the player said: 480 - test/v432.cjs)
+    check('480 high (v4.3.2; 455 in v4.3.1): the crossbar 475-485 above the pitch', A.goalH === 480 && E.GROUND - A.goalTop >= 475 && E.GROUND - A.goalTop <= 485,
       'front ' + (E.GROUND - A.goalTop) + ', back ' + (E.GROUND - A.goalTop + 20));
     check('...the ball still at most a quarter of it, the goal deeper than the ball', A.P.ballR === 62 && A.goalD >= 2 * A.P.ballR + 70, 'R ' + A.P.ballR + ' depth ' + A.goalD);
   }
@@ -350,7 +351,7 @@ const E = require('../www/engine.js');
     __api.toMenu();
     return out;
   }, got.id);
-  check('...in the sports of the match setup (✏️), played with (its own player size too)', r.there && r.marked && r.map && r.goal === 455 && Math.abs(r.sc - 0.7) < 1e-9, JSON.stringify(r));
+  check('...in the sports of the match setup (✏️), played with (its own player size too)', r.there && r.marked && r.map && r.goal === 480 && Math.abs(r.sc - 0.7) < 1e-9, JSON.stringify(r));
   await ev(() => document.getElementById('customBtn').click()); await page.waitForTimeout(200);
   r = await importIt(code);
   check('...the same code again: "you have it already", not added twice', r.open && /đã có môn này/.test(r.err) && r.list.length === 1, JSON.stringify(r));

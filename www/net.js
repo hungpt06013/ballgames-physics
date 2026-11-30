@@ -28,8 +28,9 @@
   // raised whenever the game plays differently (physics, sports, bots): games of different versions do not play
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
-  // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object)
-  var VERSION = 5;
+  // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
+  // 6: v4.3.2 (the giant ball's goal 480 high)
+  var VERSION = 6;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased

@@ -79,9 +79,12 @@ public class MainActivity extends Activity implements ValueCallback<String> {
         if (hasFocus) hideSystemUi();
     }
 
+    // Leaving the app / turning the screen off: the game pauses the match and puts its sound to sleep (the
+    // background music stops); coming back wakes the sound (the match stays paused until "resume" is tapped).
     @Override
     protected void onPause() {
         super.onPause();
+        web.evaluateJavascript("window.__appPause && window.__appPause()", null);
         web.onPause();
     }
 
@@ -89,6 +92,7 @@ public class MainActivity extends Activity implements ValueCallback<String> {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.__appResume && window.__appResume()", null);
         hideSystemUi();
     }
 

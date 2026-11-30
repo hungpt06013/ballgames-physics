@@ -91,8 +91,9 @@
       sky: ['#ffd9ec', '#fff6e8'], ground: '#62b84f', ground2: '#6dc35a', deco: 'grass',
       g: 2000, gBall: 1000, jump: 1050, legSpd: 15, mu: 0.9,
       ballR: 62, ballM: 0.75, ballE: 0.72, ballDrag: 0.15, ballRoll: 0.8, kickE: 0.7, lift: 0.6,
-      goalH: 455, goalD: 210 }, // v4.3.1: 455 high (v4.3: 700, nearly up to the top of the screen) - a big goal for
-      // the big ball, but still one a player keeps the ball out of with a jump (he reaches about 410-450 up)
+      goalH: 480, goalD: 210 }, // v4.3.2: 480 high (v4.3.1: 455; v4.3: 700, nearly up to the top of the screen) - a
+      // big goal for the big ball, but still one a player keeps the ball out of with a jump (he reaches about 410-450
+      // up; a ball touching the crossbar has its bottom about 350 up)
     { id: 'bomb', name: 'Bóng bom', icon: '💣', type: 'bomb', ball: 'bomb',
       sky: ['#ffd7c2', '#fff0e3'], ground: '#8d6e4f', ground2: '#977757', deco: 'dirt',
       g: 2000, gBall: 1500, jump: 1050, legSpd: 16, mu: 0.9,

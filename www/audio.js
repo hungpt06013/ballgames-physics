@@ -28,11 +28,12 @@
             var ac = this.ac = new AC();
             this.master = ac.createGain(); this.master.gain.value = 0.8; this.master.connect(ac.destination);
             this.sfx = ac.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(this.master);
-            this.mus = ac.createGain(); this.mus.gain.value = this.musicOn ? 0.16 : 0; this.mus.connect(this.master);
+            this.mus = ac.createGain(); this.mus.gain.value = this.musLevel(); this.mus.connect(this.master);
           }
         } catch (e) { this.ac = null; }
       }
-      if (this.ac && this.ac.state === 'suspended') this.ac.resume();
+      // (out of sight the context sleeps: it wakes when the page / app is back - setAway)
+      if (this.ac && this.ac.state === 'suspended' && !this.away()) this.ac.resume();
       if (this.ac && !this.timer) {
         var self = this;
         this.timer = setInterval(function () { self.tick(); }, 30);
@@ -161,7 +162,36 @@
     // ---- music ----
     setMusic: function (on) {
       this.musicOn = on;
-      if (this.mus) this.mus.gain.setTargetAtTime(on ? 0.16 : 0, this.ac.currentTime, 0.1);
+      if (this.mus) this.mus.gain.setTargetAtTime(this.musLevel(), this.ac.currentTime, 0.1);
+    },
+    // The music on hold (v4.3.2), whatever the music setting says: holds[why] - 'pause' (the match paused), 'hidden'
+    // (the page out of sight: another tab or app, the home screen, the screen turned off, the window minimised),
+    // 'app' (the Android app sent to the background). While anything holds it no note is played; once nothing does
+    // it goes on where it stopped.
+    holds: {},
+    held: function () { for (var k in this.holds) return true; return false; },
+    musLevel: function () { return this.musicOn && !this.held() ? 0.16 : 0; },
+    hold: function (why, on) {
+      if (!this.holds[why] === !on) return;
+      if (on) this.holds[why] = true; else delete this.holds[why];
+      if (!this.mus) return;
+      var g = this.mus.gain, t = this.ac.currentTime, v = this.musLevel();
+      // into a hold: silent at once (the notes already lined up for the next moment too - without a click); out of
+      // it: a short fade in
+      g.cancelScheduledValues(t); g.setTargetAtTime(v, t, on ? 0.012 : 0.08);
+    },
+    away: function () { return !!(this.holds.hidden || this.holds.app); },
+    // The page / the app out of sight (why: 'hidden' or 'app'): the music held, and the whole audio context put to
+    // sleep - no sound at all (the crowd, effects), nothing worked out for it - until it is back in sight.
+    setAway: function (why, on) {
+      this.hold(why, on);
+      var ac = this.ac, away = this.away(), p;
+      if (!ac || typeof ac.suspend !== 'function') return;
+      try {
+        if (away && ac.state === 'running') { this.slept = true; p = ac.suspend(); }
+        else if (!away && this.slept) { this.slept = false; p = ac.resume(); } // (only a context it put to sleep)
+      } catch (e) { p = null; }
+      if (p && p.catch) p.catch(function () { /* resumed on the next touch / key instead (init) */ });
     },
     styles: STYLES, style: 'menu', step: 0, nextT: 0, bar: 0, hype: false,
     setStyle: function (mapId) {
@@ -194,7 +224,7 @@
     },
     tick: function () {
       var ac = this.ac;
-      if (!ac || !this.musicOn || ac.state !== 'running') { if (ac) this.nextT = ac.currentTime + 0.05; return; }
+      if (!ac || !this.musicOn || this.held() || ac.state !== 'running') { if (ac) this.nextT = ac.currentTime + 0.05; return; }
       var st = STYLES[this.style], spb = 60 / st.bpm / 4;
       if (!this.mel) this.mel = this.melody(st);
       if (this.nextT < ac.currentTime) this.nextT = ac.currentTime + 0.05;
@@ -242,6 +272,15 @@
       }
     }
   };
+
+  // out of sight: another tab, another app, the home screen, the screen turned off, the page left (back / forward
+  // cache) - and back
+  function seen() { S.setAway('hidden', !!document.hidden); }
+  document.addEventListener('visibilitychange', seen);
+  window.addEventListener('pagehide', function () { S.setAway('hidden', true); });
+  window.addEventListener('pageshow', seen);
+  document.addEventListener('freeze', function () { S.setAway('hidden', true); });
+  document.addEventListener('resume', seen);
 
   window.BGAudio = S;
 })();
