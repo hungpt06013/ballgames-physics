@@ -151,6 +151,8 @@
   .profTop { margin-top: 0; }
   /* online */
   .btn.mode.wideMode { grid-column: 1 / -1; padding: calc(1.4 * var(--u)) calc(1 * var(--u)); font-size: calc(4.4 * var(--u)); }
+  .btn.mode.halfMode { padding: calc(1.4 * var(--u)) calc(1 * var(--u)); font-size: calc(4.2 * var(--u)); }
+  .btn.mode.yellow { background: #e9a91b; }
   .onIntro { font-weight: 700; font-size: calc(3.5 * var(--u)); line-height: 1.4; margin: 0 0 calc(1 * var(--u)); }
   .onChoices { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); align-items: stretch; margin-top: calc(1.4 * var(--u)); }
   .onChoices .btn.big { margin: 0; }
@@ -239,6 +241,11 @@
   #exportBar { position: fixed; left: calc(50% + max(26px, 6.5 * var(--u))); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 25; }
   #hlClose { width: calc(8 * var(--u)); height: calc(8 * var(--u)); min-width: 30px; min-height: 30px; border-radius: 50%; border: calc(0.5 * var(--u)) solid var(--ink);
     background: var(--btn); color: var(--text); font-size: calc(3.8 * var(--u)); font-weight: 900; cursor: pointer; padding: 0; line-height: 1; }
+  /* ⏮ previous / next ⏭ clip: in the bottom film bar, at its right end */
+  #hlNav { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(1.3 * var(--u)); z-index: 10; display: flex; gap: calc(1.2 * var(--u)); }
+  #hlNav button { height: calc(7.4 * var(--u)); min-height: 30px; border-radius: 99px; border: calc(0.5 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
+    font: inherit; font-size: calc(3.2 * var(--u)); font-weight: 900; cursor: pointer; padding: 0 calc(2.4 * var(--u)); white-space: nowrap; line-height: 1; }
+  #hlNav button:disabled { opacity: 0.45; }
   #exportBar { display: flex; align-items: center; gap: calc(1.4 * var(--u)); background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: 99px;
     padding: calc(0.8 * var(--u)) calc(0.8 * var(--u)) calc(0.8 * var(--u)) calc(2.6 * var(--u)); font-weight: 900; font-size: calc(3.4 * var(--u)); }
   #exportBar .chip { font-size: calc(3 * var(--u)); }
@@ -292,6 +299,68 @@
   .voteName { font-weight: 900; font-size: calc(4 * var(--u)); min-width: calc(20 * var(--u)); text-align: right; }
   .voteBtn.on { background: var(--on-bg); color: var(--on-text); }
   #voteHint { font-size: calc(3.2 * var(--u)); line-height: 1.35; }
+  /* custom sports: the list */
+  .cuGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(52 * var(--u)), 1fr)); gap: calc(1.6 * var(--u)); margin: calc(1.2 * var(--u)) 0; }
+  .cuCard { border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u)); background: var(--soft); padding: calc(1 * var(--u)); cursor: pointer;
+    display: flex; flex-direction: column; gap: calc(0.6 * var(--u)); }
+  .cuCard canvas { position: static; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: calc(2 * var(--u)); border: calc(0.4 * var(--u)) solid var(--ink); }
+  .cuName { font-weight: 900; font-size: calc(3.6 * var(--u)); }
+  .cuActs { display: flex; flex-wrap: wrap; gap: calc(0.8 * var(--u)); }
+  .cuActs .chip { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
+  .cuBases { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(1 * var(--u)); }
+  .cuBases .btn { font-size: calc(3.3 * var(--u)); padding: calc(1.2 * var(--u)); }
+  /* custom sports: the editor (the picture on the left, the settings on the right; one above the other on a tall screen) */
+  #editor { padding: calc(1.2 * var(--u)) max(8px, env(safe-area-inset-right)) calc(1.2 * var(--u)) max(8px, env(safe-area-inset-left)); }
+  .edPanel { width: min(99vw, calc(190 * var(--u))); height: 97vh; max-height: 97vh; display: flex; flex-direction: column; padding: calc(1.4 * var(--u)) calc(2 * var(--u)); overflow: hidden; }
+  .edHead { display: flex; align-items: center; gap: calc(1.2 * var(--u)); margin-bottom: calc(1 * var(--u)); }
+  .edHead .btn { font-size: calc(3.4 * var(--u)); padding: calc(0.9 * var(--u)) calc(2 * var(--u)); }
+  .edHead .chip { font-size: calc(3.1 * var(--u)); }
+  .edTitle { flex: 1; min-width: 0; font-weight: 900; font-size: calc(4.4 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .edBody { flex: 1; min-height: 0; display: flex; gap: calc(2 * var(--u)); }
+  .edLeft { flex: 0 0 47%; display: flex; flex-direction: column; gap: calc(1 * var(--u)); min-width: 0; }
+  .edLeft canvas { position: static; width: 100%; aspect-ratio: 16 / 9; height: auto; border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(2.4 * var(--u)); touch-action: none; }
+  .edUnder { display: flex; align-items: center; gap: calc(1.2 * var(--u)); flex-wrap: wrap; }
+  .edUnder .chip { font-size: calc(3.1 * var(--u)); }
+  .edRight { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .edTabs { margin-bottom: calc(0.8 * var(--u)); gap: calc(0.6 * var(--u)); }
+  .edTabs .chip { flex: 1 1 auto; font-size: calc(2.9 * var(--u)); padding: calc(0.7 * var(--u)) calc(1 * var(--u)); white-space: nowrap; }
+  .edFields { flex: 1; min-height: 0; overflow-y: auto; padding-right: calc(0.8 * var(--u)); touch-action: pan-y; }
+  .ef { border-bottom: 1px dashed var(--rule); padding: calc(0.9 * var(--u)) 0; }
+  .efTop { display: flex; align-items: center; gap: calc(1 * var(--u)); font-weight: 800; font-size: calc(3.3 * var(--u)); }
+  .efLab { flex: 1; } .efVal { font-weight: 900; }
+  .efReset { border: calc(0.4 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text); border-radius: 99px; font: inherit; font-weight: 900; font-size: calc(2.8 * var(--u)); cursor: pointer; padding: 0 calc(1.2 * var(--u)); }
+  .ef input[type=range] { width: 100%; accent-color: var(--green-d); height: calc(5 * var(--u)); margin: 0; }
+  .efHint { font-weight: 700; font-size: calc(2.7 * var(--u)); color: var(--muted); line-height: 1.3; margin-top: calc(0.3 * var(--u)); }
+  .efSeg { margin-top: calc(0.5 * var(--u)); } .efSeg button { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
+  .efToggle { font-size: calc(3.1 * var(--u)); }
+  .efEmoji { display: flex; flex-wrap: wrap; gap: calc(0.5 * var(--u)); margin-top: calc(0.5 * var(--u)); }
+  .efEmoji button { width: calc(7 * var(--u)); height: calc(7 * var(--u)); min-width: 30px; min-height: 30px; border-radius: calc(1.6 * var(--u)); border: calc(0.4 * var(--u)) solid var(--rule); background: var(--btn); font-size: calc(4 * var(--u)); padding: 0; cursor: pointer; }
+  .efEmoji button.on { border-color: var(--ink); background: var(--ok-soft); }
+  .efColRow { display: flex; align-items: center; gap: calc(1.2 * var(--u)); margin: calc(0.5 * var(--u)) 0; }
+  .efNow { flex: none; width: calc(10 * var(--u)); height: calc(6.4 * var(--u)); min-width: 40px; min-height: 26px; border-radius: calc(1.6 * var(--u)); border: calc(0.5 * var(--u)) solid var(--ink); cursor: pointer; }
+  .efSw { gap: calc(0.7 * var(--u)); }
+  .efSw button { width: calc(5 * var(--u)); height: calc(5 * var(--u)); min-width: 22px; min-height: 22px; }
+  .efSw button.efMoreBtn { background: var(--btn); font-size: calc(2.8 * var(--u)); line-height: 1; }
+  .efMore { margin: calc(0.4 * var(--u)) 0; }
+  .edAbout { font-weight: 700; font-size: calc(3 * var(--u)); line-height: 1.4; color: var(--muted); background: var(--soft); border-radius: calc(2 * var(--u)); padding: calc(1 * var(--u)) calc(1.6 * var(--u)); }
+  .efHsl { margin-top: calc(0.6 * var(--u)); } .efHslRow { display: flex; align-items: center; gap: calc(1 * var(--u)); font-weight: 800; font-size: calc(2.9 * var(--u)); }
+  .efHslRow span { width: calc(14 * var(--u)); } .efHslRow input { flex: 1; }
+  .efInfo { font-weight: 700; font-size: calc(3.1 * var(--u)); line-height: 1.4; }
+  .efBase { display: flex; align-items: center; gap: calc(1.4 * var(--u)); margin-top: calc(0.5 * var(--u)); font-size: calc(3.3 * var(--u)); }
+  .efAdd, .efObjs { display: flex; flex-wrap: wrap; gap: calc(0.8 * var(--u)); margin: calc(1 * var(--u)) 0; }
+  .efAdd .chip, .efObjs .chip { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
+  .efObjHead { display: flex; align-items: center; gap: calc(1 * var(--u)); margin-top: calc(0.8 * var(--u)); font-size: calc(3.3 * var(--u)); }
+  .efObjHead b { flex: 1; } .efObjHead .chip { font-size: calc(2.9 * var(--u)); }
+  .edReset { margin: calc(1.6 * var(--u)) 0 calc(0.6 * var(--u)); font-size: calc(3.1 * var(--u)); width: 100%; }
+  @media (max-aspect-ratio: 1/1) { .edBody { flex-direction: column; } .edLeft { flex: none; } }
+  /* the guided tour: the part being explained stays lit, the rest is dimmed */
+  #tour { position: fixed; inset: 0; z-index: 40; }
+  .tourHole { position: fixed; border-radius: calc(2.4 * var(--u)); box-shadow: 0 0 0 9999px rgba(8, 14, 24, 0.62); border: 3px solid #ffd23f; pointer-events: none; transition: all .2s; }
+  .tourBox { position: fixed; width: min(86vw, calc(92 * var(--u))); max-height: none; padding: calc(2 * var(--u)) calc(2.6 * var(--u)); }
+  #tourText { font-weight: 700; font-size: calc(3.5 * var(--u)); line-height: 1.4; }
+  .tourBtns { display: flex; align-items: center; gap: calc(1 * var(--u)); margin-top: calc(1.4 * var(--u)); }
+  .tourBtns .hint { flex: 1; }
+  .tourBtns .btn { font-size: calc(3.2 * var(--u)); padding: calc(0.8 * var(--u)) calc(2 * var(--u)); }
   #rotate { background: #1d1d1f; color: #fff; flex-direction: column; text-align: center; font-weight: 800; font-size: 20px; gap: 12px; display: none; }
   @media (orientation: portrait) and (max-width: 700px) { #rotate.need { display: flex; } }
   @media (max-aspect-ratio: 4/3) { #menu { flex-direction: column; } .logo { width: calc(24 * var(--u)); height: calc(24 * var(--u)); } .logo .lname { font-size: calc(3 * var(--u)); } }
@@ -315,7 +384,8 @@
       <button class="btn mode blue" data-act="setup" data-mode="bot">🤖 ĐẤU BOT<small>bạn vs máy</small></button>
       <button class="btn mode orange" data-act="setup" data-mode="ffa">🙋 4 NGƯỜI<small>mỗi người 1 con</small></button>
       <button class="btn mode green" data-act="setup" data-mode="team4">🤝 2 vs 2<small>đồng đội · bot</small></button>
-      <button class="btn mode purple wideMode" data-act="online">🌐 CHƠI ONLINE<small>với bạn bè ở máy khác · bằng mã phòng</small></button>
+      <button class="btn mode purple halfMode" data-act="online">🌐 CHƠI ONLINE<small>với bạn bè ở máy khác · bằng mã phòng</small></button>
+      <button class="btn mode yellow halfMode" data-act="custom" id="customBtn">🛠️ TỰ TẠO MÔN<small>sân · bóng · người · đồ vật…</small></button>
     </div>
     <div class="icons">
       <button class="btn" data-act="shop">🛒<small>Cửa hàng</small></button>
@@ -347,7 +417,7 @@
     <div class="sportGrid" id="sportChecks"></div>
     <div class="row hidden" id="rowBomb"><span>💣 Bom nổ sau</span>
       <label class="numBox"><input type="number" class="num" id="bombTime" inputmode="numeric" min="3" max="60" step="1"><span>giây</span></label></div>
-    <div class="sub">Tùy chọn trong trận <small class="hint">· bật rồi tích chọn những thứ muốn có</small></div>
+    <div class="sub">Tùy chọn trong trận <small class="hint">· bật rồi tích chọn những thứ muốn có · 😐 Bình thường = những lúc không có gì đặc biệt (bỏ tích thì lúc nào cũng có)</small></div>
     <div class="opt"><button id="tgMods" class="chip">🎲 Biến thể ngẫu nhiên</button><div class="optList" id="modChecks"></div></div>
     <div class="opt"><button id="tgItems" class="chip">🎁 Vật phẩm</button><div class="optList" id="itemChecks"></div></div>
     <div class="opt"><button id="tgWeather" class="chip">⛈️ Thời tiết &amp; thiên tai</button><div class="optList" id="wxChecks"></div></div>
@@ -388,6 +458,41 @@
   </div>
 </div>
 
+<div id="customs" class="overlay dim hidden">
+  <div class="panel wide">
+    <h2>🛠️ Môn tự tạo</h2>
+    <p class="onIntro">Tự làm môn của riêng bạn: đổi sân, khung thành / rổ, quả bóng, người, đặt đồ vật lên sân… Môn đã lưu có trong <b>danh sách môn khi tạo trận</b> (dấu ✏️) – chơi được ở mọi chế độ, cả online. Lần đầu vào trang sửa sẽ có hướng dẫn từng bước.</p>
+    <div class="cuGrid" id="cuList"></div>
+    <div class="tools"><button class="btn" data-act="back">← Quay lại</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
+  </div>
+</div>
+
+<div id="editor" class="overlay dim hidden">
+  <div class="panel edPanel">
+    <div class="edHead">
+      <button class="btn" id="edBack" aria-label="Quay lại">←</button>
+      <div class="edTitle" id="edTitle"></div>
+      <button class="chip" id="edHelp">❓ Hướng dẫn</button>
+      <button class="btn blue" id="edTest">▶ Chơi thử</button>
+      <button class="btn green" id="edSave">💾 Lưu</button>
+    </div>
+    <div class="edBody">
+      <div class="edLeft">
+        <canvas id="edCv" aria-label="Hình xem trước môn"></canvas>
+        <div class="edUnder"><button class="chip" id="edLive">🤖 Xem bot đá thử</button><span class="hint" id="edTip"></span></div>
+        <div class="edAbout" id="edAbout"></div>
+      </div>
+      <div class="edRight">
+        <div class="tabs edTabs" id="edTabs"></div>
+        <div class="edFields" id="edFields"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="tour" class="hidden"><div class="tourHole" id="tourHole"></div>
+  <div class="panel tourBox" id="tourBox"><div id="tourText"></div>
+    <div class="tourBtns"><span class="hint" id="tourStep"></span><button class="btn" id="tourSkip">Bỏ qua</button><button class="btn" id="tourBack">‹ Trước</button><button class="btn green" id="tourNext">Tiếp ›</button></div></div></div>
+
 <div id="settings" class="overlay dim hidden">
   <div class="panel wide">
     <h2>⚙️ Cài đặt</h2>
@@ -419,7 +524,8 @@
       <b>🦵 Giữ nút quá 5 giây</b><span>chân mỏi, tự hạ xuống</span>
     </div>
     <p><b>Chạm:</b> đấu bot – đâu cũng được · 2 người – trái / phải · 4 người – mỗi người 1 góc</p>
-    <p>🎁 Vật phẩm · 🎲 biến thể · ⛈️ thời tiết: bật / tắt khi tạo trận. <b>Hết giờ mà hoà:</b> 🤝 hoà hay ⭐ bàn vàng.</p>
+    <p>🎁 Vật phẩm · 🎲 biến thể · ⛈️ thời tiết: bật / tắt khi tạo trận, tích chọn từng thứ; bỏ tích <b>😐 Bình thường</b> thì lúc nào cũng có. <b>Hết giờ mà hoà:</b> 🤝 hoà hay ⭐ bàn vàng.</p>
+    <p>🛠️ <b>Tự tạo môn</b> (menu → 🛠️ TỰ TẠO MÔN): sân, khung thành / rổ, bóng, người, đồ vật trên sân, vật phẩm – có hướng dẫn từng bước. 🎬 <b>Highlight:</b> nút ⏮ Pha trước / Pha sau ⏭.</p>
     <p class="keys">⌨️ Đỏ <kbd>A</kbd> <kbd>W</kbd> <kbd>Space</kbd> · Xanh <kbd>L</kbd> <kbd>↑</kbd> <kbd>Enter</kbd> · 4 người <kbd>A</kbd> <kbd>G</kbd> <kbd>K</kbd> <kbd>↑</kbd> · <kbd>Esc</kbd> tạm dừng</p>
     <div class="tools"><button class="btn green" data-act="back">✔ Đã hiểu</button></div>
   </div>
@@ -449,7 +555,7 @@
       <div class="profDress">
         <div class="tabs" id="profTabs"><button class="chip" data-tab="hat">🎩 Mũ</button><button class="chip" data-tab="hair">💇 Tóc</button><button class="chip" data-tab="shirt">👕 Áo</button><button class="chip" data-tab="ball">⚽ Bóng</button></div>
         <div class="sub" id="profFor"></div>
-        <div id="profColorBox"><div class="hint">Màu áo – mỗi người một màu (chọn màu người khác đang mặc thì hai người đổi cho nhau)</div><div class="swatches" id="profColors"></div></div>
+        <div id="profColorBox"><div class="hint" id="profColorHint">Màu áo – mỗi người một màu (chọn màu người khác đang mặc thì hai người đổi cho nhau)</div><div class="swatches" id="profColors"></div></div>
         <div class="grid dress" id="profGrid"></div>
       </div>
     </div>
@@ -470,6 +576,7 @@
     <h2>Tạm dừng</h2>
     <button class="btn big green" data-act="resume">▶ TIẾP TỤC</button>
     <div class="tools">
+      <button class="btn hidden" id="pauseEdit" data-act="editBack">🛠️ Sửa tiếp</button>
       <button class="btn" data-act="restart">↻ Chơi lại</button>
       <button class="btn" data-act="toMenu">☰ Menu</button>
     </div>
@@ -529,6 +636,7 @@
 </div>
 
 <button id="hlClose" class="hidden" aria-label="Đóng highlight">✖</button>
+<div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
 <div id="exportBar" class="hidden"><span>⬇️ Đang tạo video <span id="exportPct">0%</span></span><button class="chip" id="exportCancel" aria-label="Huỷ tạo video">✖</button></div>
 
 <div id="dialog" class="overlay dim hidden">
@@ -587,7 +695,7 @@
   // jumps are aimed JUMP_LEAN further forward than the body
   // and never tilted more than JUMP_TILT from straight up: a player leaning a lot still really jumps (it was a dive
   // along the ground, more and more so up to about 57°, then lying down hopped straight up again)
-  var LEAN0 = -0.01, JUMP_LEAN = 0.11, JUMP_TILT = 0.6;
+  var LEAN0 = -0.01, JUMP_LEAN = 0.11, JUMP_TILT = 0.6, JUMP_SPIN = 1.0;
   // holding the button: after HOLD_TIRE s the raised leg tires (trembles and sinks), by HOLD_MAX s it is down and the
   // hold no longer counts (no kick, no turning in the air) until the button is let go
   var HOLD_TIRE = 1, HOLD_MAX = 5, LEG_SHAKE = 0.06;
@@ -595,6 +703,8 @@
   var BOMB_TIME = 12, BIG_SCALE = 1.4, OUT_TIME = 3, OUT_BOUNCE = 0.25;
   // a ball lying still for STILL_TIME seconds with nobody touching it is dropped again in the middle (not the bomb)
   var STILL_TIME = 15, STILL_SPEED = 30;
+  // the tallest a goal can be (beginner mode, a moving crossbar, a custom sport): its crossbar stays on the screen
+  var GOAL_MAX = GROUND - 70;
   // weather / disasters (scheduled by the game, simulated here)
   var TOR_R = 170, TOR_TOP = 300, STUN_TIME = 5, CRATER_TIME = 5, CRATER_R = 80, CRATER_D = 55;
 
@@ -609,22 +719,22 @@
       sky: ['#c4f3fb', '#e9fcff'], ground: '#9c6a3d', ground2: '#a5734a', deco: 'wood', crowd: true,
       g: 1900, gBall: 1500, jump: 1080, legSpd: 15, mu: 0.95,
       ballR: 28, ballM: 1.1, ballE: 0.78, ballDrag: 0.03, ballRoll: 0.5, kickE: 0.75, lift: 1.0,
-      rimH: 300, boardX: 150, rimFront: 320 },
+      rimH: 300, boardX: 150, rimFront: 320, gear: 'band' },
     { id: 'football', name: 'Bóng bầu dục', icon: '🏈', type: 'posts', ball: 'football',
       sky: ['#bdf0fb', '#e6fbff'], ground: '#55c24a', ground2: '#5fcc54', deco: 'yard', crowd: true,
       g: 2000, gBall: 1600, jump: 1000, legSpd: 17, mu: 0.9,
       ballR: 22, ballM: 0.9, ballE: 0.5, ballDrag: 0.06, ballRoll: 1.2, kickE: 0.85, lift: 0.85,
-      barH: 175, postX: 125 },
+      barH: 175, postX: 125, gear: 'helmet' },
     { id: 'volley', name: 'Bóng chuyền bãi biển', icon: '🏐', type: 'volley', ball: 'volley',
       sky: ['#93def9', '#fff0c4'], ground: '#ecc97d', ground2: '#f2d390', deco: 'sand',
       g: 2000, gBall: 300, jump: 1050, legSpd: 14, mu: 0.8,
       ballR: 30, ballM: 0.6, ballE: 0.7, ballDrag: 0.55, ballRoll: 2.5, kickE: 0.7, lift: 1.0,
-      netH: 230, serveY: 45 },
+      netH: 230, serveY: 45, gear: 'cap' },
     { id: 'moon', name: 'Bóng đá Mặt Trăng', icon: '🌙', type: 'goal', ball: 'soccer',
       sky: ['#070b24', '#1d2a5c'], ground: '#9ba1ae', ground2: '#8a909d', deco: 'moon', dark: true,
       g: 850, gBall: 650, jump: 690, legSpd: 15, mu: 0.85,
       ballR: 24, ballM: 1, ballE: 0.7, ballDrag: 0.0, ballRoll: 0.4, kickE: 0.8, lift: 0.5,
-      goalH: 330, goalD: 165 },
+      goalH: 330, goalD: 165, gear: 'space' },
     { id: 'ice', name: 'Sân băng', icon: '🧊', type: 'goal', ball: 'soccer',
       sky: ['#cfe8ff', '#f2f9ff'], ground: '#bfe3f5', ground2: '#a9d6ec', deco: 'ice',
       g: 2000, gBall: 1700, jump: 1000, legSpd: 16, mu: 0.12,
@@ -634,14 +744,88 @@
       sky: ['#ffd9ec', '#fff6e8'], ground: '#62b84f', ground2: '#6dc35a', deco: 'grass',
       g: 2000, gBall: 1000, jump: 1050, legSpd: 15, mu: 0.9,
       ballR: 62, ballM: 0.75, ballE: 0.72, ballDrag: 0.15, ballRoll: 0.8, kickE: 0.7, lift: 0.6,
-      goalH: 300, goalD: 210 }, // (v4.2: smaller - it was 400 x 300)
+      goalH: 700, goalD: 210 }, // v4.3: as tall for its ball as the ordinary goal is for its ball (330 high = 6.9
+      // balls; 6.9 giant balls would be 852, over the top of the screen: 700 is as high as fits with the crossbar on it)
     { id: 'bomb', name: 'Bóng bom', icon: '💣', type: 'bomb', ball: 'bomb',
       sky: ['#ffd7c2', '#fff0e3'], ground: '#8d6e4f', ground2: '#977757', deco: 'dirt',
       g: 2000, gBall: 1500, jump: 1050, legSpd: 16, mu: 0.9,
       ballR: 28, ballM: 1.1, ballE: 0.55, ballDrag: 0.05, ballRoll: 0.9, kickE: 0.85, lift: 0.6 }
   ];
   var MAP_BY_ID = {};
-  MAPS.forEach(function (m) { MAP_BY_ID[m.id] = m; });
+  MAPS.forEach(function (m) { MAP_BY_ID[m.id] = m; m.music = m.id; });
+
+  // ---- custom sports (v4.3): made in the game's editor, from one of the sports above ----
+  // A definition (plain data, kept on the device and sent to the others online / kept with highlights) becomes a sport
+  // like the ones above with normMap(): every value checked and brought into its range, so whatever a definition holds
+  // the game plays. Extra things a custom sport can have: objects on the pitch (bars, walls, slopes, round posts,
+  // bouncy mushrooms - still or moving), the players' size, 1 player a side (2-player modes), always 2 balls, a plain
+  // coloured ball, the sky's decoration, which power-ups fall and how often / how long they last.
+  var CUSTOM_TYPES = ['goal', 'hoop', 'posts', 'volley', 'bomb'];
+  var BALL_LOOKS = ['soccer', 'basket', 'football', 'volley', 'beach', 'bomb', 'plain'];
+  var DECOS = ['grass', 'wood', 'yard', 'sand', 'moon', 'ice', 'dirt', 'plain'];
+  var SKY_DECOS = ['clouds', 'stars', 'beach', 'none'];
+  var GEARS = ['none', 'band', 'cap', 'helmet', 'space'];
+  var OBJ_KINDS = ['bar', 'round'], OBJ_MOVES = ['none', 'updown', 'leftright', 'spin'], MAX_OBJS = 12;
+  // the things of each way of scoring a sport takes from its base when the base scores another way
+  var TYPE_DIMS = { goal: { goalH: 330, goalD: 165 }, hoop: { rimH: 300, boardX: 150, rimFront: 320 }, posts: { barH: 175, postX: 125 },
+    volley: { netH: 230, serveY: 45 }, bomb: {} };
+  // [smallest, biggest] of every number of a definition
+  var LIMITS = {
+    g: [300, 3500], gBall: [100, 3500], jump: [400, 1800], legSpd: [6, 30], mu: [0.02, 1.2],
+    ballR: [10, 90], ballM: [0.2, 3], ballE: [0, 0.95], ballDrag: [0, 1.5], ballRoll: [0, 3], kickE: [0.3, 0.98], lift: [0.08, 1.3],
+    goalH: [150, GROUND - 70], goalD: [80, 400], rimH: [150, 520], boardX: [60, 260], rimFront: [200, 520], barH: [80, 480], postX: [60, 320],
+    netH: [60, 450], serveY: [20, 300], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
+  };
+  var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3] };
+  function clampTo(v, lim, d) { v = typeof v === 'number' && isFinite(v) ? v : d; return v < lim[0] ? lim[0] : (v > lim[1] ? lim[1] : v); }
+  function pick(v, list, d) { return list.indexOf(v) >= 0 ? v : d; }
+  function hexCol(v, d) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d; }
+  function cleanText(v, d, n) { v = typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, n) : ''; return v || d; }
+  function cleanObj(o) {
+    o = o || {};
+    var L = OBJ_LIMITS, out = { k: pick(o.k, OBJ_KINDS, 'bar') };
+    out.x = clampTo(o.x, L.x, W / 2); out.y = clampTo(o.y, L.y, GROUND - 200); out.len = clampTo(o.len, L.len, 200); out.r = clampTo(o.r, L.r, 12);
+    out.ang = clampTo(o.ang, L.ang, 0); out.e = clampTo(o.e, L.e, 0.6); out.col = hexCol(o.col, '#8a6a4a');
+    out.mir = o.mir !== false; out.pl = o.pl !== false; out.mv = pick(o.mv, OBJ_MOVES, 'none'); out.amp = clampTo(o.amp, L.amp, 80); out.spd = clampTo(o.spd, L.spd, 1);
+    return out;
+  }
+  // a definition -> { def: the definition as kept (checked), map: the sport }
+  function normMap(def) {
+    def = def && typeof def === 'object' ? def : {};
+    var base = MAP_BY_ID[def.base] && !MAP_BY_ID[def.base].custom ? MAP_BY_ID[def.base] : MAPS[0];
+    var type = pick(def.type, CUSTOM_TYPES, base.type), d = {}, k;
+    d.id = typeof def.id === 'string' && /^c[a-z0-9_]{1,24}$/.test(def.id) ? def.id : 'c_custom';
+    d.v = 1; d.base = base.id; d.type = type;
+    d.name = cleanText(def.name, 'Môn mới', 24); d.icon = cleanText(def.icon, '⭐', 8);
+    d.music = MAP_BY_ID[def.music] && !MAP_BY_ID[def.music].custom ? def.music : base.id;
+    d.sky0 = hexCol(def.sky0, base.sky[0]); d.sky1 = hexCol(def.sky1, base.sky[1]);
+    d.ground = hexCol(def.ground, base.ground); d.ground2 = hexCol(def.ground2, base.ground2);
+    d.deco = pick(def.deco, DECOS, base.deco);
+    d.skyDeco = pick(def.skyDeco, SKY_DECOS, base.deco === 'moon' ? 'stars' : (base.deco === 'sand' ? 'beach' : 'clouds'));
+    d.crowd = def.crowd === undefined ? !!base.crowd : !!def.crowd; d.dark = def.dark === undefined ? !!base.dark : !!def.dark;
+    d.gear = pick(def.gear, GEARS, base.gear || 'none');
+    d.ball = pick(def.ball, BALL_LOOKS, base.ball); d.ballCol = hexCol(def.ballCol, '#ff7a3d');
+    var dims = Object.assign({}, TYPE_DIMS.goal, TYPE_DIMS.hoop, TYPE_DIMS.posts, TYPE_DIMS.volley);
+    for (k in LIMITS) {
+      var dv = base[k] !== undefined ? base[k] : (dims[k] !== undefined ? dims[k] : (k === 'pScale' || k === 'itemEvery' || k === 'itemDur' ? 1 : 0));
+      if (base.type !== type && TYPE_DIMS[type][k] !== undefined) dv = TYPE_DIMS[type][k]; // (the base scores another way)
+      d[k] = clampTo(def[k], LIMITS[k], dv);
+    }
+    // the ball has to fit through a hoop: the ring at least a ball and a bit wider than the board is far
+    if (type === 'hoop') d.rimFront = Math.max(d.rimFront, Math.min(LIMITS.rimFront[1], d.boardX + 2 * d.ballR + 40));
+    d.solo = def.solo === true; d.balls = def.balls === 2 && type !== 'bomb' ? 2 : 1;
+    var allowed = itemsFor(type);
+    d.items = Array.isArray(def.items) ? allowed.filter(function (x) { return def.items.indexOf(x) >= 0; }) : allowed.slice();
+    d.objs = (Array.isArray(def.objs) ? def.objs : []).slice(0, MAX_OBJS).map(cleanObj);
+    var m = { id: d.id, name: d.name, icon: d.icon, custom: true, def: d, base: d.base, type: type, ball: d.ball, ballCol: d.ballCol,
+      sky: [d.sky0, d.sky1], ground: d.ground, ground2: d.ground2, deco: d.deco, skyDeco: d.skyDeco, crowd: d.crowd, dark: d.dark, gear: d.gear, music: d.music,
+      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs };
+    for (k in LIMITS) m[k] = d[k];
+    return m;
+  }
+  // a custom sport becomes playable by its id (a newer definition of the same id replaces the older one)
+  function registerMap(def) { var m = normMap(def); MAP_BY_ID[m.id] = m; return m; }
+  function unregisterMap(id) { if (MAP_BY_ID[id] && MAP_BY_ID[id].custom) delete MAP_BY_ID[id]; }
 
   // random round modifiers
   var MODS = {
@@ -658,9 +842,9 @@
     var m = MAP_BY_ID[mapId] || MAPS[0], t = m.type, out = ['giant', 'trampoline', 'slowmo'];
     if (t !== 'hoop') out.push('tiny'); // tiny players can't reach the rim
     out.push('bouncy');
-    if (t !== 'bomb') out.push('twoBalls');
+    if (t !== 'bomb' && m.balls !== 2) out.push('twoBalls');
     if (t === 'goal') out.push('movingGoal');
-    if (m.id !== 'moon' && m.id !== 'volley') out.push('lowGrav');
+    if (m.custom ? m.g >= 1200 && t !== 'volley' : m.id !== 'moon' && m.id !== 'volley') out.push('lowGrav');
     return out;
   }
 
@@ -684,8 +868,9 @@
   function seg(x1, y1, x2, y2, r) { return { x1: x1, y1: y1, x2: x2, y2: y2, r: r }; }
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 
+  // mapId: a sport's id, or a sport itself (normMap(def).map: a highlight or an online round of a custom sport)
   function buildArena(mapId, settings, mods) {
-    var m = MAP_BY_ID[mapId] || MAPS[0];
+    var m = mapId && typeof mapId === 'object' ? mapId : (MAP_BY_ID[mapId] || MAPS[0]);
     var s = settings || DEFAULT_SETTINGS;
     mods = mods || {};
     var beg = !!s.beginner, gk = mods.lowGrav ? 0.55 : 1;
@@ -700,21 +885,27 @@
       oval: m.ball === 'football',
       jumpDelay: Math.max(0, Math.min(0.15, num(s.jumpDelay, 0.06))),
       floorE: mods.trampoline ? 0.82 : 0,
-      pscale: mods.giant ? 1.3 : (mods.tiny ? 0.72 : 1)
+      pscale: (mods.giant ? 1.3 : (mods.tiny ? 0.72 : 1)) * (m.pScale || 1)
     };
     var A = { map: m, type: m.type, P: P, segs: [], mods: mods, outX: -1, outE: 0,
       split: m.type === 'volley' || m.type === 'bomb',
-      timeScale: mods.slowmo ? 0.6 : 1, shield: [null, null], wallX: 0,
+      timeScale: mods.slowmo ? 0.6 : 1, shield: [null, null], wallX: 0, objs: [],
+      // a custom sport with 1 player a side (only in the 2-player modes: the 4-player ones always have 4)
+      solo: !!m.solo && !!s.allowSolo,
       bombTime: Math.max(3, Math.min(99, num(s.bombTime, BOMB_TIME))) };
     // power-ups: the ones this sport allows, narrowed to the ones ticked in the match setup
     var il = itemsFor(m.type);
     if (Array.isArray(s.itemList)) il = il.filter(function (k) { return s.itemList.indexOf(k) >= 0; });
+    if (Array.isArray(m.items)) il = il.filter(function (k) { return m.items.indexOf(k) >= 0; }); // (a custom sport's own)
     A.itemList = il; A.items = s.powerups !== false && il.length > 0;
+    // the waits between power-ups: "😐 Bình thường" not ticked in the match setup - one after another (v4.3); a custom
+    // sport's own waits and how long they last
+    A.itemWait = (s.itemNormal === false ? 0.15 : 1) * (m.itemEvery || 1); A.itemDur = m.itemDur || 1;
     // how far the bot extrapolates the ball's flight: longer when it falls slowly
     A.futureT = Math.min(2.2, Math.max(1.1, 1.1 * Math.sqrt(1600 / P.gBall)));
     var segs = A.segs;
     if (m.type === 'goal') {
-      var gh = m.goalH * (beg ? 1.2 : 1);
+      var gh = Math.min(GOAL_MAX, m.goalH * (beg ? 1.2 : 1));
       // the ball is never taller than half the goal: a ball size from the settings that would make it bigger is
       // quietly brought down to that (only the giant ball at its bigger sizes)
       P.ballR = Math.min(P.ballR, gh / 4);
@@ -757,7 +948,31 @@
       A.netTop = GROUND - m.netH + (beg ? 30 : 0);
       segs.push(seg(W / 2, GROUND, W / 2, A.netTop, 6));
     }
+    // a custom sport's objects (after the goals' parts: segs[0] / [1] stay the crossbars), each one mirrored on the
+    // other half too unless it says not to
+    if (m.objs) m.objs.forEach(function (o) {
+      for (var side = 0; side < (o.mir ? 2 : 1); side++) {
+        var s0 = seg(0, 0, 0, 0, o.r);
+        s0.obj = true; s0.e = o.e; s0.pl = o.pl; s0.col = o.col; s0.vx = 0; s0.vy = 0; s0.w = 0; s0.cx = 0; s0.cy = 0;
+        A.objs.push({ o: o, side: side, s: s0 });
+        segs.push(s0);
+      }
+    });
+    placeObjs(A, 0);
     return A;
+  }
+  // where the objects are at world time t (moving ones go up and down / left and right / turn round, each cycle 3 s at
+  // speed 1); also each one's speed, which a ball hitting it takes
+  function placeObjs(A, t) {
+    for (var i = 0; i < A.objs.length; i++) {
+      var q = A.objs[i], o = q.o, s = q.s, dir = q.side ? -1 : 1, om = o.spd * 2 * Math.PI / 3, sn = Math.sin(om * t), cs = Math.cos(om * t);
+      var cx = q.side ? W - o.x : o.x, cy = o.y, ang = (q.side ? 180 - o.ang : o.ang) * Math.PI / 180, vx = 0, vy = 0, w = 0;
+      if (o.mv === 'updown') { cy -= o.amp * sn; vy = -o.amp * om * cs; }
+      else if (o.mv === 'leftright') { cx += dir * o.amp * sn; vx = dir * o.amp * om * cs; }
+      else if (o.mv === 'spin') { ang += dir * om * t; w = dir * om; }
+      var hl = o.k === 'bar' ? Math.max(0, o.len / 2 - o.r) : 0, ux = Math.cos(ang) * hl, uy = -Math.sin(ang) * hl;
+      s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy; s.vx = vx; s.vy = vy; s.w = -w;
+    }
   }
 
   // ---- world ----
@@ -765,7 +980,7 @@
     var p = {
       id: id, team: team, role: role, f: team === 0 ? 1 : -1, active: true,
       x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1,
-      phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, air: false, slide: 0,
+      phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, upHop: false, air: false, slide: 0,
       holdT: 0, blk: 0,
       sc: 1, baseSc: 1, invM: 0, invI: 0, rad: new Float64Array(NS),
       sx: new Float64Array(NS), sy: new Float64Array(NS),
@@ -802,8 +1017,9 @@
       item: makeItem(), fx: makeFx(), hz: makeHz(), itemT: 6, bombT: A.bombTime,
       credit: -1, scoreBall: 0, stick: new Float64Array(6), side: new Int8Array(6)
     };
-    if (mods && mods.twoBalls) w.balls.push(makeBall());
+    if ((mods && mods.twoBalls) || (A.map.balls === 2 && A.type !== 'bomb')) w.balls.push(makeBall());
     w.ball = w.balls[0];
+    if (A.solo) w.players[1].active = w.players[3].active = false; // (1 player a side: the second ones sit out)
     for (var i = 0; i < 4; i++) { w.players[i].baseSc = A.P.pscale; setScale(w.players[i], A.P.pscale); }
     resetRound(w, -1);
     return w;
@@ -831,6 +1047,7 @@
     else if (A.type === 'volley') pos = [300, 600];
     else if (A.type === 'bomb') pos = [250, 560];
     else pos = [Math.max(215, (A.goalD || 0) + 55), 560]; // the back player stands just in front of a deep goal
+    if (A.solo) pos = [Math.round((pos[0] + pos[1]) / 2), pos[1]]; // (1 a side: half way)
     for (i = 0; i < 4; i++) {
       p = pl[i];
       setScale(p, p.baseSc);
@@ -839,7 +1056,7 @@
       p.y = GROUND - COM_H * p.sc;
       p.vx = p.vy = 0; p.a = 0; p.w = 0;
       p.leg = LEG_REST; p.legW = 0; p.prev = p.press = false;
-      p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.air = false; p.slide = 0;
+      p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
       p.holdT = 0;
       p.phase = (p.role === 0 ? 0 : 1.9) + (p.team === 0 ? 0 : 0.8) + rand(w) * 0.6;
       if (!p.active) { p.x = -2000 - i * 300; p.y = GROUND - COM_H; }
@@ -860,7 +1077,7 @@
       else if (gap < 160) { placeBall(b1, W / 2 + gap, b0.y); b1.vx = -b0.vx; b0.x = b0.prevX = W / 2 - gap; } // mirror images
       else { placeBall(b1, W / 2 + 160, 120); b0.x = b0.prevX = W / 2 - 160; }
     }
-    w.item.on = false; w.itemT = 5 + rand(w) * 3;
+    w.item.on = false; w.itemT = (5 + rand(w) * 3) * (A.itemWait || 1);
     var fx = w.fx; fx.kick[0] = fx.kick[1] = fx.shield[0] = fx.shield[1] = fx.freeze[0] = fx.freeze[1] = 0;
     fx.big[0] = fx.big[1] = fx.big[2] = fx.big[3] = 0; fx.magnetT = 0; fx.magnetId = -1;
     w.bombT = A.bombTime; w.credit = -1; w.scoreBall = 0;
@@ -903,6 +1120,9 @@
     // a standing player jumps as if he leant JUMP_LEAN further forward: the sway is even around upright, and jumps
     // go forward as often as they did when the sway itself leant forward; a jump leans JUMP_TILT at most
     var ja = Math.abs(p.a) < 1.0 ? Math.max(-JUMP_TILT, Math.min(JUMP_TILT, p.a + p.f * JUMP_LEAN)) : p.a;
+    // a jump starts from the player's own control: the spin of getting up (or of a knock) is not carried into the
+    // air (v4.3: a player swinging back up from 60-90° who pressed then flew on round onto his other side)
+    if (p.w > JUMP_SPIN) p.w = JUMP_SPIN; else if (p.w < -JUMP_SPIN) p.w = -JUMP_SPIN;
     var jx = Math.sin(ja), jy = -Math.cos(ja);
     // jumping while lying down hops straight up and turns the player back onto the feet
     if (jy > -0.55) { jx *= 0.35; jy = -0.95; p.w -= p.a * 3; p.riseT = RISE_TIME; } else p.riseT = 0;
@@ -910,7 +1130,7 @@
     p.vx = p.vx * 0.25 + jx * J * 1.05;
     p.vy = Math.min(p.vy, 0) * 0.25 + jy * J;
     p.w -= p.f * 1.0;
-    p.jumpCd = 0.2; p.cT = 1; p.gT = 1; p.popT = POP_TIME;
+    p.jumpCd = 0.2; p.cT = 1; p.gT = 1; p.popT = POP_TIME; p.upHop = false;
     if (w.events) w.events.push({ t: 'jump', x: p.x, y: p.y + COM_H * p.sc, team: p.team, id: p.id });
   }
 
@@ -983,9 +1203,12 @@
     // every press jumps: at once if he can (on something, or off it less than JUMP_GRACE s), else as soon as he can
     // within JUMP_KEEP s (pressed a moment before landing, or just after a jump)
     if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0) p.jumpKeep -= dt;
+    if (touching) p.upHop = false;
     // the leg swings first and the hop follows a moment later, so the foot can
     // sweep a ball lying at the player's feet before the body leaves the ground
-    if (p.jumpKeep > 0 && p.cT < JUMP_GRACE && p.jumpCd <= 0 && p.jumpT <= 0) {
+    // (v4.3: also during the little hop of a fallen player getting up by himself - it is no jump of his: a press then
+    // jumps, it used to do nothing but turn him over)
+    if (p.jumpKeep > 0 && (p.cT < JUMP_GRACE || p.upHop) && p.jumpCd <= 0 && p.jumpT <= 0) {
       p.jumpKeep = 0;
       if (P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
     }
@@ -1008,7 +1231,9 @@
     var err = wrap(target - p.a);
     if (p.gT < 0.07 && Math.abs(p.a) < 1.0) {
       // standing: rotate around the planted foot (inverted pendulum), so the feet don't slide
-      var dw = (55 * err - 6 * p.w) * dt;
+      // (swinging back up fast after a big lean: more damping, so he doesn't swing on far over to the other side)
+      var kd = 6 + 5 * Math.max(0, Math.min(1, (Math.abs(p.w) - 2) / 1.5));
+      var dw = (55 * err - kd * p.w) * dt;
       var rfx = p.sx[0] - p.x, rfy = p.sy[0] + p.rad[0] - p.y;
       p.w += dw; p.vx += dw * rfy; p.vy -= dw * rfx;
       // the planted foot grips the ground; on slippery maps it keeps the speed it landed with
@@ -1029,15 +1254,17 @@
           // lying (even upside down): hop up, spinning just enough to come down on the feet
           p.vy = -P.jump * 0.6; p.vx *= 0.3;
           p.w = Math.max(-12, Math.min(12, err * 5));
-          p.downT = 0; p.cT = p.gT = 1; p.riseT = RISE_TIME;
+          p.downT = 0; p.cT = p.gT = 1; p.riseT = RISE_TIME; p.upHop = true;
         }
       } else p.downT = 0;
+    } else if (p.riseT > 0) {
+      // getting up: settle upright before landing - even with the button held (v4.3: holding used to turn a player
+      // getting up from 60-90° right over onto his other side)
+      p.air = true;
+      p.w += (60 * err - 11 * p.w) * dt;
     } else if (act) {
       p.air = true;
       p.w -= f * 12 * dt; // holding in the air rotates backwards -> bicycle kicks
-    } else if (p.riseT > 0) {
-      p.air = true;
-      p.w += (60 * err - 11 * p.w) * dt; // getting up: settle upright before landing
     } else {
       p.air = true;
       p.w += (9 * err - 1.8 * p.w) * dt;
@@ -1115,7 +1342,7 @@
       if (A.type === 'goal') offRoof(A, p, j, r);
       for (k = 0; k < segs.length; k++) {
         var s = segs[k];
-        if (!near[k]) continue;
+        if (!near[k] || s.pl === false) continue;
         closest(s, p.sx[j], p.sy[j], tmp2);
         var dx = p.sx[j] - tmp2[0], dy = p.sy[j] - tmp2[1], rr = r + s.r;
         var d2 = dx * dx + dy * dy;
@@ -1302,6 +1529,17 @@
       if (d2 < rr * rr && d2 > 1e-9) {
         var d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
         b.x += nx * (rr - d); b.y += ny * (rr - d);
+        if (s.obj) {
+          // an object of a custom sport: its own bounce, and its speed where the ball meets it (moving ones)
+          var svx = s.vx - s.w * (tmp2[1] - s.cy), svy = s.vy + s.w * (tmp2[0] - s.cx), rvx = b.vx - svx, rvy = b.vy - svy, ovn = rvx * nx + rvy * ny;
+          if (ovn < 0) {
+            if (ev && ovn < -150) ev.push({ t: 'obj', x: tmp2[0], y: tmp2[1], v: -ovn, e: s.e });
+            b.vx -= (1 + s.e) * ovn * nx; b.vy -= (1 + s.e) * ovn * ny;
+            var ovt = -rvx * ny + rvy * nx;
+            b.vx -= -ny * ovt * 0.08; b.vy -= nx * ovt * 0.08;
+          }
+          continue;
+        }
         var vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
           if (ev && vn < -150) ev.push({ t: k < n ? 'post' : 'shield', x: tmp2[0], y: tmp2[1], v: -vn });
@@ -1468,7 +1706,7 @@
     if (w.events) w.events.push({ t: 'item', type: it.type, x: it.x, y: it.y });
   }
   function applyItem(w, p, type) {
-    var fx = w.fx, dur = ITEMS[type].dur;
+    var fx = w.fx, dur = ITEMS[type].dur * (w.arena.itemDur || 1);
     if (type === 'kick') fx.kick[p.team] = dur;
     else if (type === 'shield') fx.shield[p.team] = dur;
     else if (type === 'magnet') { fx.magnetT = dur; fx.magnetId = p.id; }
@@ -1507,7 +1745,7 @@
       if (it.y >= floor) { it.y = floor; it.landed = true; }
     } else {
       it.life -= dt;
-      if (it.life <= 0) { it.on = false; w.itemT = 7 + rand(w) * 5; return; }
+      if (it.life <= 0) { it.on = false; w.itemT = (7 + rand(w) * 5) * A.itemWait; return; }
     }
     for (i = 0; i < 4; i++) {
       var q = pl[i];
@@ -1518,7 +1756,7 @@
         var ex = q.sx[j] - it.x, ey = q.sy[j] - it.y, rr = q.rad[j] + 28;
         if (ex * ex + ey * ey < rr * rr) {
           applyItem(w, q, it.type);
-          it.on = false; w.itemT = 8 + rand(w) * 5;
+          it.on = false; w.itemT = (8 + rand(w) * 5) * A.itemWait;
           return;
         }
       }
@@ -1544,10 +1782,11 @@
     var qk = quakeLevel(hz);
     if (A.moveGoal) {
       // the crossbars ride up and down
-      var top = GROUND - A.goalH0 * (0.78 + 0.32 * Math.sin(w.time * 1.1));
+      var top = GROUND - Math.min(GOAL_MAX, A.goalH0 * (0.78 + 0.32 * Math.sin(w.time * 1.1)));
       A.goalTop = top;
       A.segs[0].y1 = A.segs[1].y1 = top - 20; A.segs[0].y2 = A.segs[1].y2 = top;
     }
+    if (A.objs.length) placeObjs(A, w.time);
     // the body parts come from the state alone (so a copied or received world steps exactly like the original)
     for (i = 0; i < 4; i++) if (pl[i].active) shapes(pl[i]);
     for (i = 0; i < 4; i++) {
@@ -1669,7 +1908,7 @@
   function copyPlayer(d, s) {
     d.x = s.x; d.y = s.y; d.vx = s.vx; d.vy = s.vy; d.a = s.a; d.w = s.w;
     d.leg = s.leg; d.legW = s.legW; d.phase = s.phase; d.prev = s.prev; d.press = s.press;
-    d.gT = s.gT; d.cT = s.cT; d.jumpCd = s.jumpCd; d.jumpT = s.jumpT; d.jumpKeep = s.jumpKeep; d.popT = s.popT; d.downT = s.downT; d.riseT = s.riseT; d.air = s.air; d.slide = s.slide;
+    d.gT = s.gT; d.cT = s.cT; d.jumpCd = s.jumpCd; d.jumpT = s.jumpT; d.jumpKeep = s.jumpKeep; d.popT = s.popT; d.downT = s.downT; d.riseT = s.riseT; d.upHop = s.upHop; d.air = s.air; d.slide = s.slide;
     d.holdT = s.holdT;
     d.active = s.active; d.role = s.role; d.baseSc = s.baseSc;
     if (d.sc !== s.sc) setScale(d, s.sc);
@@ -2001,11 +2240,13 @@
   };
 
   return {
-    W: W, H: H, GROUND: GROUND, DT: DT, COM_H: COM_H, HIP_H: HIP_H, SHOULDER_H: SHOULDER_H,
+    W: W, H: H, GROUND: GROUND, DT: DT, GOAL_MAX: GOAL_MAX, COM_H: COM_H, HIP_H: HIP_H, SHOULDER_H: SHOULDER_H,
     BODY: BODY, LEG: LEG, NB: NB, NS: NS, RAD: RAD, LEG_REST: LEG_REST, LEG_KICK: LEG_KICK, BOMB_TIME: BOMB_TIME,
     HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
+    normMap: normMap, registerMap: registerMap, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
+    CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
     startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
     groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle,
@@ -2102,6 +2343,8 @@
     freeze: function () { if (!this.ok('freeze', 0.3)) return; for (var i = 0; i < 6; i++) this.tone(2400 - i * 250, 2200 - i * 250, 0.1, 'sine', 0.06, i * 0.04); },
     explode: function () { if (!this.ok('explode', 0.3)) return; this.noise(1.2, 0.6, 180, 0.5, 0, 0.01); this.tone(110, 30, 0.8, 'sine', 0.6); this.noise(0.5, 0.3, 1200, 0.6); },
     shield: function () { if (!this.ok('shield', 0.1)) return; this.tone(900, 1300, 0.15, 'triangle', 0.12); },
+    // a ball off a bouncy object of a custom sport
+    boing: function (v) { if (!this.ok('boing', 0.08)) return; var k = Math.min(1, (v || 600) / 1200); this.tone(160, 520, 0.2, 'sine', 0.1 + 0.15 * k); this.tone(320, 900, 0.12, 'triangle', 0.04, 0.02); },
     coin: function () { if (!this.sfxOn || !this.ac) return; this.tone(midi(83), midi(83), 0.07, 'square', 0.05); this.tone(midi(88), midi(88), 0.18, 'square', 0.05, 0.07); },
     star: function (i) { if (!this.sfxOn || !this.ac) return; this.tone(midi(76 + i * 4), midi(76 + i * 4), 0.3, 'triangle', 0.15, i * 0.25); },
     beep: function (hi) { if (!this.ok('beep', 0.2)) return; this.tone(hi ? 1320 : 880, hi ? 1320 : 880, hi ? 0.4 : 0.12, 'square', 0.05); },
@@ -2378,6 +2621,10 @@
   if (!(D.bot.color >= 0 && D.bot.color < COLORS.length)) D.bot.color = 2;
   D.profiles.forEach(function (p, k) { if (!(p.color >= 0 && p.color < COLORS.length)) p.color = DEFAULT_COLOR[k]; });
   D.ball = D.ball || 'classic';
+  // 2 vs 2 (v4.3): each team's colour - both players of a team in the same shirt and shorts, the two teams apart
+  // (left team red, right team blue unless changed)
+  if (!Array.isArray(D.teamCols)) D.teamCols = [0, 2];
+  D.teamCols = [0, 1].map(function (t) { var c = Math.floor(+D.teamCols[t]); return c >= 0 && c < COLORS.length ? c : [0, 2][t]; });
   D.stats = Object.assign(defaultStats(), D.stats || {});
   // data of removed features (challenges, tournament) from older versions
   delete D.stars; delete D.best; delete D.tourney; delete D.stats.cups;
@@ -2457,22 +2704,26 @@
   // ---------- background ----------
   var CROWD_COLS = ['#ef5b5b', '#3fb4ea', '#f5a524', '#4cc36b', '#a66bea', '#f37ac1', '#f2d33a', '#ffffff', '#5a5f6b'];
   // the calm crowd is drawn once into an offscreen canvas; only a cheering crowd is animated per frame
-  var crowdCache = { key: '', cv: null };
+  // (a few of them: the game's screen and the editor's picture of a custom sport draw different crowds at once)
+  var crowdCache = [];
   function crowd(c, m, x0, x1, t, excite) {
     var top = GROUND - 205;
     if (excite < 0.05 && typeof document !== 'undefined') {
       var k = c.getTransform ? c.getTransform().a : 1, y0 = top - 30, h = GROUND - y0;
-      var key = m.id + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3);
-      if (crowdCache.key !== key) {
-        var cv = crowdCache.cv || document.createElement('canvas');
+      var key = m.id + '|' + (m.dark ? 1 : 0) + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3), hit = null;
+      for (var q = 0; q < crowdCache.length; q++) if (crowdCache[q].key === key) { hit = crowdCache[q]; crowdCache.splice(q, 1); break; }
+      if (!hit) {
+        hit = crowdCache.length >= 3 ? crowdCache.pop() : { key: '', cv: document.createElement('canvas') };
+        var cv = hit.cv;
         cv.width = Math.ceil((x1 - x0) * k); cv.height = Math.ceil(h * k);
         var cc = cv.getContext('2d');
         cc.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
         cc.clearRect(x0, y0, x1 - x0, h);
         crowdDraw(cc, m, x0, x1, 0, 0);
-        crowdCache.key = key; crowdCache.cv = cv;
+        hit.key = key;
       }
-      c.drawImage(crowdCache.cv, x0, y0, x1 - x0, h);
+      crowdCache.unshift(hit);
+      c.drawImage(hit.cv, x0, y0, x1 - x0, h);
       return;
     }
     crowdDraw(c, m, x0, x1, t, excite);
@@ -2507,9 +2758,12 @@
     c.restore();
   }
 
+  // the sky's decoration: stars and the Earth (the Moon), the sun over the sea (the beach), clouds, or nothing - a
+  // custom sport chooses it, the others go with their ground
   function skyDeco(c, m, x0, x1, t) {
-    var i;
-    if (m.deco === 'moon') {
+    var i, sd = m.skyDeco || (m.deco === 'moon' ? 'stars' : (m.deco === 'sand' ? 'beach' : 'clouds'));
+    if (sd === 'none') return;
+    if (sd === 'stars') {
       c.fillStyle = '#ffffff';
       for (i = 0; i < 90; i++) {
         var sx = x0 + hash(i) * (x1 - x0), sy = -60 + hash(i + 50) * (GROUND - 80);
@@ -2523,7 +2777,7 @@
       c.beginPath(); c.ellipse(1310, 172, 18, 11, -0.3, 0, TAU); c.fill();
       return;
     }
-    if (m.deco === 'sand') {
+    if (sd === 'beach') {
       circle(c, 1340, 140, 62); c.fillStyle = '#ffd23f'; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
       c.fillStyle = '#39b7e3'; c.fillRect(x0, GROUND - 80, x1 - x0, 80);
       c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.beginPath();
@@ -2666,6 +2920,38 @@
       case 'volley': if (layer === 'back') drawNet(c, A); break;
       case 'bomb': if (layer === 'back') drawMidline(c); break;
     }
+  }
+  // the objects of a custom sport: bars (walls, slopes, platforms) and round posts in their colour; a bouncy one (it
+  // sends the ball off faster than it came) has white rings; one players go through is see-through. sel: the one being
+  // edited (the editor), outlined in yellow
+  function shade(hex, k) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); };
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+  function objects(c, A, t, sel) {
+    if (!A.objs || !A.objs.length) return;
+    for (var i = 0; i < A.objs.length; i++) {
+      var q = A.objs[i], s = q.s, o = q.o, r = s.r, round = o.k === 'round';
+      c.save();
+      if (!o.pl) c.globalAlpha = 0.72;
+      c.lineCap = 'round';
+      if (sel === o) { c.strokeStyle = '#ffd23f'; c.lineWidth = 2 * r + 16; line(c, s.x1, s.y1, s.x2 + 0.01, s.y2); }
+      c.strokeStyle = INK; c.lineWidth = 2 * r + 7; line(c, s.x1, s.y1, s.x2 + 0.01, s.y2);
+      c.strokeStyle = o.col; c.lineWidth = 2 * r; line(c, s.x1, s.y1, s.x2 + 0.01, s.y2);
+      // a light edge on top
+      c.strokeStyle = shade(o.col, 0.35); c.lineWidth = Math.max(2, r * 0.45);
+      if (round) { c.beginPath(); c.arc(s.x1, s.y1, r * 0.62, Math.PI * 1.1, Math.PI * 1.6); c.stroke(); }
+      else { var dx = s.x2 - s.x1, dy = s.y2 - s.y1, l = Math.sqrt(dx * dx + dy * dy) || 1, ox = dy / l * r * 0.45, oy = -dx / l * r * 0.45; if (oy > 0) { ox = -ox; oy = -oy; } line(c, s.x1 + ox, s.y1 + oy, s.x2 + ox + 0.01, s.y2 + oy); }
+      if (o.e >= 1) { // bouncy: rings
+        c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = Math.max(2, r * 0.18);
+        if (round) { for (var k = 1; k <= 2; k++) { c.beginPath(); c.arc(s.x1, s.y1, r * k / 3, 0, TAU); c.stroke(); } }
+        else { c.setLineDash([Math.max(4, r * 0.6), Math.max(4, r * 0.6)]); line(c, s.x1, s.y1, s.x2 + 0.01, s.y2); c.setLineDash([]); }
+      }
+      if (o.mv !== 'none') { c.fillStyle = INK; circle(c, s.cx, s.cy, Math.min(5, r * 0.5)); c.fill(); }
+      c.restore();
+    }
+    void t;
   }
   function shields(c, w, t) {
     var A = w.arena;
@@ -2935,7 +3221,10 @@
     shirtPattern(c, look.shirt, col, look.num, tx, ty, tw, th);
     rrect(c, -16, HIP_Y - 7, 32, 20, 6); c.fillStyle = look.shorts || col.dark; c.fill(); c.stroke(); // (2 vs 2: the team's shorts)
     // head
-    var hx = 3, hy = HEAD_Y, r = 19, gear = mid === 'football';
+    // what the sport puts on the head: a helmet (American football), a headband (basketball), a cap (beach volleyball),
+    // a space helmet (the Moon) - look.gear, or from the sport's id for older callers
+    var gk = look.gear || (mid === 'football' ? 'helmet' : (mid === 'basket' ? 'band' : (mid === 'volley' ? 'cap' : (mid === 'moon' ? 'space' : 'none'))));
+    var hx = 3, hy = HEAD_Y, r = 19, gear = gk === 'helmet';
     var hairKind = look.hair || 'default';
     if (!gear && hairKind === 'afro') hairPath(c, 'afro', hx, hy, r, look.hairCol);
     circle(c, hx, hy, r); c.fillStyle = skin; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -2948,16 +3237,16 @@
     } else {
       if (hairKind !== 'afro') hairPath(c, hairKind, hx, hy, r, look.hairCol);
       var h = look.hat && look.hat !== 'none' ? look.hat : null;
-      if (!h && mid === 'basket') {
+      if (!h && gk === 'band') {
         c.save(); circle(c, hx, hy, r - 1.5); c.clip();
         c.fillStyle = '#ffffff'; c.fillRect(hx - r, hy - 12, 2 * r, 9);
         c.restore();
         c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(hx - r + 1, hy - 12, 2 * r - 2, 9);
-      } else if (!h && mid === 'volley') h = 'cap';
+      } else if (!h && gk === 'cap') h = 'cap';
       if (h) hat(c, h, hx, hy, r, col);
     }
     face(c, look.face, hx, hy);
-    if (mid === 'moon') {
+    if (gk === 'space') {
       circle(c, hx, hy, r + 9); c.fillStyle = 'rgba(190,225,255,0.28)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy, r + 3, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
     }
@@ -3126,6 +3415,11 @@
       c.strokeStyle = '#b48a52'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -R - 8); c.quadraticCurveTo(10, -R - 20, 4, -R - 26); c.stroke();
       var flick = 4 + Math.random() * 4;
       c.fillStyle = '#ffb02e'; circle(c, 4, -R - 27, flick); c.fill(); c.fillStyle = '#fff6a0'; circle(c, 4, -R - 27, flick * 0.5); c.fill();
+    } else if (type === 'plain') {
+      // one colour (a custom sport), with a shine
+      c.fillStyle = extra.col || '#ff7a3d'; c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.35)'; circle(c, -R * 0.35, -R * 0.38, R * 0.3); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = Math.max(2, R * 0.08); c.beginPath(); c.arc(0, 0, R * 0.7, 0.3, 1.6); c.stroke();
     } else soccerSkin(c, extra.skin, R, extra.t);
     circle(c, 0, 0, R); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
     c.restore();
@@ -3143,7 +3437,7 @@
       c.restore();
       textOutlined(c, '⚡' + Math.ceil(extra.zap), b.x, b.y - R - 26, 30, '#ffd23f', INK);
     }
-    if (type === 'bomb' && extra.fuse >= 0) {
+    if (extra.fuse >= 0) { // (the bomb game: whatever the ball looks like)
       var urgent = extra.fuse < 3;
       textOutlined(c, String(Math.max(0, Math.ceil(extra.fuse))), b.x, b.y + 2, R * 1.05, urgent && Math.floor(extra.t * 8) % 2 ? '#ff4040' : '#ffffff', INK);
     }
@@ -3259,7 +3553,7 @@
   window.BGDraw = {
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
-    background: background, structures: structures, shields: shields, player: player, ball: ball, trail: trail, item: item,
+    background: background, structures: structures, shields: shields, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
     craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog
   };
 })();
@@ -3656,8 +3950,8 @@
   var DT = E.DT;
   // raised whenever the game plays differently (physics, sports, bots): games of different versions do not play
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
-  // 3: v4.2.1 (every press jumps)
-  var VERSION = 3;
+  // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports)
+  var VERSION = 4;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -3668,7 +3962,7 @@
   var ITEM_TYPES = [''].concat(Object.keys(E.ITEMS));
   // player fields (b: true/false)
   var PF = [['x'], ['y'], ['vx'], ['vy'], ['a'], ['w'], ['leg'], ['legW'], ['phase'], ['prev', 1], ['press', 1], ['gT'], ['cT'],
-    ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
+    ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
   var BF = [['x'], ['y'], ['vx'], ['vy'], ['ang'], ['spin'], ['outT'], ['stillT'], ['over'], ['prevX'], ['prevY'], ['touchGround', 1],
     ['lastTeam'], ['lastAng'], ['lastX'], ['lastPid'], ['lastAir', 1], ['lastLeg']];
   function n01(v) { return v ? 1 : 0; }
@@ -4297,6 +4591,677 @@
 
 </script>
 <script>
+/* Ballgames Physics – custom sports (v4.3): kept on the device, and their screens - the list of one's own sports and the
+ * editor (a live picture of the sport, its sections, a line under every setting saying what it does, and a guided
+ * tour the first time). The sports themselves are made by the engine from their definitions (engine.js: normMap). */
+(function () {
+  'use strict';
+  var E = window.BGP, D = window.BGDraw, Meta = window.BGMeta, Snd = window.BGAudio;
+  var W = E.W, H = E.H, GROUND = E.GROUND, INK = D.INK;
+
+  // ---------- kept on the device ----------
+  var KEY = 'customs', list = [];
+  (function load() {
+    var raw = Meta.load(KEY, []), seen = {};
+    list = (Array.isArray(raw) ? raw : []).map(function (d) { return E.normMap(d).def; })
+      .filter(function (d) { if (seen[d.id]) return false; seen[d.id] = 1; return true; });
+    list.forEach(function (d) { E.registerMap(d); });
+  })();
+  function saveAll() { Meta.store(KEY, list); }
+  function find(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return i; return -1; }
+  function newId() { return 'c' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+
+  var HK = null; // what the game gives (game.js): show, dialog, toast, startTest, removed, added…
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function click() { try { Snd.click(); } catch (e) { /* no sound yet */ } }
+
+  // ---------- drawing a sport (the editor's picture, the cards of the list) ----------
+  var TEAM = [{ main: '#ef5b5b', dark: '#c63e44' }, { main: '#3fb4ea', dark: '#2387bd' }];
+  function look(i, p, map) {
+    return { col: TEAM[p.team], hat: 'none', hair: 'default', shirt: 'plain', num: p.role + 1, face: p.press ? 'effort' : 'normal', armT: p.press ? 1 : 0,
+      hairCol: i % 2 ? '#5b3a1f' : INK, mapId: map.id, gear: map.gear };
+  }
+  // the whole pitch fitted into a canvas of cw x ch pixels; returns the fit (to turn a touch into a place on the pitch)
+  function drawScene(c, cw, ch, w, t, sel) {
+    var A = w.arena, m = A.map, s = Math.min(cw / W, ch / H), ox = (cw - W * s) / 2, oy = (ch - H * s) / 2, i;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    var g = c.createLinearGradient(0, 0, 0, oy + GROUND * s);
+    g.addColorStop(0, m.sky[0]); g.addColorStop(1, m.sky[1]);
+    c.fillStyle = g; c.fillRect(0, 0, cw, ch);
+    c.setTransform(s, 0, 0, s, ox, oy);
+    D.background(c, m, -ox / s, (cw - ox) / s, (ch - oy) / s, t, 0);
+    D.structures(c, A, 'back', function (side) { return TEAM[1 - side]; });
+    E.placeObjs(A, w.time);
+    D.objects(c, A, t, sel);
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    for (i = 0; i < 4; i++) { var p = w.players[i]; if (p.active) { c.beginPath(); c.ellipse(p.x, GROUND + 3, 32 * p.sc, 7 * p.sc, 0, 0, D.TAU); c.fill(); } }
+    D.item(c, w.item, t);
+    for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], look(i, w.players[i], m));
+    for (i = 0; i < w.balls.length; i++) D.ball(c, w.balls[i], m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t });
+    D.structures(c, A, 'front', function (side) { return TEAM[1 - side]; });
+    return { s: s, ox: ox, oy: oy };
+  }
+  function previewWorld(def) {
+    var w = E.createWorld(E.normMap(def), Object.assign({}, E.DEFAULT_SETTINGS, { allowSolo: true }), 7, {});
+    w.events = null;
+    return w;
+  }
+  function canvasFor(cv) {
+    var dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.max(1, Math.round(cv.clientWidth * dpr)), ch = Math.max(1, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    return { c: cv.getContext('2d'), cw: cw, ch: ch, dpr: dpr };
+  }
+
+  // ---------- the list of one's own sports ----------
+  function openList() {
+    if (cur) dropWorking();
+    buildList();
+    HK.show('customs');
+  }
+  function buildList() {
+    var box = $('cuList'); box.innerHTML = '';
+    if (!list.length) box.appendChild(el('div', 'empty', 'Chưa có môn nào. Bấm ➕ Tạo môn mới để bắt đầu!'));
+    list.forEach(function (d) {
+      var card = el('div', 'cuCard'), cv = el('canvas');
+      cv.width = 320; cv.height = 180;
+      card.appendChild(cv);
+      card.appendChild(el('div', 'cuName', d.icon + ' ' + d.name));
+      var m = E.MAP_BY_ID[d.id];
+      card.appendChild(el('div', 'hint', TYPE_TXT[d.type] + ' · từ ' + E.MAP_BY_ID[d.base].icon + ' ' + E.MAP_BY_ID[d.base].name + (d.objs.length ? ' · ' + d.objs.length + ' đồ vật' : '')));
+      var acts = el('div', 'cuActs');
+      [['✏️ Sửa', function () { openEditor(copy(d), false); }], ['▶ Chơi thử', function () { HK.startTest(d.id); }],
+        ['📄 Nhân bản', function () { duplicate(d); }], ['🗑️ Xoá', function () { remove(d); }]].forEach(function (x) {
+        var b = el('button', 'chip', x[0]); b.addEventListener('click', function (e) { e.stopPropagation(); click(); x[1](); }); acts.appendChild(b);
+      });
+      card.appendChild(acts);
+      card.addEventListener('click', function () { click(); openEditor(copy(d), false); });
+      box.appendChild(card);
+      var w = previewWorld(m.def), cc = cv.getContext('2d');
+      drawScene(cc, cv.width, cv.height, w, 0, null);
+    });
+  }
+  function duplicate(d) {
+    var n = copy(d); n.id = newId(); n.name = (d.name + ' (2)').slice(0, 24);
+    n = E.normMap(n).def; list.push(n); saveAll(); E.registerMap(n); if (HK.added) HK.added(n.id);
+    buildList(); HK.toast('📄 Đã nhân bản: ' + n.name);
+  }
+  function remove(d) {
+    HK.dialog('🗑️ Xoá môn?', 'Xoá "' + d.icon + ' ' + d.name + '"? Lịch sử và highlight các trận đã đá vẫn còn.', [['Huỷ', false], ['🗑️ Xoá', true, 'red']], false).then(function (ok) {
+      if (!ok) return;
+      var i = find(d.id); if (i >= 0) list.splice(i, 1);
+      saveAll(); E.unregisterMap(d.id); if (HK.removed) HK.removed(d.id);
+      buildList(); HK.toast('Đã xoá ' + d.name);
+    });
+  }
+  // a new sport: which of the game's sports it starts from
+  function chooseBase(title) {
+    var body = el('div'), grid = el('div', 'cuBases');
+    body.appendChild(el('p', '', 'Chọn môn để bắt đầu – mọi thứ của môn đó được chép sang, rồi bạn sửa tuỳ ý.'));
+    body.appendChild(grid);
+    return new Promise(function (res) {
+      E.MAPS.forEach(function (m) {
+        var b = el('button', 'btn', m.icon + ' ' + m.name);
+        b.addEventListener('click', function () { click(); res(m.id); var c = document.querySelector('#dlgBtns .btn'); if (c) c.click(); });
+        grid.appendChild(b);
+      });
+      HK.dialog(title, body, [['Huỷ', null]], null).then(function (v) { if (v === null) res(null); });
+    });
+  }
+  function createNew() {
+    chooseBase('➕ Môn mới').then(function (base) {
+      if (!base) return;
+      var bm = E.MAP_BY_ID[base];
+      var d = E.normMap({ id: newId(), base: base, name: 'Môn của tôi', icon: bm.icon === '⚽' ? '⭐' : bm.icon }).def;
+      openEditor(d, true);
+    });
+  }
+
+  // ---------- the editor ----------
+  // cur: { def: the sport being edited, saved: its saved version (JSON) or '' for a new one, sec, sel: the object
+  //        being edited (index) }
+  var cur = null, pv = { w: null, live: false, bots: null, t0: 0, fit: null, drag: null, raf: 0 };
+  var TYPE_TXT = { goal: '🥅 Khung thành', hoop: '🏀 Rổ', posts: '🏈 Cột dọc', volley: '🏐 Lưới', bomb: '💣 Bom' };
+  // what each section is for (shown under the picture)
+  var SEC_HELP = {
+    gen: '📋 Chung: tên, biểu tượng, cách ghi điểm (khung thành, rổ, cột, lưới, bom) và nhạc nền. Đổi "Cách ghi điểm" là đổi luật của môn.',
+    field: '🏟️ Sân: màu trời, trang trí trời, kiểu và màu mặt sân, khán giả, ban đêm – chỉ để nhìn, không đổi lối chơi.',
+    goal_goal: '🥅 Khung thành: cao, sâu bao nhiêu. Khung càng to càng dễ ghi bàn (và càng khó cứu thua).',
+    goal_hoop: '🏀 Rổ: vành rổ cao bao nhiêu, rộng tới đâu, bảng rổ đặt ở đâu.',
+    goal_posts: '🏈 Cột: xà ngang cao bao nhiêu, cột đặt cách mép sân bao xa.',
+    goal_volley: '🏐 Lưới: lưới cao bao nhiêu, bóng giao từ độ cao nào.',
+    goal_bomb: '💣 Bom: nổ bên sân ai thì người đó thua ván.',
+    ball: '⚽ Bóng: hình dáng, cỡ, số quả, nặng nhẹ, nảy, rơi nhanh hay lơ lửng, lăn xa hay dừng nhanh, sút bổng bao nhiêu.',
+    people: '🏃 Người: cỡ người, 1 hay 2 người mỗi bên, nhảy cao bao nhiêu, rơi nhanh hay chậm, vung chân mạnh, bám sân hay trượt.',
+    objs: '🧱 Đồ vật: thêm thanh, tường, dốc, cột tròn, nấm nảy, bục lên sân; cho đứng yên, lên xuống, qua lại hay xoay tròn.',
+    items: '🎁 Vật phẩm: vật phẩm nào được rơi, rơi dày hay thưa, tác dụng lâu hay ngắn (bật 🎁 Vật phẩm ở màn tạo trận thì mới có).'
+  };
+  var SECTIONS = [['gen', '📋 Chung'], ['field', '🏟️ Sân'], ['goal', ''], ['ball', '⚽ Bóng'], ['people', '🏃 Người'], ['objs', '🧱 Đồ vật'], ['items', '🎁 Vật phẩm']];
+  function openEditor(def, isNew) {
+    cur = { def: E.normMap(def).def, saved: isNew ? '' : JSON.stringify(E.normMap(def).def), sec: 'gen', sel: -1 };
+    pv.live = false; pv.bots = null;
+    HK.show('editor');
+    buildEditor();
+    rebuild();
+    startLoop();
+    if (!Meta.D.edTour) setTimeout(function () { if (HK && cur && !tour) startTour(); }, 350);
+  }
+  function dirty() { return !cur.saved || cur.saved !== JSON.stringify(E.normMap(cur.def).def); }
+  function baseDef() { return E.normMap({ id: cur.def.id, base: cur.def.base, type: cur.def.type }).def; }
+  // the sport being edited, checked (every value into its range) in place: the settings on screen keep editing the
+  // same objects (a slider dragged sends many changes)
+  function normInPlace(d) {
+    var n = E.normMap(d).def, objs = Array.isArray(d.objs) ? d.objs : [], k, i;
+    for (k in n) if (k !== 'objs') d[k] = n[k];
+    for (k in d) if (!(k in n)) delete d[k];
+    objs.length = n.objs.length;
+    for (i = 0; i < n.objs.length; i++) { if (!objs[i] || typeof objs[i] !== 'object') objs[i] = {}; Object.assign(objs[i], n.objs[i]); }
+    d.objs = objs;
+    return d;
+  }
+  // the edited sport changed: the picture is made again (and the title)
+  function rebuild() {
+    normInPlace(cur.def);
+    var t = pv.w ? pv.w.time : 0;
+    pv.w = previewWorld(cur.def); pv.w.time = t; // (moving objects go on from where they were)
+    if (pv.live) startLive();
+    $('edTitle').textContent = cur.def.icon + ' ' + cur.def.name + (dirty() ? ' •' : '');
+    $('edSave').disabled = !dirty();
+  }
+  function buildEditor() {
+    var tabs = $('edTabs'); tabs.innerHTML = '';
+    SECTIONS.forEach(function (s) {
+      var b = el('button', 'chip' + (cur.sec === s[0] ? ' on' : ''), s[0] === 'goal' ? TYPE_TXT[cur.def.type] : s[1]);
+      b.dataset.sec = s[0];
+      b.addEventListener('click', function () { if (cur.sec === s[0]) return; click(); cur.sec = s[0]; buildEditor(); $('edFields').scrollTop = 0; });
+      tabs.appendChild(b);
+    });
+    $('edLive').classList.toggle('on', pv.live);
+    $('edLive').textContent = pv.live ? '⏹ Dừng bot' : '🤖 Xem bot đá thử';
+    $('edTip').textContent = cur.sec === 'objs' ? 'Kéo đồ vật trên hình để dời chỗ' : 'Mọi thay đổi hiện ngay trên hình';
+    $('edAbout').textContent = SEC_HELP[cur.sec === 'goal' ? 'goal_' + cur.def.type : cur.sec];
+    buildFields();
+  }
+  function changed(rebuildFields) { rebuild(); if (rebuildFields) buildFields(); }
+
+  // --- the settings of each section ---
+  // field: { k: key, t: range | seg | toggle | color | text | emoji | checks | info, label, hint, ... }
+  var DEG = 180 / Math.PI;
+  function px(v) { return Math.round(v) + ' px'; }
+  function x2(v) { return '×' + v.toFixed(2).replace('.', ','); }
+  function n2(v) { return v.toFixed(2).replace('.', ','); }
+  var ICONS = ['⭐', '🔥', '🌈', '🏆', '🎯', '🚀', '👾', '🐸', '🦄', '🍕', '🍉', '⚡', '❄️', '🌋', '🏝️', '🎪', '🧲', '🪐', '🎳', '🥏', '🏓', '🏸', '🥊', '🛹',
+    '🐉', '🦖', '🐙', '🍩', '🎃', '👑', '💎', '🌙', '⚽', '🏀', '🏈', '🏐', '🎈', '💣', '🧊', '🌵'];
+  var PALETTE = ['#ffffff', '#e3f8fe', '#b9ecfb', '#93def9', '#3fb4ea', '#2387bd', '#3222a1', '#1d2a5c', '#070b24', '#ffd9ec', '#ffa9e7', '#f37ac1', '#ef5b5b', '#c63e44',
+    '#910042', '#ffd7c2', '#f29a3f', '#fee526', '#ecc97d', '#9c6a3d', '#8d6e4f', '#8a5123', '#6ade5f', '#48a843', '#3f9a3b', '#13631f', '#009f8b', '#bfe3f5', '#8b70f4',
+    '#9ba1ae', '#5a5f6b', '#2b2b2b'];
+  function F() {
+    var d = cur.def, t = d.type;
+    var all = {
+      gen: [
+        { k: 'name', t: 'text', label: 'Tên môn', max: 24, hint: 'Tên hiện trong danh sách môn khi tạo trận và lúc bắt đầu mỗi ván.' },
+        { k: 'icon', t: 'emoji', label: 'Biểu tượng', hint: 'Hình nhỏ đứng trước tên môn (danh sách môn, tỉ số, lịch sử).' },
+        { k: 'type', t: 'seg', label: 'Cách ghi điểm', opts: E.CUSTOM_TYPES.map(function (x) { return [x, TYPE_TXT[x]]; }),
+          hint: { goal: 'Đưa cả quả bóng qua vạch vôi vào khung thành bên kia.', hoop: 'Bóng phải rơi từ trên xuống qua vành rổ bên kia.', posts: 'Bóng bay qua giữa 2 cột, trên xà ngang bên kia.',
+            volley: 'Bóng chạm đất bên sân nào thì bên kia được điểm. Mỗi bên ở nửa sân của mình.', bomb: 'Bom đếm ngược (số giây chỉnh ở màn tạo trận): nổ bên sân ai thì người đó thua. Không ai qua được vạch giữa.' }[t] },
+        { k: 'music', t: 'seg', label: 'Nhạc nền', opts: E.MAPS.map(function (m) { return [m.id, m.icon]; }), hint: 'Nhạc của môn nào thì nghe giống môn đó (bóng đá sôi động, Mặt Trăng kiểu synth, bóng bom căng thẳng…).' },
+        { t: 'base', label: 'Bắt đầu từ', hint: 'Môn gốc – nút ↺ ở mỗi dòng đưa dòng đó về như môn gốc. Bấm "Đổi môn gốc" để làm lại mọi thứ (trừ tên, biểu tượng, đồ vật) theo môn khác.' }
+      ],
+      field: [
+        { k: 'sky0', t: 'color', label: 'Màu trời (phía trên)', hint: 'Bầu trời chuyển dần từ màu này…' },
+        { k: 'sky1', t: 'color', label: 'Màu trời (sát mặt đất)', hint: '…xuống màu này ở đường chân trời.' },
+        { k: 'skyDeco', t: 'seg', label: 'Trang trí bầu trời', opts: [['clouds', '☁️ Mây'], ['stars', '✨ Sao + Trái Đất'], ['beach', '🏖️ Biển + mặt trời'], ['none', '🚫 Không']], hint: 'Vẽ thêm trên trời, chỉ để nhìn (không ảnh hưởng lối chơi).' },
+        { k: 'ground', t: 'color', label: 'Màu mặt sân', hint: 'Màu chính của mặt đất.' },
+        { k: 'ground2', t: 'color', label: 'Màu vân sân', hint: 'Màu phụ: sọc cỏ, vân gỗ, hạt cát, bụi khi bóng nảy…' },
+        { k: 'deco', t: 'seg', label: 'Kiểu mặt sân', opts: [['grass', '🌱 Cỏ sọc'], ['wood', '🪵 Sàn gỗ'], ['yard', '📏 Vạch kẻ'], ['sand', '🏖️ Cát'], ['moon', '🌑 Hố Mặt Trăng'], ['ice', '🧊 Băng'], ['dirt', '🟫 Đất'], ['plain', '⬜ Trơn']],
+          hint: 'Hoa văn vẽ trên mặt sân. Độ trơn thật thì chỉnh ở 🏃 Người → Độ bám sân.' },
+        { k: 'crowd', t: 'toggle', label: '👥 Khán giả', hint: 'Khán đài phía sau và tiếng hò reo.' },
+        { k: 'dark', t: 'toggle', label: '🌙 Ban đêm', hint: 'Mây và khán đài tối màu hơn (như sân Mặt Trăng).' }
+      ],
+      goal: t === 'goal' ? [
+        { k: 'goalH', t: 'range', label: 'Chiều cao khung thành', min: 150, max: E.GOAL_MAX, step: 5, fmt: px, hint: 'Từ mặt sân lên xà ngang. Bóng không bao giờ to quá nửa chiều cao này (tự thu nhỏ).' },
+        { k: 'goalD', t: 'range', label: 'Độ sâu khung thành', min: 80, max: 400, step: 5, fmt: px, hint: 'Từ mép sân tới vạch vôi. Luôn sâu hơn đường kính bóng ít nhất 70 để bóng lọt hẳn vào được.' }
+      ] : t === 'hoop' ? [
+        { k: 'rimH', t: 'range', label: 'Độ cao vành rổ', min: 150, max: 520, step: 5, fmt: px, hint: 'Từ mặt sân lên vành rổ (cầu thủ cao khoảng 175).' },
+        { k: 'rimFront', t: 'range', label: 'Vành rổ vươn ra tới', min: 200, max: 520, step: 5, fmt: px, hint: 'Mép trước của vành, tính từ mép sân. Vành luôn rộng hơn quả bóng.' },
+        { k: 'boardX', t: 'range', label: 'Bảng rổ cách mép sân', min: 60, max: 260, step: 5, fmt: px, hint: 'Cầu thủ không ra được sau bảng rổ.' }
+      ] : t === 'posts' ? [
+        { k: 'barH', t: 'range', label: 'Độ cao xà ngang', min: 80, max: 480, step: 5, fmt: px, hint: 'Bóng phải bay qua phía trên xà này, giữa 2 cột.' },
+        { k: 'postX', t: 'range', label: 'Cột cách mép sân', min: 60, max: 320, step: 5, fmt: px, hint: 'Cầu thủ không đi ra sau cột được.' }
+      ] : t === 'volley' ? [
+        { k: 'netH', t: 'range', label: 'Chiều cao lưới', min: 60, max: 450, step: 5, fmt: px, hint: 'Lưới ở giữa sân; mỗi bên chỉ ở nửa sân của mình.' },
+        { k: 'serveY', t: 'range', label: 'Độ cao lúc giao bóng', min: GROUND - 300, max: GROUND - 20, step: 5, get: function (v) { return GROUND - v; }, set: function (v) { return GROUND - v; }, fmt: px,
+          hint: 'Bóng giao từ trên cao rơi xuống: càng cao càng có nhiều thời gian chạy tới đỡ.' }
+      ] : [
+        { t: 'info', text: '💣 Bom đếm ngược rồi nổ: nổ bên sân ai thì người đó thua ván. Số giây trước khi nổ chỉnh ở màn tạo trận (💣 Bom nổ sau…). Vạch giữa sân không ai qua được.' }
+      ],
+      ball: [
+        { k: 'ball', t: 'seg', label: 'Hình quả bóng', opts: [['soccer', '⚽ Bóng đá'], ['basket', '🏀 Bóng rổ'], ['football', '🏈 Bầu dục'], ['volley', '🏐 Bóng chuyền'], ['beach', '🎈 Bóng bãi biển'], ['bomb', '💣 Quả bom'], ['plain', '🔵 Một màu']],
+          hint: 'Bóng đá đổi được kiểu trong 🛒 Cửa hàng. 🏈 Bầu dục nảy lệch, khó đoán.' },
+        { k: 'ballCol', t: 'color', label: 'Màu quả bóng', show: d.ball === 'plain', hint: 'Màu của quả bóng một màu.' },
+        { k: 'ballR', t: 'range', label: 'Cỡ bóng (bán kính)', min: 10, max: 90, step: 1, fmt: px, hint: 'Bóng đá thường là 24, bóng khổng lồ 62. Ở môn có khung thành bóng không to quá nửa chiều cao khung.' },
+        { k: 'balls', t: 'seg', label: 'Số quả bóng', opts: [[1, '1 quả'], [2, '✌️ 2 quả']], show: t !== 'bomb', hint: 'Luôn có 2 quả bóng cùng lúc (quả nào vào cũng được điểm).' },
+        { k: 'ballM', t: 'range', label: 'Độ nặng', min: 0.2, max: 3, step: 0.05, fmt: n2, hint: 'Nặng: sút đi chậm hơn và hất người mạnh hơn. Nhẹ: bay vèo đi.' },
+        { k: 'ballE', t: 'range', label: 'Độ nảy', min: 0, max: 0.95, step: 0.01, fmt: n2, hint: '0 = rơi xuống là nằm im, 0,95 = nảy gần như cao bằng lúc rơi.' },
+        { k: 'gBall', t: 'range', label: 'Trọng lực của bóng', min: 100, max: 3500, step: 50, fmt: function (v) { return Math.round(v); }, hint: 'Thấp: bóng lơ lửng như bóng bay. Cao: rơi cái bịch. (Bóng đá 1700, bóng chuyền bãi biển 300.)' },
+        { k: 'ballDrag', t: 'range', label: 'Sức cản không khí', min: 0, max: 1.5, step: 0.01, fmt: n2, hint: 'Cao: bóng bay chậm dần như quả bóng bay. 0 = không cản (như trên Mặt Trăng).' },
+        { k: 'ballRoll', t: 'range', label: 'Ma sát khi lăn', min: 0, max: 3, step: 0.05, fmt: n2, hint: 'Thấp: bóng lăn mãi (như trên băng). Cao: lăn một chút là dừng.' },
+        { k: 'kickE', t: 'range', label: 'Độ bật khi sút', min: 0.3, max: 0.98, step: 0.01, fmt: n2, hint: 'Cao: chân chạm là bóng bật đi rất mạnh.' },
+        { k: 'lift', t: 'range', label: 'Góc sút bổng', min: 5, max: 75, step: 1, get: function (v) { return Math.round(v * DEG); }, set: function (v) { return v / DEG; }, fmt: function (v) { return Math.round(v) + '°'; },
+          hint: 'Bóng nằm dưới đất mà sút thì bay lên ít nhất góc này. Lớn = bóng bổng (hợp với rổ, cột).' }
+      ],
+      people: [
+        { k: 'pScale', t: 'range', label: 'Cỡ người', min: 0.6, max: 1.5, step: 0.05, fmt: x2, hint: 'To: cao hơn, nặng hơn, nhảy hơi yếu hơn. Nhỏ: lanh lẹ.' },
+        { k: 'solo', t: 'seg', label: 'Số người mỗi bên', opts: [[false, '👥 2 người'], [true, '🧍 1 người']], hint: '1 người mỗi bên chỉ áp dụng ở 👥 2 người và 🤖 đấu bot (ở 🙋 4 người / 🤝 2 vs 2 luôn đủ 4 người).' },
+        { k: 'jump', t: 'range', label: 'Lực nhảy', min: 400, max: 1800, step: 10, fmt: function (v) { return Math.round(v); }, hint: 'Nhảy cao bao nhiêu (bóng đá 1000).' },
+        { k: 'g', t: 'range', label: 'Trọng lực người', min: 300, max: 3500, step: 50, fmt: function (v) { return Math.round(v); }, hint: 'Thấp: bay lâu, rơi chậm (Mặt Trăng 850). Cao: nặng nề.' },
+        { k: 'legSpd', t: 'range', label: 'Tốc độ vung chân', min: 6, max: 30, step: 0.5, fmt: n2, hint: 'Vung chân nhanh thì sút mạnh hơn.' },
+        { k: 'mu', t: 'range', label: 'Độ bám sân', min: 0.02, max: 1.2, step: 0.01, fmt: n2, hint: 'Thấp: trượt như trên băng (sân băng 0,12). Cao: đứng vững.' },
+        { k: 'gear', t: 'seg', label: 'Đồ đội đầu của môn', opts: [['none', '🚫 Không'], ['band', '🎽 Băng đô'], ['cap', '🧢 Mũ lưỡi trai'], ['helmet', '🏈 Mũ bảo hiểm'], ['space', '👨‍🚀 Mũ phi hành gia']],
+          hint: 'Đồ của môn: băng đô / mũ lưỡi trai chỉ hiện khi người chơi không đội mũ riêng.' }
+      ],
+      items: [
+        { k: 'items', t: 'checks', label: 'Vật phẩm có thể rơi', opts: E.itemsFor(t).map(function (x) { return [x, E.ITEMS[x].icon + ' ' + E.ITEMS[x].name]; }),
+          hint: 'Khi bật 🎁 Vật phẩm ở màn tạo trận, chỉ những thứ được tích ở đây mới rơi xuống (bỏ hết = không có vật phẩm).' },
+        { k: 'itemEvery', t: 'range', label: 'Thời gian chờ giữa 2 vật phẩm', min: 0.3, max: 3, step: 0.05, fmt: x2, hint: '×1 = như thường (7–13 giây). Nhỏ hơn = rơi dày hơn, lớn hơn = thưa hơn.' },
+        { k: 'itemDur', t: 'range', label: 'Thời gian tác dụng', min: 0.3, max: 3, step: 0.05, fmt: x2, hint: 'Siêu sút, khiên, nam châm, đóng băng, phóng to kéo dài bao lâu (×1 = như thường).' }
+      ]
+    };
+    return all;
+  }
+  function buildFields() {
+    var box = $('edFields'); box.innerHTML = '';
+    if (cur.sec === 'objs') { buildObjs(box); return; }
+    var fields = F()[cur.sec], bd = baseDef();
+    fields.forEach(function (f) { if (f.show !== false) box.appendChild(field(f, cur.def, bd, function () { changed(f.k === 'type' || f.k === 'ball'); if (f.k === 'type') buildEditor(); })); });
+    if (cur.sec !== 'gen') {
+      var r = el('button', 'btn edReset', '↺ Cả mục này về như môn gốc');
+      r.addEventListener('click', function () {
+        click();
+        fields.forEach(function (f) { if (f.k && f.k !== 'name' && f.k !== 'icon' && f.k !== 'type') cur.def[f.k] = copy(bd[f.k]); });
+        changed(true);
+      });
+      box.appendChild(r);
+    }
+  }
+  // one setting: its name and value, the control, a small ↺ (back to the base sport's value), and what it does (ⓘ)
+  function field(f, obj, base, onChange) {
+    var row = el('div', 'ef'), top = el('div', 'efTop'), lab = el('span', 'efLab', f.label || ''), val = el('span', 'efVal');
+    top.appendChild(lab); top.appendChild(val);
+    var get = function () { var v = obj[f.k]; return f.get ? f.get(v) : v; };
+    var set = function (v) { obj[f.k] = f.set ? f.set(v) : v; };
+    var showVal = function () { if (f.t === 'range') val.textContent = f.fmt ? f.fmt(get()) : String(get()); };
+    if (f.k && base && f.t !== 'text' && f.t !== 'emoji' && f.t !== 'info' && f.k !== 'type' && base[f.k] !== undefined) {
+      var rs = el('button', 'efReset', '↺');
+      rs.title = 'Về như môn gốc';
+      rs.addEventListener('click', function () { click(); obj[f.k] = copy(base[f.k]); onChange(); buildFields(); });
+      top.appendChild(rs);
+    }
+    if (f.t !== 'toggle') row.appendChild(top);
+    var ctl;
+    switch (f.t) {
+      case 'range':
+        ctl = el('input'); ctl.type = 'range'; ctl.min = f.min; ctl.max = f.max; ctl.step = f.step; ctl.value = get();
+        ctl.addEventListener('input', function () { set(+ctl.value); showVal(); onChange(); });
+        break;
+      case 'seg':
+        ctl = el('div', 'seg efSeg');
+        f.opts.forEach(function (o) {
+          var b = el('button', String(get()) === String(o[0]) ? 'on' : '', o[1]);
+          b.addEventListener('click', function () { if (String(get()) === String(o[0])) return; click(); set(o[0]); onChange(); buildFields(); });
+          ctl.appendChild(b);
+        });
+        break;
+      case 'toggle':
+        ctl = el('button', 'chip efToggle' + (get() ? ' on' : ''), f.label + (get() ? ' · bật' : ' · tắt'));
+        ctl.addEventListener('click', function () { click(); set(!get()); onChange(); buildFields(); });
+        break;
+      case 'text':
+        ctl = el('input', 'name'); ctl.maxLength = f.max || 24; ctl.value = get(); ctl.autocomplete = 'off';
+        ctl.addEventListener('input', function () { set(ctl.value.replace(/[<>]/g, '')); onChange(); });
+        ctl.addEventListener('change', function () { if (!ctl.value.trim()) { set('Môn mới'); ctl.value = 'Môn mới'; onChange(); } });
+        break;
+      case 'emoji':
+        ctl = el('div', 'efEmoji');
+        ICONS.forEach(function (ic) {
+          var b = el('button', get() === ic ? 'on' : '', ic);
+          b.addEventListener('click', function () { click(); set(ic); onChange(); buildFields(); });
+          ctl.appendChild(b);
+        });
+        break;
+      case 'color':
+        ctl = colorPicker(get(), function (v) { set(v); onChange(); }, base && base[f.k]);
+        break;
+      case 'checks':
+        ctl = el('div', 'optList');
+        f.opts.forEach(function (o) {
+          var on = get().indexOf(o[0]) >= 0, lb = el('label', 'optBox' + (on ? ' on' : '')), cb = el('input');
+          cb.type = 'checkbox'; cb.checked = on;
+          cb.addEventListener('change', function () {
+            var l = get().slice(), i = l.indexOf(o[0]);
+            if (cb.checked && i < 0) l.push(o[0]); else if (!cb.checked && i >= 0) l.splice(i, 1);
+            set(l); click(); onChange(); buildFields();
+          });
+          lb.appendChild(cb); lb.appendChild(el('span', '', o[1])); ctl.appendChild(lb);
+        });
+        break;
+      case 'base':
+        ctl = el('div', 'efBase');
+        var bm = E.MAP_BY_ID[cur.def.base];
+        ctl.appendChild(el('b', '', bm.icon + ' ' + bm.name));
+        var cb2 = el('button', 'chip', '🔁 Đổi môn gốc…');
+        cb2.addEventListener('click', function () {
+          click();
+          chooseBase('🔁 Làm lại theo môn khác').then(function (b) {
+            if (!b) return;
+            var keep = { id: cur.def.id, base: b, name: cur.def.name, icon: cur.def.icon, objs: cur.def.objs };
+            cur.def = E.normMap(keep).def; changed(true); buildEditor();
+          });
+        });
+        ctl.appendChild(cb2);
+        break;
+      case 'info':
+        ctl = el('div', 'efInfo', f.text);
+        break;
+    }
+    row.appendChild(ctl);
+    if (f.hint) row.appendChild(el('div', 'efHint', 'ⓘ ' + f.hint));
+    showVal();
+    return row;
+  }
+  // colours: a palette, and (🎨) hue / saturation / lightness for any colour at all
+  function hexToHsl(hex) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, dd = mx - mn;
+    if (dd) { s = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn); h = mx === r ? (g - b) / dd + (g < b ? 6 : 0) : (mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4); h *= 60; }
+    return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+  }
+  function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    var k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l);
+    var f = function (n) { var v = l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return ('0' + Math.round(v * 255).toString(16)).slice(-2); };
+    return '#' + f(0) + f(8) + f(4);
+  }
+  function colorPicker(value, onChange, baseVal) {
+    var box = el('div', 'efColor'), sw = el('div', 'swatches efSw'), now = el('button', 'efNow'), more = el('div', 'efHsl hidden');
+    now.style.background = value; now.title = 'Màu đang chọn – chạm để chỉnh tuỳ ý';
+    var cols = PALETTE.slice(), extra = el('div', 'swatches efSw efMore hidden');
+    if (baseVal && cols.indexOf(baseVal) < 0) cols.unshift(baseVal);
+    if (cols.indexOf(value) < 0) cols.unshift(value);
+    var pickCol = function (c) { value = c; now.style.background = c; mark(); onChange(c); syncHsl(); };
+    var mark = function () { [sw, extra].forEach(function (g) { Array.prototype.forEach.call(g.children, function (b) { b.classList.toggle('on', b.dataset.c === value); }); }); };
+    cols.forEach(function (c, i) {
+      var b = el('button'); b.style.background = c; b.dataset.c = c; b.title = c;
+      b.addEventListener('click', function () { click(); pickCol(c); });
+      (i < 15 ? sw : extra).appendChild(b);
+    });
+    var mb = el('button', 'efMoreBtn', '🎨'); mb.title = 'Thêm màu / chỉnh tuỳ ý';
+    mb.addEventListener('click', function () { click(); var h = extra.classList.toggle('hidden'); more.classList.toggle('hidden', h); });
+    sw.appendChild(mb);
+    var hs = [['Màu', 0, 359], ['Độ đậm', 0, 100], ['Độ sáng', 0, 100]], inputs = [];
+    hs.forEach(function (x, i) {
+      var r = el('label', 'efHslRow'); r.appendChild(el('span', '', x[0]));
+      var inp = el('input'); inp.type = 'range'; inp.min = x[1]; inp.max = x[2]; inp.step = 1;
+      inp.addEventListener('input', function () { var v = inputs.map(function (q) { return +q.value; }); value = hslToHex(v[0], v[1], v[2]); now.style.background = value; mark(); onChange(value); });
+      inputs.push(inp); r.appendChild(inp); more.appendChild(r);
+    });
+    var syncHsl = function () { var v = hexToHsl(value); inputs.forEach(function (q, i) { q.value = v[i]; }); };
+    syncHsl(); mark();
+    now.addEventListener('click', function () { click(); var h = extra.classList.toggle('hidden'); more.classList.toggle('hidden', h); });
+    var row = el('div', 'efColRow'); row.appendChild(now); row.appendChild(sw);
+    box.appendChild(row); box.appendChild(extra); box.appendChild(more);
+    return box;
+  }
+
+  // --- objects on the pitch ---
+  var OBJ_PRESETS = [
+    ['➕ Thanh ngang', { k: 'bar', y: GROUND - 260, len: 240, r: 10, ang: 0, e: 0.5, col: '#8a6a4a', x: 520 }],
+    ['➕ Tường đứng', { k: 'bar', y: GROUND - 110, len: 220, r: 12, ang: 90, e: 0.4, col: '#9ba1ae', x: 600 }],
+    ['➕ Dốc nghiêng', { k: 'bar', y: GROUND - 60, len: 260, r: 10, ang: 22, e: 0.3, col: '#8d6e4f', x: 480 }],
+    ['➕ Cột tròn', { k: 'round', y: GROUND - 330, r: 26, e: 0.6, col: '#f29a3f', x: 560 }],
+    ['➕ Nấm nảy', { k: 'round', y: GROUND - 30, r: 34, e: 1.35, col: '#f37ac1', x: 640 }],
+    ['➕ Bục cao', { k: 'bar', y: GROUND - 60, len: 200, r: 60, ang: 0, e: 0.3, col: '#6ade5f', x: 520 }]
+  ];
+  function objFields(o) {
+    var bar = o.k === 'bar';
+    return [
+      { k: 'k', t: 'seg', label: 'Hình dạng', opts: [['bar', '▬ Thanh (dài)'], ['round', '● Tròn']], hint: 'Thanh: tường, xà, dốc, bục (dày thì thành khối bo tròn góc). Tròn: cột tròn, nấm nảy.' },
+      { k: 'x', t: 'range', label: 'Vị trí ngang', min: 0, max: W, step: 5, fmt: px, hint: 'Từ mép trái sân (sân rộng 1600). Hoặc kéo nó trên hình.' },
+      { k: 'y', t: 'range', label: 'Độ cao', min: 0, max: GROUND - 40, step: 5, get: function (v) { return GROUND - v; }, set: function (v) { return GROUND - v; }, fmt: px, hint: 'Tâm của nó cách mặt sân bao nhiêu (cầu thủ cao khoảng 175).' },
+      { k: 'len', t: 'range', label: 'Độ dài', min: 20, max: 900, step: 5, fmt: px, show: bar, hint: 'Dài từ đầu này tới đầu kia.' },
+      { k: 'r', t: 'range', label: bar ? 'Độ dày (một nửa)' : 'Bán kính', min: 4, max: 120, step: 1, fmt: px, hint: bar ? 'Dày bao nhiêu (tính từ giữa ra). Dày nhiều = khối.' : 'To bao nhiêu.' },
+      { k: 'ang', t: 'range', label: 'Góc nghiêng', min: -90, max: 90, step: 1, fmt: function (v) { return Math.round(v) + '°'; }, show: bar, hint: '0° = nằm ngang, 90° = dựng đứng (tường). Bên kia sân tự nghiêng ngược lại cho đối xứng.' },
+      { k: 'e', t: 'range', label: 'Độ nảy', min: 0, max: 1.6, step: 0.05, fmt: n2, hint: 'Bóng chạm vào nảy ra mạnh cỡ nào. Trên 1 = bật đi còn nhanh hơn lúc đến (như nấm nảy, có vòng trắng).' },
+      { k: 'col', t: 'color', label: 'Màu', hint: 'Chỉ để nhìn.' },
+      { k: 'mir', t: 'toggle', label: '🪞 Đối xứng 2 bên sân', hint: 'Có thêm 1 cái giống hệt ở nửa sân bên kia (cho công bằng). Tắt: chỉ có đúng 1 cái.' },
+      { k: 'pl', t: 'toggle', label: '🧍 Chặn cả người', hint: 'Bật: người cũng va vào, đứng lên được. Tắt: chỉ bóng va vào, người đi xuyên qua (vẽ hơi mờ).' },
+      { k: 'mv', t: 'seg', label: 'Chuyển động', opts: [['none', '⏸ Đứng yên'], ['updown', '↕️ Lên xuống'], ['leftright', '↔️ Qua lại'], ['spin', '🔄 Xoay tròn']], hint: 'Đồ vật tự di chuyển trong lúc đá (bóng chạm vào thì bị đẩy theo).' },
+      { k: 'amp', t: 'range', label: 'Đi xa bao nhiêu', min: 0, max: 400, step: 5, fmt: px, show: o.mv === 'updown' || o.mv === 'leftright', hint: 'Từ chỗ đặt đi lên / sang mỗi phía bao xa.' },
+      { k: 'spd', t: 'range', label: 'Tốc độ', min: 0.1, max: 3, step: 0.05, fmt: x2, show: o.mv !== 'none', hint: '×1 = mỗi vòng 3 giây.' }
+    ];
+  }
+  function buildObjs(box) {
+    var d = cur.def;
+    box.appendChild(el('div', 'efHint', 'ⓘ Đặt thêm đồ vật lên sân: thanh ngang để bóng nảy, tường chắn, dốc, cột tròn, nấm nảy… Chạm một nút ➕ để thêm (tối đa ' + E.MAX_OBJS + '), chạm đồ vật trên hình hoặc trong danh sách để sửa, kéo trên hình để dời chỗ.'));
+    var add = el('div', 'efAdd');
+    OBJ_PRESETS.forEach(function (p) {
+      var b = el('button', 'chip', p[0]);
+      b.disabled = d.objs.length >= E.MAX_OBJS;
+      b.addEventListener('click', function () {
+        click();
+        var o = Object.assign({ mir: true, pl: true, mv: 'none', amp: 80, spd: 1 }, copy(p[1]));
+        d.objs.push(o); cur.sel = d.objs.length - 1; changed(true);
+      });
+      add.appendChild(b);
+    });
+    box.appendChild(add);
+    if (!d.objs.length) { box.appendChild(el('div', 'empty', 'Chưa có đồ vật nào trên sân.')); return; }
+    var chips = el('div', 'efObjs');
+    d.objs.forEach(function (o, i) {
+      var nm = (o.k === 'round' ? (o.e >= 1 ? '🍄 Nấm nảy' : '● Cột tròn') : (Math.abs(o.ang) > 60 ? '▮ Tường' : (o.r > 30 ? '⬛ Bục' : (Math.abs(o.ang) > 8 ? '◢ Dốc' : '▬ Thanh')))) + ' ' + (i + 1);
+      var b = el('button', 'chip' + (cur.sel === i ? ' on' : ''), nm);
+      b.style.boxShadow = 'inset 0 -5px 0 ' + o.col;
+      b.addEventListener('click', function () { click(); cur.sel = cur.sel === i ? -1 : i; buildFields(); });
+      chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    var o = d.objs[cur.sel];
+    if (!o) { box.appendChild(el('div', 'efHint', 'ⓘ Chạm một đồ vật ở trên để sửa nó.')); return; }
+    var head = el('div', 'efObjHead');
+    head.appendChild(el('b', '', 'Đang sửa đồ vật ' + (cur.sel + 1)));
+    var dup = el('button', 'chip', '📄 Nhân bản'), del = el('button', 'chip', '🗑️ Xoá');
+    dup.disabled = d.objs.length >= E.MAX_OBJS;
+    dup.addEventListener('click', function () { click(); var n = copy(o); n.x = Math.min(W, n.x + 60); d.objs.push(n); cur.sel = d.objs.length - 1; changed(true); });
+    del.addEventListener('click', function () { click(); d.objs.splice(cur.sel, 1); cur.sel = -1; changed(true); });
+    head.appendChild(dup); head.appendChild(del);
+    box.appendChild(head);
+    objFields(o).forEach(function (f) { if (f.show !== false) box.appendChild(field(f, o, null, function () { changed(f.k === 'k' || f.k === 'mv'); })); });
+  }
+
+  // --- the picture: drawn all the time while the editor is open (moving objects move, bots play when asked) ---
+  function startLive() {
+    pv.bots = [new E.Bot(0, 'easy', 11), new E.Bot(1, 'easy', 12)];
+    pv.w = previewWorld(cur.def);
+  }
+  function startLoop() {
+    if (pv.raf) return;
+    var last = 0;
+    var tick = function (now) {
+      if (!cur || HK_screen() !== 'editor') { pv.raf = 0; return; }
+      pv.raf = requestAnimationFrame(tick);
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now;
+      var w = pv.w;
+      if (pv.live && pv.bots) {
+        for (var n = Math.round(dt / E.DT); n > 0; n--) {
+          var sc = E.step(w, pv.bots[0].update(w), pv.bots[1].update(w));
+          if (sc >= 0) { E.resetRound(w, 1 - sc); pv.bots[0].reset(); pv.bots[1].reset(); }
+        }
+      } else if (!pv.drag) w.time += dt; // (moving objects keep moving)
+      var cv = $('edCv'), g = canvasFor(cv);
+      // (the object being edited: outlined in yellow)
+      pv.fit = drawScene(g.c, g.cw, g.ch, w, now / 1000, cur.sec === 'objs' && cur.sel >= 0 ? w.arena.map.objs[cur.sel] || null : null);
+      pv.fit.dpr = g.dpr;
+    };
+    pv.raf = requestAnimationFrame(tick);
+  }
+  function HK_screen() { var e = $('editor'); return e && !e.classList.contains('hidden') ? 'editor' : ''; }
+  // a touch on the picture: the object under it (any section: it opens 🧱 Đồ vật on it), then dragged
+  function toPitch(e) {
+    var cv = $('edCv'), r = cv.getBoundingClientRect(), f = pv.fit;
+    if (!f) return null;
+    return { x: ((e.clientX - r.left) * f.dpr - f.ox) / f.s, y: ((e.clientY - r.top) * f.dpr - f.oy) / f.s };
+  }
+  function objAt(pt) {
+    var A = pv.w.arena, best = -1, bd = 40, side = 0;
+    for (var i = 0; i < A.objs.length; i++) {
+      var s = A.objs[i].s, dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((pt.x - s.x1) * dx + (pt.y - s.y1) * dy) / l2)) : 0;
+      var ex = s.x1 + dx * t - pt.x, ey = s.y1 + dy * t - pt.y, dist = Math.sqrt(ex * ex + ey * ey) - s.r;
+      if (dist < bd) { bd = dist; best = A.map.objs.indexOf(A.objs[i].o); side = A.objs[i].side; }
+    }
+    return best >= 0 ? { i: best, side: side } : null;
+  }
+  function wirePicture() {
+    var cv = $('edCv');
+    cv.addEventListener('pointerdown', function (e) {
+      if (!cur) return;
+      var pt = toPitch(e); if (!pt) return;
+      var hit = objAt(pt);
+      if (!hit) return;
+      e.preventDefault();
+      if (cur.sec !== 'objs' || cur.sel !== hit.i) { cur.sec = 'objs'; cur.sel = hit.i; buildEditor(); }
+      var o = cur.def.objs[hit.i];
+      pv.drag = { i: hit.i, side: hit.side, dx: (hit.side ? W - o.x : o.x) - pt.x, dy: o.y - pt.y, id: e.pointerId, moved: false };
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* old browsers */ }
+    });
+    cv.addEventListener('pointermove', function (e) {
+      var g = pv.drag; if (!g || g.id !== e.pointerId) return;
+      var pt = toPitch(e), o = cur.def.objs[g.i]; if (!pt || !o) return;
+      var x = Math.round(pt.x + g.dx), y = Math.round(pt.y + g.dy);
+      o.x = Math.max(0, Math.min(W, g.side ? W - x : x)); o.y = Math.max(40, Math.min(GROUND, y)); g.moved = true;
+      rebuild();
+    });
+    var up = function (e) { var g = pv.drag; if (!g || g.id !== e.pointerId) return; pv.drag = null; if (g.moved) buildFields(); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  }
+
+  // --- save, test, leave ---
+  function save(quiet) {
+    var d = E.normMap(cur.def).def, i = find(d.id), isNew = i < 0;
+    if (isNew) list.push(d); else list[i] = d;
+    saveAll(); E.registerMap(d);
+    normInPlace(cur.def); cur.saved = JSON.stringify(d);
+    if (isNew && HK.added) HK.added(d.id);
+    rebuild();
+    if (!quiet) HK.toast('💾 Đã lưu "' + d.name + '" – có trong danh sách môn khi tạo trận (dấu ✏️)');
+  }
+  // the working copy is let go: the saved version is the one played again (a new one never saved is forgotten)
+  function dropWorking() {
+    var i = find(cur.def.id);
+    if (i >= 0) E.registerMap(list[i]); else E.unregisterMap(cur.def.id);
+    cur = null; pv.live = false; pv.bots = null;
+  }
+  function leave() { dropWorking(); buildList(); HK.show('customs'); }
+  function back() {
+    if (tour) { closeTour(); return; }
+    if (!dirty()) { leave(); return; }
+    HK.dialog('💾 Lưu thay đổi?', 'Môn "' + cur.def.name + '" có thay đổi chưa lưu.', [['Ở lại', 'stay'], ['Bỏ thay đổi', 'drop', 'red'], ['💾 Lưu', 'save', 'green']], 'stay').then(function (v) {
+      if (v === 'save') { save(true); leave(); } else if (v === 'drop') leave();
+    });
+  }
+  function test() {
+    // (the sport as it is now, saved or not: played under its own id; leaving the editor puts the saved one back)
+    E.registerMap(cur.def);
+    HK.startTest(cur.def.id);
+  }
+
+  // ---------- the guided tour (the first time, and with ❓) ----------
+  var TOUR = [
+    { el: null, text: '👋 <b>Trang tự tạo môn</b><br>Ở đây bạn làm môn của riêng mình: sân, khung thành / rổ, quả bóng, người, đồ vật trên sân, vật phẩm… Xem nhanh mấy bước nhé!' },
+    { el: '#edCv', text: '🖼️ <b>Hình xem trước</b> – mọi thay đổi hiện ngay ở đây. Chạm vào một đồ vật trên hình để sửa nó, kéo để dời chỗ.' },
+    { el: '#edLive', text: '🤖 Bấm để <b>xem 2 bot đá thử</b> ngay trên hình, xem bóng nảy, người nhảy ra sao.' },
+    { el: '#edTabs', text: '📑 <b>Các mục</b>: 📋 Chung (tên, cách ghi điểm) · 🏟️ Sân (màu trời, mặt sân) · 🥅 Khung thành / rổ / cột · ⚽ Bóng · 🏃 Người · 🧱 Đồ vật · 🎁 Vật phẩm. Chạm để chuyển mục.' },
+    { el: '#edFields', text: '🎚️ Mỗi dòng là <b>một thứ chỉnh được</b>. Dòng chữ nhỏ <b>ⓘ</b> bên dưới nói nó làm gì. Nút <b>↺</b> đưa dòng đó về như môn gốc.' },
+    { el: '[data-sec="objs"]', text: '🧱 <b>Đồ vật</b>: thêm thanh ngang, tường, dốc, cột tròn, nấm nảy, bục… đặt chỗ nào cũng được, cho đứng yên / lên xuống / qua lại / xoay tròn.' },
+    { el: '#edTest', text: '▶ <b>Chơi thử</b>: đá luôn với bot trên môn này (xong bấm 🛠️ Sửa tiếp để quay lại đây).' },
+    { el: '#edSave', text: '💾 <b>Lưu</b>: môn mới sẽ có trong danh sách môn ở màn tạo trận (dấu ✏️) – chơi được ở mọi chế độ, cả online.' },
+    { el: '#edHelp', text: '❓ Quên thì bấm vào đây để <b>xem lại hướng dẫn</b> này bất cứ lúc nào. Chúc bạn sáng tạo vui!' }
+  ];
+  var tour = null;
+  function startTour() { tour = { i: 0 }; $('tour').classList.remove('hidden'); showStep(); }
+  function closeTour() {
+    if (!tour) return;
+    tour = null; $('tour').classList.add('hidden');
+    Meta.D.edTour = 1; Meta.save();
+  }
+  function showStep() {
+    var s = TOUR[tour.i], hole = $('tourHole'), box = $('tourBox');
+    $('tourText').innerHTML = s.text;
+    $('tourStep').textContent = (tour.i + 1) + '/' + TOUR.length;
+    $('tourNext').textContent = tour.i + 1 < TOUR.length ? 'Tiếp ›' : 'Xong ✔';
+    $('tourBack').disabled = tour.i === 0;
+    var t = s.el ? document.querySelector(s.el) : null, vw = window.innerWidth, vh = window.innerHeight;
+    if (t && t.scrollIntoView && s.el === '[data-sec="objs"]') t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    var r = t ? t.getBoundingClientRect() : null;
+    if (r && r.width > 0) {
+      var p = 6;
+      hole.style.display = 'block';
+      hole.style.left = (r.left - p) + 'px'; hole.style.top = (r.top - p) + 'px'; hole.style.width = (r.width + 2 * p) + 'px'; hole.style.height = (r.height + 2 * p) + 'px';
+    } else {
+      hole.style.display = 'block'; hole.style.left = (vw / 2) + 'px'; hole.style.top = (vh / 2) + 'px'; hole.style.width = '0px'; hole.style.height = '0px';
+    }
+    // the bubble beside the target: below or above it, or on its left / right, wherever there is room
+    box.style.left = '0px'; box.style.top = '0px';
+    var bw = box.offsetWidth, bh = box.offsetHeight, x, y;
+    if (!r || r.width <= 0) { x = (vw - bw) / 2; y = (vh - bh) / 2; }
+    else if (vh - r.bottom > bh + 16) { x = r.left + r.width / 2 - bw / 2; y = r.bottom + 12; }
+    else if (r.top > bh + 16) { x = r.left + r.width / 2 - bw / 2; y = r.top - bh - 12; }
+    else if (vw - r.right > bw + 16) { x = r.right + 12; y = r.top + r.height / 2 - bh / 2; }
+    else if (r.left > bw + 16) { x = r.left - bw - 12; y = r.top + r.height / 2 - bh / 2; }
+    else { x = (vw - bw) / 2; y = vh - bh - 10; }
+    box.style.left = Math.max(8, Math.min(vw - bw - 8, x)) + 'px'; box.style.top = Math.max(8, Math.min(vh - bh - 8, y)) + 'px';
+  }
+  function wireTour() {
+    $('tourNext').addEventListener('click', function () { click(); if (!tour) return; if (++tour.i >= TOUR.length) closeTour(); else showStep(); });
+    $('tourBack').addEventListener('click', function () { click(); if (tour && tour.i > 0) { tour.i--; showStep(); } });
+    $('tourSkip').addEventListener('click', function () { click(); closeTour(); });
+    window.addEventListener('resize', function () { if (tour) showStep(); });
+  }
+
+  // ---------- wiring ----------
+  function init(hooks) {
+    HK = hooks;
+    $('cuNew').addEventListener('click', function () { click(); createNew(); });
+    $('edBack').addEventListener('click', function () { click(); back(); });
+    $('edSave').addEventListener('click', function () { click(); save(false); });
+    $('edTest').addEventListener('click', function () { click(); test(); });
+    $('edHelp').addEventListener('click', function () { click(); startTour(); });
+    $('edLive').addEventListener('click', function () {
+      click(); pv.live = !pv.live;
+      if (pv.live) startLive(); else { pv.bots = null; pv.w = previewWorld(cur.def); }
+      buildEditor();
+    });
+    wirePicture(); wireTour();
+  }
+  window.BGEditor = {
+    init: init,
+    ids: function () { return list.map(function (d) { return d.id; }); },
+    defs: function () { return list.slice(); },
+    open: openList,
+    back: back,
+    // back from a test match: the editor as it was (or the list when nothing was being edited)
+    backFromTest: function () { if (cur) { HK.show('editor'); buildEditor(); rebuild(); startLoop(); } else openList(); },
+    // a test match is over: the saved version of the sport being edited is the one the game plays again
+    restore: function () { if (cur) { var i = find(cur.def.id); if (i >= 0) E.registerMap(list[i]); else E.unregisterMap(cur.def.id); } },
+    tourOn: function () { return !!tour; },
+    tourClose: closeTour,
+    // (for the tests)
+    _state: function () { return cur; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _drawScene: drawScene
+  };
+})();
+
+</script>
+<script>
 /* Ballgames Physics – game flow, input, HUD, menus, replays, tutorial. */
 (function () {
   'use strict';
@@ -4311,7 +5276,8 @@
   var SCORE_WORDS = { goal: 'VÀOOO!', hoop: 'VÀO RỔ!', posts: 'QUA CỘT!', volley: 'ĂN ĐIỂM!', bomb: 'BÙM!' };
   var FLASH_WORDS = { goal: 'VÀO! ✔', hoop: 'VÀO RỔ! ✔', posts: 'QUA CỘT! ✔', volley: 'CHẠM SÂN!', bomb: 'BÙM!' };
   var NO_SCORER = '#aab4bf';
-  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'pause', 'over', 'vote', 'firstRun', 'online'];
+  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
+  var ED = window.BGEditor; // the custom sports (editor.js): made, kept and edited there
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
     fog: { name: 'Sương mù', icon: '🌫️', every: [5, 10], dur: 6 },
@@ -4320,14 +5286,23 @@
     tornado: { name: 'Lốc xoáy', icon: '🌪️', every: [8, 15], dur: 6 }
   };
   var WX_IDS = Object.keys(WX), MOD_IDS = Object.keys(E.MODS), ITEM_IDS = Object.keys(E.ITEMS);
+  // v4.3: every one of these lists also has "😐 Bình thường" - the ordinary times with nothing special: ticked, rounds
+  // without a variant, waits between power-ups, calm between the weather's phenomena come as before; not ticked, there
+  // is always something (a variant every round, power-ups one after another, one phenomenon after another)
+  var NORMAL = 'normal', NORMAL_INFO = { icon: '😐', name: 'Bình thường' };
+  function hasNormal(list) { return !list || list.indexOf(NORMAL) >= 0; }
   var WARN_TIME = 0.8, ZAP_TIME = 5;
 
   // ---------- storage ----------
   var load = Meta.load, store = Meta.store;
   var ALL_MAPS = E.MAPS.map(function (m) { return m.id; });
+  // every sport that can be ticked: the 8 of the game, then the custom ones (v4.3)
+  function allMapIds() { return ALL_MAPS.concat(ED ? ED.ids() : []); }
+  // a sport's icon / name, also of a custom one deleted since (a highlight or the history keeps what it was)
+  function mapInfo(id, def) { var m = E.MAP_BY_ID[id]; return m ? m : (def ? { icon: def.icon, name: def.name } : { icon: '✏️', name: 'Môn tự tạo' }); }
   var settings = Object.assign({}, E.DEFAULT_SETTINGS, load('settings', {}));
   var prefs = Object.assign({ level: 'hard', fmtType: 'p', fmtPoints: 5, fmtMinutes: 2, bombTime: 12,
-    mods: true, modList: MOD_IDS.slice(), items: true, itemList: ITEM_IDS.slice(), weather: false, wxList: WX_IDS.slice(), beginner: false,
+    mods: true, modList: [NORMAL].concat(MOD_IDS), items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, wxList: [NORMAL].concat(WX_IDS), beginner: false,
     slots: ['h', 'h', 'h', 'h'], slotLv: null, slots2: ['h', 'h'], slotLv2: null, replay: true, music: true, sound: true, maps: ALL_MAPS.slice(),
     hlAsked: false, hlMode: 'all', hlKeep: 30, side: 'L', askDress: true }, load('prefs', {}));
   // older versions stored the format as 'p5' / 't120'
@@ -4338,7 +5313,9 @@
   }
   delete prefs.fmt; delete prefs.target;
   function keepKnown(list, ids) { list = (list || []).filter(function (k) { return ids.indexOf(k) >= 0; }); return list.length ? list : ids.slice(); }
-  prefs.modList = keepKnown(prefs.modList, MOD_IDS); prefs.itemList = keepKnown(prefs.itemList, ITEM_IDS); prefs.wxList = keepKnown(prefs.wxList, WX_IDS);
+  // (lists saved before v4.3 had no "Bình thường": it is ticked, as the game played then)
+  if (!prefs.normalV) { [prefs.modList, prefs.itemList, prefs.wxList].forEach(function (l) { if (Array.isArray(l) && l.indexOf(NORMAL) < 0) l.unshift(NORMAL); }); prefs.normalV = 1; }
+  prefs.modList = keepKnown(prefs.modList, [NORMAL].concat(MOD_IDS)); prefs.itemList = keepKnown(prefs.itemList, [NORMAL].concat(ITEM_IDS)); prefs.wxList = keepKnown(prefs.wxList, [NORMAL].concat(WX_IDS));
   // prefs.maps: the sports ticked in the match setup (sports removed in later versions are dropped)
   prefs.maps = (prefs.maps || []).filter(function (id) { return E.MAP_BY_ID[id]; });
   if (!prefs.maps.length) prefs.maps = ALL_MAPS.slice();
@@ -4420,10 +5397,24 @@
     });
     return out;
   }
-  // the colours the people of the slots `sl` ('h' / 'b') will wear (the setup screen shows them as in the match)
-  function slotsColors(sl) {
+  // 2 vs 2: the two teams' colours (indexes into Meta.COLORS) - both players of a team wear the same shirt and shorts,
+  // never the same as the other team (the right team takes the next free colour if both were the same)
+  function teamColors() {
+    var t = Meta.D.teamCols, a = t[0], b = t[1];
+    if (a === b) b = COLOR_ORDER.filter(function (x) { return x !== a; })[0];
+    return [a, b];
+  }
+  // the colours the people of the slots `sl` ('h' / 'b') will wear (the setup screen shows them as in the match;
+  // 2 vs 2: their team's colour)
+  function slotsColors(sl, mode) {
+    if (mode === 'team4') { var tc = teamColors(); return sl.map(function (x, k) { return Meta.COLORS[tc[slotTeam(k)]]; }); }
     return distinctColors(sl.map(function (x, k) { return x === 'h' ? { c: Meta.profile(k).color } : { c: Meta.profile('bot').color, bot: true }; }))
       .map(function (c) { return Meta.COLORS[c]; });
+  }
+  // a 2 vs 2 team's name ("ĐỎ"): the colour it wears in that match (older highlights / history: red / blue)
+  function teamName(t, r) {
+    var n = r ? r.teamNames : (G.looks && G.looks.teamNames);
+    return n && n[t] ? n[t] : DEF_TEAM[t].name;
   }
   function slotLabel(i) { var n = nameOf(i); return n === 'P' + (i + 1) ? n : 'P' + (i + 1) + ' · ' + n; }
 
@@ -4482,7 +5473,12 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     if (dlg) { if (e.code === 'Escape' && dlg.cancel !== undefined) dlg.close(dlg.cancel); return; }
     if (G.state === 'highlight') {
-      if (e.code === 'Escape') closeHighlight(); else if (!e.repeat && !G.hlp.exporting) hlNext();
+      // ← previous clip, → / Space / Enter next clip (v4.3: other keys no longer skip)
+      if (e.code === 'Escape') closeHighlight();
+      else if (!e.repeat && !G.hlp.exporting) {
+        if (e.code === 'ArrowLeft' || e.code === 'PageUp') hlPrev();
+        else if (e.code === 'ArrowRight' || e.code === 'PageDown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') hlNext();
+      }
       return;
     }
     if (e.code === 'Escape') { if (G.state === 'paused') resume(); else pauseGame(); return; }
@@ -4498,7 +5494,7 @@
   touch.addEventListener('pointerdown', function (e) {
     e.preventDefault(); Snd.init();
     if (G.state === 'replay') { skipReplay(); return; }
-    if (G.state === 'highlight') { if (!G.hlp.exporting) hlNext(); return; }
+    if (G.state === 'highlight') return; // (v4.3: the ⏮ / ⏭ buttons go to another clip, a tap on the pitch does nothing)
     var slot = pointSlot(e.clientX, e.clientY);
     if (slot < 0) return;
     pointers[e.pointerId] = slot; latch[slot] = true;
@@ -4526,6 +5522,7 @@
     var playing = id === null && G.state !== 'menu';
     $('pauseBtn').classList.toggle('hidden', !playing || G.state === 'replay' || G.state === 'highlight');
     $('hlClose').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
+    $('hlNav').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
     $('coach').classList.toggle('hidden', !(G.mode === 'tutorial' && id === null && G.state !== 'menu'));
     G.screen = id;
   }
@@ -4556,7 +5553,7 @@
     fv.min = pts ? 1 : 0.5; fv.max = pts ? 99 : 60; fv.step = pts ? 1 : 0.5;
     if (document.activeElement !== fv) fv.value = pts ? prefs.fmtPoints : prefs.fmtMinutes;
     $('fmtUnit').textContent = pts ? 'điểm thì thắng' : 'phút';
-    $('rowBomb').classList.toggle('hidden', prefs.maps.indexOf('bomb') < 0);
+    $('rowBomb').classList.toggle('hidden', !prefs.maps.some(function (id) { return E.MAP_BY_ID[id] && E.MAP_BY_ID[id].type === 'bomb'; }));
     if (document.activeElement !== $('bombTime')) $('bombTime').value = prefs.bombTime;
     var sb = $('slotBtns'), sl = two ? prefs.slots2 : prefs.slots, lv = two ? prefs.slotLv2 : prefs.slotLv;
     sb.innerHTML = '';
@@ -4564,7 +5561,7 @@
       var b = document.createElement('button'); b.className = 'chip' + (sl[i] === 'h' ? ' on' : '');
       var nm = nameOf(i), tag = 'P' + (i + 1);
       b.textContent = sl[i] === 'h' ? '🙋 ' + (nm === tag ? nm : tag + ' ' + nm) : '🤖 ' + tag + ' Bot ' + LEVEL_LABEL[lv[i]];
-      b.style.boxShadow = 'inset 0 -6px 0 ' + slotsColors(sl)[i].main; // (the shirt he will wear)
+      b.style.boxShadow = 'inset 0 -6px 0 ' + slotsColors(sl, setupMode)[i].main; // (the shirt he will wear)
       b.addEventListener('click', function () {
         // person -> bot Dễ -> Thường -> Khó -> person (all of them may be bots: a match to watch)
         if (sl[i] === 'h') { sl[i] = 'b'; lv[i] = 'easy'; }
@@ -4575,8 +5572,10 @@
       });
       sb.appendChild(b);
     })(i);
-    buildChecks($('sportChecks'), 'sportBox', ALL_MAPS, E.MAP_BY_ID, prefs.maps);
-    var all = prefs.maps.length === ALL_MAPS.length;
+    var ids = allMapIds(), info = {};
+    ids.forEach(function (id) { var m = E.MAP_BY_ID[id]; info[id] = { icon: m.icon, name: m.name + (m.custom ? ' ✏️' : '') }; });
+    buildChecks($('sportChecks'), 'sportBox', ids, info, prefs.maps);
+    var all = prefs.maps.length === ids.length;
     $('sportAll').textContent = all ? 'Chỉ bóng đá' : 'Chọn tất cả';
     // each option has its own list of things to tick, shown while the option is on
     [['tgMods', 'modChecks', prefs.mods, MOD_IDS, E.MODS, prefs.modList],
@@ -4584,7 +5583,7 @@
       ['tgWeather', 'wxChecks', prefs.weather, WX_IDS, WX, prefs.wxList]].forEach(function (o) {
       $(o[0]).classList.toggle('on', o[2]);
       $(o[1]).classList.toggle('hidden', !o[2]);
-      if (o[2]) buildChecks($(o[1]), 'optBox', o[3], o[4], o[5]);
+      if (o[2]) buildChecks($(o[1]), 'optBox', [NORMAL].concat(o[3]), Object.assign({ normal: NORMAL_INFO }, o[4]), o[5]);
     });
     $('tgBeginner').classList.toggle('on', prefs.beginner);
   }
@@ -4635,7 +5634,7 @@
   $('tgWeather').addEventListener('click', function () { prefs.weather = !prefs.weather; savePrefs(); Snd.click(); refreshSetup(); });
   $('tgBeginner').addEventListener('click', function () { prefs.beginner = !prefs.beginner; savePrefs(); Snd.click(); refreshSetup(); });
   $('sportAll').addEventListener('click', function () {
-    prefs.maps = prefs.maps.length === ALL_MAPS.length ? ['soccer'] : ALL_MAPS.slice();
+    prefs.maps = prefs.maps.length === allMapIds().length ? ['soccer'] : allMapIds();
     savePrefs(); Snd.click(); refreshSetup();
   });
 
@@ -4728,7 +5727,9 @@
   function profCount() { return profPlayers === 4 ? 4 : 2; }
   function profKey(i) { return profPlayers === 'bot' && i === 1 ? 'bot' : i; }
   // what each card's person wears there (nobody in the same colour as anyone else, as in the match)
+  function profTeam4() { return profPlayers === 4 && profFour === 'team4'; }
   function profColors() {
+    if (profTeam4()) { var tc = teamColors(); return [0, 1, 2, 3].map(function (k) { return Meta.COLORS[tc[slotTeam(k)]]; }); }
     var n = profCount(), wants = [];
     for (var k = 0; k < n; k++) wants.push({ c: Meta.profile(profKey(k)).color, bot: profKey(k) === 'bot' });
     return distinctColors(wants).map(function (c) { return Meta.COLORS[c]; });
@@ -4772,19 +5773,30 @@
     // the shirt colour, in every mode: a colour someone else on this screen wears is marked with his number, and
     // choosing it swaps the two (nobody wears the same colour as anyone else)
     $('profColorBox').classList.toggle('hidden', cat !== 'shirt');
-    var sw = $('profColors'), cols = profColors(), mine = cols[profSlot];
+    var sw = $('profColors'), cols = profColors(), mine = cols[profSlot], t4 = profTeam4(), myTeam = slotTeam(profSlot);
+    // 2 vs 2: the colour is the team's (both players of a team in the same shirt and shorts)
+    $('profColorHint').textContent = t4 ? 'Màu áo đội ' + (myTeam === 0 ? 'trái (P1 + P2)' : 'phải (P3 + P4)') + ' – cả đội cùng màu áo và quần, 2 đội khác màu (chọn màu đội kia đang mặc thì hai đội đổi cho nhau)'
+      : 'Màu áo – mỗi người một màu (chọn màu người khác đang mặc thì hai người đổi cho nhau)';
     sw.innerHTML = '';
     Meta.COLORS.forEach(function (c, ci) {
       var b = document.createElement('button'), who = -1;
-      for (var k = 0; k < profCount(); k++) if (k !== profSlot && cols[k] === c) who = k;
-      b.style.background = c.main; b.title = c.name + (who >= 0 ? ' – ' + (profKey(who) === 'bot' ? '🤖 Bot' : nameOf(who)) + ' đang mặc' : '');
+      if (t4) { if (cols[myTeam === 0 ? 2 : 0] === c) who = myTeam === 0 ? 2 : 0; }
+      else for (var k = 0; k < profCount(); k++) if (k !== profSlot && cols[k] === c) who = k;
+      b.style.background = c.main; b.title = c.name + (who >= 0 ? ' – ' + (t4 ? 'đội ' + (who < 2 ? 'trái' : 'phải') : (profKey(who) === 'bot' ? '🤖 Bot' : nameOf(who))) + ' đang mặc' : '');
       b.className = c === mine ? 'on' : (who >= 0 ? 'taken' : '');
-      if (who >= 0) { b.dataset.who = profKey(who) === 'bot' ? '🤖' : 'P' + (who + 1); b.style.color = lum(c.main) > 0.55 ? INK : '#ffffff'; }
+      if (who >= 0) { b.dataset.who = t4 ? (who < 2 ? '◀' : '▶') : (profKey(who) === 'bot' ? '🤖' : 'P' + (who + 1)); b.style.color = lum(c.main) > 0.55 ? INK : '#ffffff'; }
       b.addEventListener('click', function () {
         if (c === mine) return;
         var old = Meta.COLORS.indexOf(mine);
-        if (who >= 0) Meta.profile(profKey(who)).color = old; // (the other one takes this one's colour)
-        pr.color = ci; Meta.save(); Snd.click(); buildProfiles();
+        if (t4) {
+          var tc = Meta.D.teamCols;
+          if (who >= 0) tc[1 - myTeam] = old; // (the other team takes this team's colour)
+          tc[myTeam] = ci;
+        } else {
+          if (who >= 0) Meta.profile(profKey(who)).color = old; // (the other one takes this one's colour)
+          pr.color = ci;
+        }
+        Meta.save(); Snd.click(); buildProfiles();
       });
       sw.appendChild(b);
     });
@@ -4829,7 +5841,7 @@
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, Wc, Hc);
     c.fillStyle = '#4fae48'; c.fillRect(0, gy, Wc, Hc - gy); c.fillStyle = '#3f9a39'; c.fillRect(0, gy, Wc, 6);
     var two = profPlayers !== 4, side = two ? i : slotTeam(i), face = side === 0 ? 1 : -1;
-    var col = profColors()[i], shorts = !two && profFour === 'team4' ? DEF_TEAM[side].main : null; // (2 vs 2: the team's shorts)
+    var col = profColors()[i], shorts = null; // (2 vs 2: the whole team in its colour, shorts too)
     var bodies = two ? [{ id: side * 2, x: Wc / 2 - face * 50, role: 1 }, { id: side * 2 + 1, x: Wc / 2 + face * 34, role: 0 }] : [{ id: i, x: Wc / 2, role: 0 }];
     var sc = two ? 1.05 : 1.3, fs = two ? 26 : 22;
     bodies.forEach(function (b, k) {
@@ -4878,7 +5890,7 @@
     var s = Meta.stats(), rows = [];
     function wl(l) { return s.botWins[l] + ' thắng · ' + s.botLosses[l] + ' thua' + (s.botDraws && s.botDraws[l] ? ' · ' + s.botDraws[l] + ' hoà' : ''); }
     var fav = '', best = 0;
-    for (var k in s.goalsBySport) if (s.goalsBySport[k] > best) { best = s.goalsBySport[k]; fav = E.MAP_BY_ID[k] ? E.MAP_BY_ID[k].icon + ' ' + E.MAP_BY_ID[k].name : k; }
+    for (var k in s.goalsBySport) if (s.goalsBySport[k] > best) { best = s.goalsBySport[k]; fav = mapInfo(k).icon + ' ' + mapInfo(k).name; }
     rows.push(['🎮 Trận đã chơi', s.played]);
     rows.push(['🤖 Đấu bot Dễ', wl('easy')]);
     rows.push(['🤖 Đấu bot Thường', wl('normal')]);
@@ -4918,12 +5930,15 @@
       case 'restart': restart(); break;
       case 'toMenu': toMenu(); break;
       case 'online': openOnline(); break;
+      case 'custom': if (ED) ED.open(); break;
+      case 'editBack': if (ED) { ED.restore(); netClose(); G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null; startDemo(); ED.backFromTest(); G.fade = 1; G.fadeDir = -1; } break;
       case 'netRoom': netBackToRoom(); break;
       case 'netLeave': netClose(); toMenu(); break;
     }
   });
   $('pauseBtn').addEventListener('click', function () { pauseGame(); });
   function backFromScreen() {
+    if (G.screen === 'editor' && ED) { ED.back(); return; }
     if (G.screen === 'shop' && G.shopFrom === 'profiles') { buildProfiles(); show('profiles'); return; }
     if (G.screen === 'setup' && G.netRules) { netRulesDone(); return; }
     if (G.screen === 'profiles' && G.profFrom === 'online') { G.profFrom = null; netLookChanged(); openOnline(); return; }
@@ -4936,7 +5951,8 @@
   // ---------- flow ----------
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function makeQueue(first, avoid) {
-    var q = shuffle(((G.cfg && G.cfg.maps) || prefs.maps).slice());
+    var q = shuffle(((G.cfg && G.cfg.maps) || prefs.maps).filter(function (id) { return !!E.MAP_BY_ID[id]; }));
+    if (!q.length) q = ['soccer']; // (a custom sport deleted since)
     if (first && q.indexOf('soccer') > 0) { q.splice(q.indexOf('soccer'), 1); q.unshift('soccer'); }
     if (avoid && q.length > 1 && q[0] === avoid) q.push(q.shift());
     return q;
@@ -4953,11 +5969,13 @@
   }
   function matchSettings() {
     var cfg = G.cfg || {};
-    return Object.assign({}, settings, { beginner: !!cfg.beginner, powerups: !!cfg.items, itemList: cfg.itemList, bombTime: cfg.bombTime });
+    return Object.assign({}, settings, { beginner: !!cfg.beginner, powerups: !!cfg.items, itemList: cfg.itemList, itemNormal: hasNormal(cfg.itemList), bombTime: cfg.bombTime,
+      allowSolo: cfg.mode === '2p' || cfg.mode === 'bot' }); // (a custom sport with 1 player a side: only where one button plays a whole side)
   }
   // a random modifier for the round, from the ones ticked in the setup that suit this sport
+  // (😐 Bình thường ticked: 45% of the rounds without one, as before; not ticked: a variant every round)
   function pickMods(id) {
-    if (!G.cfg || !G.cfg.mods || Math.random() > 0.55) return {};
+    if (!G.cfg || !G.cfg.mods || (hasNormal(G.cfg.modList) && Math.random() > 0.55)) return {};
     var list = E.modsFor(id).filter(function (k) { return !G.cfg.modList || G.cfg.modList.indexOf(k) >= 0; }), m = {};
     if (!list.length) return m;
     m[list[Math.floor(Math.random() * list.length)]] = true;
@@ -5064,7 +6082,7 @@
     // a tap's minimum hold is measured in world time, which restarts with every round
     for (var i = 0; i < 4; i++) { G.hold[i] = 0; latch[i] = false; }
     G.rec = new Recorder();
-    Snd.setStyle(id); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd);
+    Snd.setStyle(E.MAP_BY_ID[id].music || id); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd);
     G.view = null;
     if (G.net && G.net.host && G.net.sess) netRound(id, mods);
   }
@@ -5145,7 +6163,7 @@
       if (!draw) { txt = slotName(w) + ' THẮNG! 🏆'; color = textCol(pCol(w)); }
       reward += 5;
     } else if (mode === 'team4') {
-      if (!draw) { var t = w < 2 ? 0 : 1; txt = 'ĐỘI ' + DEF_TEAM[t].name + ' THẮNG! 🏆'; color = textCol(teamCol(t)); }
+      if (!draw) { var t = w < 2 ? 0 : 1; txt = 'ĐỘI ' + teamName(t).toUpperCase() + ' THẮNG! 🏆'; color = textCol(teamCol(t)); }
       reward += 5;
     } else if (mode === '2p') {
       if (!draw) { txt = slotName(w) + ' THẮNG! 🏆'; color = textCol(teamCol(w)); }
@@ -5179,6 +6197,7 @@
       mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null }, clips: clips } : null;
     G.lastHL = hl;
     var tools = [['☰ Menu', 'toMenu']];
+    if (G.cfg.test) tools.unshift(['🛠️ Sửa tiếp', 'editBack']); // (a test match from the editor)
     if (hl) tools.push(['🎬 Xem highlight', 'hlWatch'], ['⬇️ Tải highlight', 'hlExport']);
     setOverButtons([['↻ CHƠI LẠI', 'restart']], tools);
     if (G.net && G.net.host) { tools.splice(1, 0, ['🌐 Về phòng', 'netRoom']); setOverButtons([['↻ CHƠI LẠI', 'restart']], tools); netOver(txt, color, ms); }
@@ -5195,6 +6214,10 @@
     };
     // what everybody wore (the history shows the match in its own colours)
     if (G.looks) { r.side = G.looks.side.map(function (c) { return { main: c.main, dark: c.dark }; }); r.cols = G.looks.p.map(function (x) { return { main: x.col.main, dark: x.col.dark }; }); }
+    if (mode === 'team4' && G.looks && G.looks.teamNames) r.teamNames = G.looks.teamNames.slice();
+    // custom sports: their icon and name (shown even after the sport is deleted)
+    r.maps.forEach(function (id) { var m = E.MAP_BY_ID[id]; if (m && m.custom) { r.mapInfo = r.mapInfo || {}; r.mapInfo[id] = { icon: m.icon, name: m.name }; } });
+    if (G.cfg.test) r.test = true;
     if (mode === 'bot') r.level = G.cfg.level;
     else if (G.bots.some(Boolean)) {
       r.levels = G.botLv.slice();
@@ -5221,6 +6244,7 @@
     if (!inGame() || G.state === 'replay') return;
     G.prev = G.state; G.state = 'paused'; clearInput();
     if (netHosting()) G.net.sess.stop();
+    $('pauseEdit').classList.toggle('hidden', !(G.cfg && G.cfg.test));
     show('pause');
   }
   function resume() {
@@ -5230,6 +6254,7 @@
     show(null);
   }
   function toMenu() {
+    if (G.cfg && G.cfg.test && ED) ED.restore(); // (after a test match: the saved version of the sport is the one played again)
     netClose();
     G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null;
     startDemo(); refreshMenu(); show('menu');
@@ -5246,6 +6271,7 @@
     if (G.state === 'over') { toMenu(); return true; }
     // (changing names / outfits on the way into a match: back goes back to the match setup, not into the match)
     if (G.screen === 'profiles' && G.dressThen) { G.dressThen = null; refreshSetup(); show('setup'); return true; }
+    if (ED && ED.tourOn()) { ED.tourClose(); return true; }
     if (G.screen && G.screen !== 'menu') { backFromScreen(); return true; }
     return false;
   };
@@ -5341,14 +6367,16 @@
     var ns = netSlots(v.mode), four = ns === 4;
     box.classList.toggle('four', four);
     for (var i = 0; i < ns; i++) (function (i) {
-      var s = v.slots[i] || {}, card = document.createElement('div'), col = four ? (v.mode === 'ffa' ? null : DEF_TEAM[slotTeam(i)]) : DEF_TEAM[i];
+      var tcol = v.mode === 'team4' && v.tc ? Meta.COLORS[v.tc[slotTeam(i)]] : null;
+      var s = v.slots[i] || {}, card = document.createElement('div'), col = four ? (v.mode === 'ffa' ? null : tcol || DEF_TEAM[slotTeam(i)]) : DEF_TEAM[i];
       card.className = 'onSlot' + (s.kind === 'open' ? ' open' : '') + (s.mine ? ' mine' : '');
-      var where = four ? 'P' + (i + 1) + ' · ' + (v.mode === 'ffa' ? 'mỗi người 1 đội' : (i < 2 ? 'đội đỏ' : 'đội xanh')) : (i === 0 ? '◀ bên trái (đỏ)' : 'bên phải (xanh) ▶');
+      var where = four ? 'P' + (i + 1) + ' · ' + (v.mode === 'ffa' ? 'mỗi người 1 đội' : 'đội ' + (tcol ? tcol.name.toLowerCase() : (i < 2 ? 'đỏ' : 'xanh'))) : (i === 0 ? '◀ bên trái (đỏ)' : 'bên phải (xanh) ▶');
       var who = s.kind === 'open' ? '⏳ Đang chờ người vào…' : (s.kind === 'bot' ? '🤖 Bot ' + (LEVEL_LABEL[s.bot] || '') : (s.kind === 'host' ? '👑 ' : '🙋 ') + s.name + (s.mine ? ' (bạn)' : ''));
       var what = s.kind === 'host' ? 'chủ phòng' : (s.kind === 'guest' ? (s.ping ? 'ping ' + s.ping + ' ms' : 'đã vào') :
         (n.host ? 'chạm để đổi: trống → bot Dễ → Thường → Khó' : (s.kind === 'open' ? 'chạm để vào chỗ này' : 'bot đá chỗ này')));
       [['where', where], ['who', who], ['what', what]].forEach(function (x) { var e = document.createElement('div'); e.className = x[0]; e.textContent = x[1]; card.appendChild(e); });
-      if (s.color >= 0 && Meta.COLORS[s.color] && s.kind !== 'bot' && s.kind !== 'open') card.style.borderLeftColor = Meta.COLORS[s.color].main;
+      if (tcol) card.style.borderLeftColor = tcol.main; // (2 vs 2: the team's colour)
+      else if (s.color >= 0 && Meta.COLORS[s.color] && s.kind !== 'bot' && s.kind !== 'open') card.style.borderLeftColor = Meta.COLORS[s.color].main;
       else if (col) card.style.borderLeftColor = col.main;
       card.addEventListener('click', function () {
         if (n.host) { if (s.kind === 'open' || s.kind === 'bot') { Snd.click(); netCycleBot(i); } }
@@ -5368,7 +6396,7 @@
       slots.push({ kind: s.who === 'host' ? 'host' : (s.who ? 'guest' : (s.bot ? 'bot' : 'open')), name: p ? p.name : '', bot: s.bot || '', color: p ? p.color : -1,
         ping: p && s.who !== 'host' ? p.ping || 0 : 0, mine: forId ? s.who === forId : s.who === 'host' });
     }
-    return { mode: n.mode, slots: slots, rules: netRulesText(), playing: !!n.match };
+    return { mode: n.mode, slots: slots, rules: netRulesText(), playing: !!n.match, tc: teamColors() };
   }
   function netBroadcastRoom() {
     var n = G.net;
@@ -5491,7 +6519,9 @@
   // (from startRound) a new round for everybody
   function netRound(id, mods) {
     var n = G.net;
-    n.sess.round(G.round, G.world, { map: id, mods: mods, settings: matchSettings(), rate: netRate(), modName: G.modName });
+    var m = E.MAP_BY_ID[id], info = { map: id, mods: mods, settings: matchSettings(), rate: netRate(), modName: G.modName };
+    if (m && m.custom) info.def = m.def; // (a custom sport: the guests play it from its definition)
+    n.sess.round(G.round, G.world, info);
     n.statusT = 0;
   }
   // a frame of a round being played: the real match goes on as far as everybody's buttons are known; this device
@@ -5616,7 +6646,9 @@
     switch (m.t) {
       case 'room':
         if (m.v && typeof m.v === 'object' && Array.isArray(m.v.slots)) {
+          var tc = Array.isArray(m.v.tc) ? m.v.tc.slice(0, 2).map(function (c) { c = Math.floor(+c); return Meta.COLORS[c] ? c : -1; }) : [];
           n.view = { mode: ['2p', 'ffa', 'team4'].indexOf(m.v.mode) >= 0 ? m.v.mode : '2p', rules: cleanText(m.v.rules), playing: !!m.v.playing,
+            tc: tc.length === 2 && tc[0] >= 0 && tc[1] >= 0 ? tc : [0, 2],
             slots: m.v.slots.slice(0, 4).map(function (x) { x = x || {}; return { kind: ['host', 'guest', 'bot', 'open'].indexOf(x.kind) >= 0 ? x.kind : 'open',
               name: cleanName(x.name), bot: okLevel(x.bot) ? x.bot : '', ping: Math.round(+x.ping) || 0, color: Math.floor(+x.color), mine: !!x.mine }; }) };
           if (typeof m.code === 'string') n.code = BGOnline.cleanCode(m.code);
@@ -5652,7 +6684,7 @@
     }
   }
   function netMakeWorld(info) {
-    var map = info && E.MAP_BY_ID[info.map] ? info.map : 'soccer';
+    var map = info && info.def && typeof info.def === 'object' ? E.normMap(info.def) : (info && E.MAP_BY_ID[info.map] && !E.MAP_BY_ID[info.map].custom ? info.map : 'soccer');
     var w = E.createWorld(map, info && info.settings ? info.settings : null, 1, info && info.mods && typeof info.mods === 'object' ? info.mods : {});
     w.events = null;
     return w;
@@ -5691,7 +6723,9 @@
     }
     // (a host of an older version sends no side colours: red / blue)
     var side = [0, 1].map(function (t) { var y = L && Array.isArray(L.side) && L.side[t] || {}, d = DEF_TEAM[t]; return { main: hex(y.main, d.main), dark: hex(y.dark, d.dark) }; });
-    return { four: is4(G.mode), ffa: G.mode === 'ffa', p: out, ball: L && typeof L.ball === 'string' && Meta.find('ball', L.ball) ? L.ball : 'classic', side: side };
+    var res = { four: is4(G.mode), ffa: G.mode === 'ffa', p: out, ball: L && typeof L.ball === 'string' && Meta.find('ball', L.ball) ? L.ball : 'classic', side: side };
+    if (L && Array.isArray(L.teamNames)) res.teamNames = L.teamNames.slice(0, 2).map(function (x, t) { return String(x == null ? '' : x).replace(/[<>]/g, '').slice(0, 16).trim().toUpperCase() || DEF_TEAM[t].name; });
+    return res;
   }
   function netGuestRound(m) {
     var n = G.net, info = m.info || {};
@@ -5700,8 +6734,8 @@
     G.world = n.sess.base; G.view = null; G.round = m.r;
     G.modName = cleanText(info.modName); G.trails = [[], []]; G.roundT = 0;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
-    var map = E.MAP_BY_ID[info.map] ? info.map : 'soccer';
-    Snd.setStyle(map); Snd.setCrowd(!!E.MAP_BY_ID[map].crowd);
+    var mm = n.mirW.arena.map;
+    Snd.setStyle(mm.music || mm.id); Snd.setCrowd(!!mm.crowd);
     G.fade = 1; G.fadeDir = -1;
   }
   function netGuestStatus(m) {
@@ -5916,11 +6950,12 @@
     if (this.evs.length > 4000) this.evs = this.evs.filter(function (x) { return x[0] > this.n - RB; }, this);
     this.n++;
   };
-  Recorder.prototype.apply = function (w, k) { applyFrame(w, this.buf, (k % RB) * FS); };
+  Recorder.prototype.apply = function (w, k) { applyFrame(w, this.buf, (k % RB) * FS, 0); };
   // puts one recorded frame (array f, starting at offset o) into world w: used by the replay and the highlights
-  function applyFrame(w, f, o) {
+  // (t0: the world time of a highlight clip's start - its frames count from there; 0 for the replay's frames)
+  function applyFrame(w, f, o, t0) {
     var i, p, b, fx = w.fx, hz = w.hz, it = w.item;
-    o++; // the time
+    w.time = (t0 || 0) + f[o++]; // (where a custom sport's moving objects are)
     for (i = 0; i < 4; i++) {
       p = w.players[i];
       p.x = f[o++]; p.y = f[o++]; p.a = f[o++]; p.leg = f[o++];
@@ -6005,9 +7040,13 @@
 
   // ---------- weather & disasters ----------
   function rnd(a, b) { return a + Math.random() * (b - a); }
+  // calm: "😐 Bình thường" ticked - the usual waits between phenomena; otherwise the next one comes almost at once
+  var WX_NO_CALM = [0.4, 1.2];
+  function wxWait(wx, id) { var e = wx.calm ? WX[id].every : WX_NO_CALM; return rnd(e[0], e[1]); }
   function newWeather(list) {
-    var wx = { list: list.slice(), timer: {}, active: {}, warn: null, bolt: null, zap: null, fog: 0, bombGone: false, strikeK: -1, strikeT: -1, rumbleT: 0 };
-    list.forEach(function (id) { wx.timer[id] = rnd(WX[id].every[0], WX[id].every[1]); });
+    var ids = list.filter(function (id) { return !!WX[id]; });
+    var wx = { list: ids, calm: hasNormal(list), timer: {}, active: {}, warn: null, bolt: null, zap: null, fog: 0, bombGone: false, strikeK: -1, strikeT: -1, rumbleT: 0 };
+    ids.forEach(function (id) { wx.timer[id] = wxWait(wx, id); });
     return wx;
   }
   function anyWeather(wx) { for (var k in wx.active) return true; return !!wx.warn; }
@@ -6018,7 +7057,7 @@
     var others = shuffle(wx.list.filter(function (id) { return id !== first; }));
     var set = [first].concat(others.slice(0, extra)), names = [];
     set.forEach(function (id) { startPhenomenon(w, id); names.push(WX[id].icon + ' ' + WX[id].name.toUpperCase()); });
-    wx.list.forEach(function (id) { wx.timer[id] = rnd(WX[id].every[0], WX[id].every[1]); });
+    wx.list.forEach(function (id) { wx.timer[id] = wxWait(wx, id); });
     G.note = names.join(' + ') + '!'; G.noteT = 1.6;
   }
   function startPhenomenon(w, id) {
@@ -6391,7 +7430,7 @@
     var clk = null;
     if (G.cfg && G.cfg.fmt[0] === 't') { clk = []; for (var k = from; k <= to; k += HL.STEP) clk.push(Math.round(rec.clk[k % RB] * 10) / 10); }
     return Object.assign({
-      frames: HL.encode(rec.buf, RB, from, to), map: G.world.arena.map.id, mods: G.roundMods || {}, swap: is4(G.mode) && G.round % 2 === 0,
+      frames: HL.encode(rec.buf, RB, from, to), map: G.world.arena.map.id, def: G.world.arena.map.custom ? G.world.arena.map.def : undefined, mods: G.roundMods || {}, swap: is4(G.mode) && G.round % 2 === 0,
       round: G.round, t: base, sounds: sounds, clk: clk, sc0: G.score.slice(), sc: G.score.slice(),
       marks: marks.map(function (m) { return { t: rel(m.t), kind: m.kind, bi: m.bi, by: m.by, team: m.team, danger: m.danger, beauty: m.beauty }; }),
       slow: slow.map(function (q) { return [rel(q[0]), rel(q[1])]; })
@@ -6735,12 +7774,21 @@
     Snd.setCrowd(on);
   }
   function loadClip(ci) {
-    var h = G.hlp, c = h.hl.clips[ci], w = E.createWorld(c.map, h.hl.match.settings, 1, c.mods || {});
+    var h = G.hlp, c = h.hl.clips[ci], w = E.createWorld(c.def ? E.normMap(c.def) : c.map, h.hl.match.settings, 1, c.mods || {});
     if (c.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
     h.ci = ci; h.c = c; h.k = 0; h.n = c.frames.length / FS; h.speed = inSlow(c, 0) ? REPLAY_SLOW : 1; h.hold = 0; h.si = 0;
     G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0;
-    HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0);
-    hlCrowd(!!(E.MAP_BY_ID[c.map] && E.MAP_BY_ID[c.map].crowd));
+    HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0, c.t);
+    hlCrowd(!!w.arena.map.crowd);
+    hlNavRefresh();
+  }
+  // the ⏮ / ⏭ buttons: the first clip goes back to its own start, the last one's ⏭ ends the highlight
+  function hlNavRefresh() {
+    var h = G.hlp;
+    if (!h || h.bg) return;
+    var last = h.ci + 1 >= h.hl.clips.length;
+    $('hlPrevBtn').textContent = h.ci > 0 ? '⏮ Pha trước' : '⏮ Xem lại';
+    $('hlNextBtn').textContent = last ? 'Kết thúc ⏹' : 'Pha sau ⏭';
   }
   function inSlow(c, t) { for (var i = 0; i < c.slow.length; i++) if (t >= c.slow[i][0] && t <= c.slow[i][1]) return true; return false; }
   // seconds the whole highlight takes to play (for the export's progress)
@@ -6758,7 +7806,7 @@
     h.elapsed += dt;
     h.speed += ((inSlow(c, t0) ? REPLAY_SLOW : 1) - h.speed) * Math.min(1, dt * 8);
     h.k = Math.min(h.n - 1, h.k + dt * h.speed * HL.RATE);
-    HL.frameAt(c.frames, h.k, h.f); applyFrame(G.world, h.f, 0);
+    HL.frameAt(c.frames, h.k, h.f); applyFrame(G.world, h.f, 0, c.t);
     var t1 = h.k / HL.RATE, snd = c.sounds || [];
     // the sounds of the match (with their sparks and dust) as the clip reaches them
     for (; h.si < snd.length && snd[h.si][0] <= t1; h.si++) {
@@ -6785,11 +7833,14 @@
     }
     burst(b.x, b.y, txt, col, w.arena.P.ballR);
   }
-  function hlNext() { if (G.state === 'highlight' && !G.fadeDir) G.fadeDir = 1; }
+  function hlNext() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = null; G.fadeDir = 1; } }
+  // ⏮: the clip before (the first one starts again)
+  function hlPrev() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = Math.max(0, G.hlp.ci - 1); G.fadeDir = 1; } }
   // called when the screen has faded out
   function hlAdvance() {
-    var h = G.hlp;
-    if (h.ci + 1 < h.hl.clips.length) { loadClip(h.ci + 1); G.fadeDir = -1; }
+    var h = G.hlp, to = h.go != null ? h.go : h.ci + 1;
+    h.go = null;
+    if (to < h.hl.clips.length) { loadClip(to); G.fadeDir = -1; }
     else endHighlight();
   }
   function endHighlight() {
@@ -6809,7 +7860,7 @@
     if (G.hlp && G.hlp.exporting && G.exportJob) G.exportJob.cancel(); else endHighlight();
   }
   function clipTitle(c) {
-    var icon = E.MAP_BY_ID[c.map] ? E.MAP_BY_ID[c.map].icon + ' ' : '';
+    var icon = mapInfo(c.map, c.def).icon + ' ';
     if (c.kind === 'save') return '🧤 ' + (c.mixed ? 'Cứu thua cả hai bên ×' + c.n : (c.n > 1 ? 'Cứu thua liên tiếp ×' + c.n : 'Cứu thua')) + (c.name ? ' · ' + c.name : '');
     if (c.kind === 'zap') return icon + '⚡ Không ai được điểm';
     if (c.kind === 'miss') return '😱 Suýt vào' + (c.name ? ' · ' + c.name : '');
@@ -6844,7 +7895,7 @@
       if (mode === 'ffa') for (i = 0; i < 4; i++) pills.push({ col: G.looks.p[i].col, v: sc[i], n: names && names[i] });
       else pills = [{ col: teamCol(0), v: sc[0], n: names && names[0] }, { col: teamCol(1), v: mode === 'team4' ? sc[2] : sc[1], n: names && names[1] }];
     }
-    var ph = 6 * u, pw = (pills.length > 2 ? 6.5 : 8) * u, gap = u, fs = 3.4 * u, nfs = 2.8 * u, icon = pills.length === 2 && E.MAP_BY_ID[cl.map] ? E.MAP_BY_ID[cl.map].icon : '';
+    var ph = 6 * u, pw = (pills.length > 2 ? 6.5 : 8) * u, gap = u, fs = 3.4 * u, nfs = 2.8 * u, icon = pills.length === 2 ? mapInfo(cl.map, cl.def).icon : '';
     var iconW = icon ? 5 * u : 0, infoW = info ? textW(info, fs) + 2 * u : 0;
     // a name wider than its score widens its slot; too wide altogether, the names shrink (to 60 %)
     var nw = pills.map(function (p) { return p.n ? textW(p.n, nfs) + 1.5 * u : 0; });
@@ -6877,9 +7928,9 @@
     if (mvp) mw = barText(c, '🏅 MVP: ' + mvp.n + ' · ⭐ ' + fmtRating(mvp.r), right, ty, 3.2 * u, '#ffd23f', 'right');
     var side = Math.max(pad + lw, v.cw - right + mw) + 2 * u;
     drawHlScoreboard(c, u, cx, named ? HL_SCORE * u : ty, cl, h.k / HL.RATE, named ? HL_NAMES * u : 0, v.cw - 2 * side);
-    // bottom bar: slow motion, what the clip is (the moment itself while it flashes), what a tap does
-    var tip = h.exporting ? 'BALLGAMES PHYSICS' : (h.ci + 1 < N ? 'Chạm để xem pha tiếp ⏭' : 'Chạm để kết thúc ⏹');
-    var tw = barText(c, tip, v.cw - pad, by, 3.2 * u, '#ffffff', 'right');
+    // bottom bar: slow motion, what the clip is (the moment itself while it flashes), and the ⏮ / ⏭ buttons at its
+    // right end (a video shows the game's name there)
+    var nav = $('hlNav'), tw = h.exporting ? barText(c, 'BALLGAMES PHYSICS', v.cw - pad, by, 3.2 * u, '#ffffff', 'right') : (nav.offsetWidth || 40 * u) + u;
     if (h.speed < 0.7) barText(c, SLOW_TXT, pad, by, 3.4 * u, '#ffd23f', 'left');
     barMiddle(c, u, by, clipLine(cl), v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
   }
@@ -7103,9 +8154,11 @@
   function resultTag(r) {
     if (r.draw) return ['🤝 Hoà', 'draw'];
     if (r.mode === 'bot') return r.result === 'win' ? ['🏆 Thắng', 'win'] : ['Thua', 'loss'];
-    return ['🏆 ' + (r.mode === 'team4' ? 'Đội ' + DEF_TEAM[r.winner < 2 ? 0 : 1].name : histName(r, r.winner)), 'win'];
+    var tn = r.mode === 'team4' ? teamName(r.winner < 2 ? 0 : 1, r) : '';
+    return ['🏆 ' + (r.mode === 'team4' ? 'Đội ' + tn.charAt(0) + tn.slice(1).toLowerCase() : histName(r, r.winner)), 'win'];
   }
   function buildHistory() {
+    fillSportFilter();
     segSelect('hfMode', hf.mode); segSelect('hfLevel', hf.level); segSelect('hfResult', hf.result);
     $('hfSport').value = hf.sport; $('hfSort').value = hf.sort;
     var list = filtered(), all = HL.history(), box = $('hList');
@@ -7135,7 +8188,7 @@
     main.appendChild(el('div', 'hmeta', fmtDate(r.date) + ' · ' + (MODE_LABEL[r.mode] || r.mode) + (r.level ? ' ' + LEVEL_LABEL[r.level] : '') + ' · ' + fmtFormat(r.fmt)));
     var sl = el('div', 'hscore'); sl.innerHTML = scoreLine(r) + ' <span class="htag ' + tag[1] + '">' + esc(tag[0]) + '</span>';
     main.appendChild(sl);
-    var icons = (r.maps || []).map(function (m) { return E.MAP_BY_ID[m] ? E.MAP_BY_ID[m].icon : ''; }).join('');
+    var icons = (r.maps || []).map(function (m) { return mapInfo(m, r.mapInfo && r.mapInfo[m]).icon; }).join('');
     main.appendChild(el('div', 'hmeta', icons + ' · ⏱ ' + fmtDur(r.dur) + ' · ' + (r.goals || []).length + ' điểm · ' +
       (has ? '🎬 ' + r.hl.clips + ' pha · ' + fmtMB(r.hl.bytes) : (r.hl ? 'không còn highlight' : 'không lưu highlight')) +
       (r.ps ? ' · 🏅 MVP ' + r.ps[r.mvp].n : '')));
@@ -7144,7 +8197,7 @@
       if (r.ps) main.appendChild(statsTable({ list: r.ps, mvp: r.mvp }, r.mode, r));
       var gl = el('div', 'hgoals');
       (r.goals || []).forEach(function (g) {
-        var line = el('div', '', fmtDur(g.t) + '  ' + (E.MAP_BY_ID[g.map] ? E.MAP_BY_ID[g.map].icon : '') + ' ' + (g.who || '') + (g.sub ? ' — ' + g.sub : ''));
+        var line = el('div', '', fmtDur(g.t) + '  ' + mapInfo(g.map, r.mapInfo && r.mapInfo[g.map]).icon + ' ' + (g.who || '') + (g.sub ? ' — ' + g.sub : ''));
         line.style.color = textCol(r.mode === 'ffa' && g.credit >= 0 ? (r.cols ? r.cols[g.credit] : Meta.color(g.credit)) : (r.side ? r.side[g.team] : DEF_TEAM[g.team]));
         gl.appendChild(line);
       });
@@ -7182,10 +8235,18 @@
       Promise.all(list.map(HL.dropHL)).then(function () { if (hSel) hSel = {}; buildHistory(); toast('Đã xoá highlight (' + mb + ')'); });
     });
   }
-  (function () {
+  // the sports of the history's filter: the game's 8, then the custom ones there are now
+  function fillSportFilter() {
     var sp = $('hfSport');
+    sp.innerHTML = '';
     sp.appendChild(new Option('Mọi môn', ''));
     E.MAPS.forEach(function (m) { sp.appendChild(new Option(m.icon + ' ' + m.name, m.id)); });
+    if (ED) ED.ids().forEach(function (id) { var m = E.MAP_BY_ID[id]; sp.appendChild(new Option(m.icon + ' ' + m.name + ' ✏️', id)); });
+    if (hf.sport && !E.MAP_BY_ID[hf.sport]) hf.sport = '';
+  }
+  (function () {
+    var sp = $('hfSport');
+    fillSportFilter();
     [['hfMode', 'mode'], ['hfLevel', 'level'], ['hfResult', 'result']].forEach(function (o) {
       $(o[0]).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; hf[o[1]] = b.dataset.v; Snd.click(); buildHistory(); });
     });
@@ -7454,6 +8515,8 @@
   function exportProgress(f) { $('exportPct').textContent = Math.max(0, Math.min(99, Math.floor(f * 100))) + '%'; }
   $('exportCancel').addEventListener('click', function () { if (G.exportJob) G.exportJob.cancel(); });
   $('hlClose').addEventListener('click', function () { Snd.click(); closeHighlight(); });
+  $('hlPrevBtn').addEventListener('click', function () { Snd.click(); hlPrev(); });
+  $('hlNextBtn').addEventListener('click', function () { Snd.click(); hlNext(); });
 
   // ---------- simulation ----------
   function updateBot(b, w) { var t0 = performance.now(); var r = b.update(w); G.botMs += performance.now() - t0; return r; }
@@ -7652,6 +8715,7 @@
       case 'bounce': sfx('bounce', e.v); if (e.v > 380) dust(e.x, e.y, 4); break;
       case 'wall': sfx('bounce', e.v * 0.8); break;
       case 'post': sfx('post'); sparks(e.x, e.y, 4); break;
+      case 'obj': if (e.e >= 1) { sfx('boing', e.v); sparks(e.x, e.y, 6, '#ffd23f'); } else { sfx('bounce', e.v); sparks(e.x, e.y, 3); } break;
       case 'shield': sfx('shield'); sparks(e.x, e.y, 6, '#7fe3ff'); break;
       case 'jump': sfx('jump'); dust(e.x, e.y, 3); break;
       case 'explode': sfx('explode'); explosion(e.x, e.y); G.shake = 1.4; break;
@@ -7714,10 +8778,17 @@
       var k = four ? i : slotTeam(i), pr = prof[k], col = cols[k];
       var L = { hat: pr.hat, hair: pr.hair, shirt: pr.shirt, col: copy(col), mark: copy(col), label: four ? slotName(i) : '',
         name: four ? slotName(i) : sideNames()[slotTeam(i)] }; // (the small name over him in the match)
-      if (G.mode === 'team4') L.shorts = DEF_TEAM[slotTeam(i)].main;
       out.push(L);
     }
-    return { four: four, ffa: G.mode === 'ffa', p: out, ball: Meta.D.ball, side: (four ? DEF_TEAM : cols).map(copy) };
+    var res = { four: four, ffa: G.mode === 'ffa', p: out, ball: Meta.D.ball, side: (four ? DEF_TEAM : cols).map(copy) };
+    if (G.mode === 'team4') {
+      // 2 vs 2 (v4.3): both players of a team in the team's colour - shirt and shorts - and the two teams apart
+      var tc = teamColors().map(function (c) { return Meta.COLORS[c]; });
+      out.forEach(function (L, i) { L.col = copy(tc[slotTeam(i)]); L.mark = copy(tc[slotTeam(i)]); });
+      res.side = tc.map(copy);
+      res.teamNames = tc.map(function (c) { return c.name.toUpperCase(); });
+    }
+    return res;
   }
   var DEMO_LOOK = { hat: 'none', hair: 'default', shirt: 'plain' };
   // the side cheering right now (scored, replay or highlight after the ball went in), or -1
@@ -7737,7 +8808,7 @@
     else if (Math.abs(p.a) > 1.4 && p.cT < 0.1) face = 'dizzy';
     else if (p.press) face = 'effort';
     return { col: col, shorts: !burnt && L ? L.shorts : null, hat: prof.hat, hair: prof.hair, shirt: prof.shirt, num: L && G.looks.four ? i + 1 : p.role + 1, face: face, frozen: frozen,
-      burnt: burnt, hairCol: burnt ? INK : (p.id % 2 ? '#5b3a1f' : INK), armT: G.armT[i], mapId: m.id };
+      burnt: burnt, hairCol: burnt ? INK : (p.id % 2 ? '#5b3a1f' : INK), armT: G.armT[i], mapId: m.id, gear: m.gear || 'none' };
   }
   // replay or highlight: recorded frames are being shown
   function playback() { return G.state === 'replay' || G.state === 'highlight'; }
@@ -7748,6 +8819,7 @@
     for (i = 0; i < 4; i++) G.armT[i] += ((w.players[i].press ? 1 : 0) - G.armT[i]) * Math.min(1, dt * 16);
     var wv = wxView();
     D.structures(c, A, 'back', targetColor);
+    if (A.objs.length) { E.placeObjs(A, w.time); D.objects(c, A, clock); } // (a custom sport's objects, where they are now)
     D.shields(c, w, clock);
     D.craters(c, w.hz, clock);
     D.tornado(c, w.hz, clock);
@@ -7779,7 +8851,7 @@
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
       var bb = w.balls[i], fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && m.ball === 'soccer');
       D.trail(c, G.trails[i] || [], R, fire);
-      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock,
+      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
     D.structures(c, A, 'front', targetColor);
@@ -7843,7 +8915,7 @@
         heightLabel(c, u, sx, y, E.GROUND - low);
       } else if (name) {
         // (above his hat, if he wears one - not on the American football pitch, where everybody wears a helmet)
-        if (L.hat && L.hat !== 'none' && w.arena.map.id !== 'football') sy -= 26 * p.sc * v.s;
+        if (L.hat && L.hat !== 'none' && w.arena.map.gear !== 'helmet') sy -= 26 * p.sc * v.s;
         var ty = Math.max(fs * 0.7, sy - 8 - fs * 0.55), py = ty + fs * 0.6;
         c.beginPath(); c.moveTo(sx - 5, py); c.lineTo(sx + 5, py); c.lineTo(sx, py + 6); c.closePath();
         c.fillStyle = col.main; c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke();
@@ -8118,6 +9190,12 @@
     G.perfUpd += (t1 - t0 - G.perfUpd) * 0.05; G.perfRen += (t2 - t1 - G.perfRen) * 0.05;
   }
 
+  // the custom sports' screens: what they need from here
+  if (ED) ED.init({ show: show, dialog: dialog, toast: toast, isDark: isDark, prefs: prefs, savePrefs: savePrefs, refreshMenu: refreshMenu,
+    startTest: function (id) { show(null); startMatch({ mode: 'bot', level: 'normal', fmt: 't90', maps: [id], mods: false, items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, side: 'L', test: true }); },
+    // a custom sport deleted: off the ticked sports (soccer if none is left)
+    removed: function (id) { var i = prefs.maps.indexOf(id); if (i >= 0) prefs.maps.splice(i, 1); if (!prefs.maps.length) prefs.maps = ['soccer']; savePrefs(); },
+    added: function (id) { if (prefs.maps.indexOf(id) < 0) { prefs.maps.push(id); savePrefs(); } } });
   refreshMenu();
   startDemo();
   show('menu');

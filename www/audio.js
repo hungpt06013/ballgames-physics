@@ -83,6 +83,8 @@
     freeze: function () { if (!this.ok('freeze', 0.3)) return; for (var i = 0; i < 6; i++) this.tone(2400 - i * 250, 2200 - i * 250, 0.1, 'sine', 0.06, i * 0.04); },
     explode: function () { if (!this.ok('explode', 0.3)) return; this.noise(1.2, 0.6, 180, 0.5, 0, 0.01); this.tone(110, 30, 0.8, 'sine', 0.6); this.noise(0.5, 0.3, 1200, 0.6); },
     shield: function () { if (!this.ok('shield', 0.1)) return; this.tone(900, 1300, 0.15, 'triangle', 0.12); },
+    // a ball off a bouncy object of a custom sport
+    boing: function (v) { if (!this.ok('boing', 0.08)) return; var k = Math.min(1, (v || 600) / 1200); this.tone(160, 520, 0.2, 'sine', 0.1 + 0.15 * k); this.tone(320, 900, 0.12, 'triangle', 0.04, 0.02); },
     coin: function () { if (!this.sfxOn || !this.ac) return; this.tone(midi(83), midi(83), 0.07, 'square', 0.05); this.tone(midi(88), midi(88), 0.18, 'square', 0.05, 0.07); },
     star: function (i) { if (!this.sfxOn || !this.ac) return; this.tone(midi(76 + i * 4), midi(76 + i * 4), 0.3, 'triangle', 0.15, i * 0.25); },
     beep: function (hi) { if (!this.ok('beep', 0.2)) return; this.tone(hi ? 1320 : 880, hi ? 1320 : 880, hi ? 0.4 : 0.12, 'square', 0.05); },

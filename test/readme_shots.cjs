@@ -47,7 +47,7 @@ const OUT = path.resolve(__dirname, '../docs/screens');
   const si = await ev(() => __game.hlp.hl.clips.findIndex(c => c.kind === 'save'));
   if (si >= 0) {
     await ev(i => { __game.fade = 0; __game.fadeDir = 0; }, si);
-    for (let i = 0; i < 40 && (await ev(() => __game.hlp.ci)) < si; i++) { await page.tap('#touch', { position: { x: 440, y: 200 } }); await page.waitForTimeout(450); }
+    for (let i = 0; i < 40 && (await ev(() => __game.hlp.ci)) < si; i++) { await page.click('#hlNextBtn'); await page.waitForTimeout(450); }
     await ev(() => { const h = __game.hlp; h.k = Math.max(0, h.c.marks[0].t * 30 - 5); });
     await page.waitForTimeout(800);
     await shot('highlight_save');
@@ -57,5 +57,25 @@ const OUT = path.resolve(__dirname, '../docs/screens');
   await page.tap('[data-act="history"]'); await page.waitForTimeout(300);
   await page.tap('.hcard .hmain'); await page.waitForTimeout(300);
   await shot('history');
+  // v4.3: a custom sport - the editor, and a match of it
+  await ev(() => { BGMeta.D.edTour = 1; document.querySelector('#history [data-act="back"]').click(); });
+  await page.tap('#customBtn'); await page.waitForTimeout(300);
+  await page.tap('#cuNew'); await page.waitForTimeout(300);
+  await page.tap('.cuBases .btn >> text=Bóng đá'); await page.waitForTimeout(500);
+  await ev(() => {
+    const s = BGEditor._state(), d = s.def;
+    Object.assign(d, { name: 'Đảo nấm', icon: '🍄', sky0: '#ffd7c2', sky1: '#fff6e8', ground: '#ecc97d', ground2: '#f2d390', deco: 'sand', skyDeco: 'beach', crowd: false, ball: 'plain', ballCol: '#8b70f4', ballR: 30, goalH: 380 });
+    d.objs = [{ k: 'bar', x: 420, y: 470, len: 220, r: 10, ang: -12, col: '#8a6a4a', mir: true, pl: true, mv: 'updown', amp: 60, spd: 1, e: 0.5 },
+      { k: 'round', x: 800, y: 330, r: 34, e: 1.35, col: '#f37ac1', mir: false, pl: true, mv: 'none', amp: 0, spd: 1 },
+      { k: 'bar', x: 260, y: 700, len: 160, r: 40, ang: 0, col: '#6ade5f', mir: true, pl: true, mv: 'none', amp: 0, spd: 1, e: 0.3 }];
+    s.sec = 'objs'; s.sel = 1;
+    BGEditor._refresh();
+  });
+  await page.waitForTimeout(500);
+  await shot('editor');
+  await ev(() => document.getElementById('edSave').click()); await page.waitForTimeout(200);
+  await ev(() => { document.getElementById('toast').classList.add('hidden'); const id = BGEditor.ids()[0]; __api.startMatch({ mode: 'bot', level: 'hard', fmt: 'p9', maps: [id], mods: false, items: false, weather: false }); __api.step(1 / 60, 175); });
+  await page.waitForTimeout(300);
+  await shot('custom_match');
   await browser.close();
 })();

@@ -347,7 +347,8 @@ const path = require('path');
     const kx = d => geo.goalD + d;
     let q = await find(Object.assign({ ball: HEAD }, base), grid([65, 95, 125, 155, 185], [0.05, 0.1, 0.15, 0.2, 0.25, 0.3], (dx, at) => ({ pl: [kx(dx)], press: [[0, at, 0.3]] })),
       (x, v) => x.touched0 && x.score === '0-0' && x.firstTouch0 > v.press[0][1]);
-    check(label + ': shot over his head cleared by a jump = save', q.found && q.saves[0] === 1 && /save\[save\]/.test(q.clips), short(q));
+    // (the save first in its clip; the cleared ball may then drop close to a goal - a near miss in the same clip)
+    check(label + ': shot over his head cleared by a jump = save', q.found && q.saves[0] === 1 && /save\[save(\+miss)?\]/.test(q.clips), short(q));
     q = await find(Object.assign({ ball: LOW }, base), grid([65, 95, 125, 155, 185], [0.12, 0.18, 0.24, 0.3, 0.36], (dx, at) => ({ pl: [kx(dx)], press: [[0, at, 0.25]] })),
       (x, v) => x.touched0 && x.score === '0-0' && x.firstTouch0 > v.press[0][1]);
     check(label + ': low shot at his feet kicked away = no save', q.found && q.saves[0] === 0, short(q));

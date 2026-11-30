@@ -60,7 +60,7 @@ const want = k => !ONLY || ONLY.split(',').includes(k);
     const saveIdx = await ev(() => __game.hlp.hl.clips.findIndex(c => c.kind === 'save'));
     if (saveIdx >= 0) {
       await ev(i => { __game.fade = 0; __game.fadeDir = 0; }, saveIdx);
-      for (let i = 0; i < 30 && (await ev(() => __game.hlp.ci)) < saveIdx; i++) { await page.tap('#touch', { position: { x: 400, y: 200 } }); await page.waitForTimeout(450); }
+      for (let i = 0; i < 30 && (await ev(() => __game.hlp.ci)) < saveIdx; i++) { await page.click('#hlNextBtn'); await page.waitForTimeout(450); }
       await ev(() => { const h = __game.hlp; h.k = Math.max(0, h.c.marks[0].t * 30 - 6); });
       await page.waitForTimeout(900);
       await shot('04_highlight_save');
