@@ -161,8 +161,9 @@ const path = require('path');
     x => x.touched0 && x.score === '0-0' && x.lastTouch0 > 0);
   check('own team-mate\'s miskick toward his goal, stopped by the keeper', r.found && r.saves[0] === 1, short(r));
   // 8. basketball: a ball dropping into the ring blocked by a jumping player
+  // (v4.4: with the arms - the jump carries him forward, away from the ring - he gets to it from right under the board)
   r = await find({ map: 'basket', ball: 'g => ({ x: g.boardX + 90, y: g.rimY - 330, vx: -40, vy: 150 })', touch: { team: 1, pid: 2, ago: 0.8 } },
-    grid([200, 230, 260, 290], [0, 0.05, 0.1, 0.15, 0.2, 0.25], (x, at) => ({ pl: [x], press: [[0, at, 0.3]] })),
+    grid([170, 200, 230, 260, 290], [0, 0.05, 0.1, 0.15, 0.2, 0.25], (x, at) => ({ pl: [x], press: [[0, at, 0.3]] })),
     x => x.touched0 && x.score === '0-0');
   check('basketball: shot dropping into the ring blocked by a jump', r.found && r.saves[0] === 1, short(r));
   // 8b. basketball: a soft ball dropping into the ring (hardly moving), pushed away from under the ring by a jump (v3.8)

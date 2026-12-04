@@ -29,26 +29,26 @@
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
   // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
-  // 6: v4.3.2 (the giant ball's goal 480 high)
-  var VERSION = 6;
+  // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds)
+  var VERSION = 7;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
   var EASE_T = 0.09, SNAP = 260;
 
   // ---------------------------------------------------------------- the state as numbers
-  var KINDS = ['', 'kick', 'head', 'body'];
+  var KINDS = ['', 'kick', 'head', 'body', 'hand'];
   var ITEM_TYPES = [''].concat(Object.keys(E.ITEMS));
   // player fields (b: true/false)
   var PF = [['x'], ['y'], ['vx'], ['vy'], ['a'], ['w'], ['leg'], ['legW'], ['phase'], ['prev', 1], ['press', 1], ['gT'], ['cT'],
     ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
   var BF = [['x'], ['y'], ['vx'], ['vy'], ['ang'], ['spin'], ['outT'], ['stillT'], ['over'], ['prevX'], ['prevY'], ['touchGround', 1],
-    ['lastTeam'], ['lastAng'], ['lastX'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
+    ['lastTeam'], ['lastAng'], ['lastX'], ['lastY'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
   function n01(v) { return v ? 1 : 0; }
 
   // the whole state of a world (what the next steps depend on) as an array of doubles
   function encode(w) {
-    var o = [VERSION, w.balls.length, w.time, w.seed, w.itemT, w.bombT, w.credit, w.scoreBall], i, j, k;
+    var o = [VERSION, w.balls.length, w.time, w.seed, w.itemT, w.bombT, w.credit, w.scoreBall, w.scorePts], i, j, k;
     for (i = 0; i < 4; i++) {
       var p = w.players[i];
       for (j = 0; j < PF.length; j++) o.push(PF[j][1] ? n01(p[PF[j][0]]) : p[PF[j][0]]);
@@ -75,7 +75,7 @@
   function decode(w, a) {
     if (a[0] !== VERSION) throw new Error('state version');
     var o = 1, nb = a[o++], i, j;
-    w.time = a[o++]; w.seed = a[o++]; w.itemT = a[o++]; w.bombT = a[o++]; w.credit = a[o++]; w.scoreBall = a[o++];
+    w.time = a[o++]; w.seed = a[o++]; w.itemT = a[o++]; w.bombT = a[o++]; w.credit = a[o++]; w.scoreBall = a[o++]; w.scorePts = a[o++];
     for (i = 0; i < 4; i++) {
       var p = w.players[i];
       for (j = 0; j < PF.length; j++) p[PF[j][0]] = PF[j][1] ? a[o++] === 1 : a[o++];

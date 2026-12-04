@@ -688,6 +688,16 @@
   for (ri = 0; ri < LEG.length; ri++) RAD[NB + ri] = LEG[ri][1];
   var P_MASS = 5, P_INERTIA = 2600;
   var LEG_REST = -0.12, LEG_KICK = 1.95, KICK_REACH = 12;
+  // v4.4: in basketball (a sport with limb: 'arm') a press swings the arms instead of the leg - the same two circles
+  // (elbow, hand), from the shoulder (ARM_H up from the feet): held ready in front at rest (a ball coming at him meets
+  // the hands first), up over the head pressed; a held press keeps them up (a block) and the player upright in the air
+  var ARM_H = 132, ARM = [[28, 9], [56, 12]], ARM_REST = 1.0, ARM_UP = 2.75;
+  // a swinging arm throws forward: past the top of the swing the hand moves back, but the ball still leaves with at
+  // least ARM_FWD of its direction forward (a throw toward the other basket, never back over the head into his own)
+  var ARM_FWD = 0.4, ARM_FWD_UP = Math.sqrt(1 - ARM_FWD * ARM_FWD);
+  // ...and no faster than ARM_VMAX px/s (x the power-up's boost): a throw reaches the far basket, but the jump's speed
+  // added to the swing no longer sends it off the far backboard all the way back into his own
+  var ARM_VMAX = 1450;
   // two players touching for longer than STICK_T s are eased apart, sideways, at up to STICK_V px/s
   var STICK_T = 0.3, STICK_V = 200, STICK_GAP = 3, PAIR = [[0, 0, 1, 2], [0, 0, 3, 4], [0, 0, 0, 5]];
   // two players overlapping: up to PP_SLOP px is left alone (bodies resting against each other don't shake); deeper
@@ -710,6 +720,11 @@
   var HOLD_TIRE = 1, HOLD_MAX = 5, LEG_SHAKE = 0.06;
   var BICYCLE_ANG = 2.0; // about 115°: the head is clearly below the hips
   var BOMB_TIME = 12, BIG_SCALE = 1.4, OUT_TIME = 3, OUT_BOUNCE = 0.25;
+  // (v4.4) basketball: a ball out of play behind a backboard for INBOUND_T s goes to the side that did not touch it last
+  // (dropped in front of its player nearest to that end, INBOUND_UP px above the floor); a basket from a last touch
+  // farther than the sport's farX from the end wall (the far line) is worth 2 points; a dunk: a hand's touch at most
+  // DUNK_T s before the ball drops in, with the ball over the rim and no farther than DUNK_X in front of it
+  var INBOUND_T = 1, INBOUND_UP = 430, DUNK_T = 0.8, DUNK_X = 70;
   // a ball lying still for STILL_TIME seconds with nobody touching it is dropped again in the middle (not the bomb)
   var STILL_TIME = 15, STILL_SPEED = 30;
   // the tallest a goal can be (beginner mode, a moving crossbar, a custom sport): its crossbar stays on the screen
@@ -731,7 +746,7 @@
       sky: ['#c4f3fb', '#e9fcff'], ground: '#9c6a3d', ground2: '#a5734a', deco: 'wood', crowd: true,
       g: 1900, gBall: 1500, jump: 1080, legSpd: 15, mu: 0.95,
       ballR: 28, ballM: 1.1, ballE: 0.78, ballDrag: 0.03, ballRoll: 0.5, kickE: 0.75, lift: 1.0,
-      rimH: 300, boardX: 150, rimFront: 320, gear: 'band' },
+      rimH: 300, boardX: 150, rimFront: 320, gear: 'band', limb: 'arm', farX: 800 },
     { id: 'football', name: 'Bóng bầu dục', icon: '🏈', type: 'posts', ball: 'football',
       sky: ['#bdf0fb', '#e6fbff'], ground: '#55c24a', ground2: '#5fcc54', deco: 'yard', crowd: true,
       g: 2000, gBall: 1600, jump: 1000, legSpd: 17, mu: 0.9,
@@ -774,6 +789,7 @@
   // bouncy mushrooms - still or moving), the players' size, 1 player a side (2-player modes), always 2 balls, a plain
   // coloured ball, the sky's decoration, which power-ups fall and how often / how long they last.
   var CUSTOM_TYPES = ['goal', 'hoop', 'posts', 'volley', 'bomb'];
+  var LIMBS = ['leg', 'arm'];
   var BALL_LOOKS = ['soccer', 'basket', 'football', 'volley', 'beach', 'bomb', 'plain'];
   var DECOS = ['grass', 'wood', 'yard', 'sand', 'moon', 'ice', 'dirt', 'plain'];
   var SKY_DECOS = ['clouds', 'stars', 'beach', 'none'];
@@ -827,6 +843,9 @@
     d.gear = pick(def.gear, GEARS, base.gear || 'none');
     d.ball = pick(def.ball, BALL_LOOKS, base.ball); d.ballCol = hexCol(def.ballCol, '#ff7a3d');
     d.shape = pick(def.shape, BALL_SHAPES, 'round');
+    // (v4.4) what a press swings: the leg, or the arms - a new sport takes its base's; one kept by an older version
+    // (it has v) kicks with the leg as it did
+    d.limb = pick(def.limb, LIMBS, def.v ? 'leg' : (base.limb || 'leg'));
     var dims = Object.assign({}, TYPE_DIMS.goal, TYPE_DIMS.hoop, TYPE_DIMS.posts, TYPE_DIMS.volley);
     for (k in LIMITS) {
       var dv = base[k] !== undefined ? base[k] : (dims[k] !== undefined ? dims[k] : (k === 'pScale' || k === 'itemEvery' || k === 'itemDur' ? 1 : 0));
@@ -841,7 +860,7 @@
     d.objs = (Array.isArray(def.objs) ? def.objs : []).slice(0, MAX_OBJS).map(cleanObj);
     var m = { id: d.id, name: d.name, icon: d.icon, custom: true, def: d, base: d.base, type: type, ball: d.ball, ballCol: d.ballCol,
       sky: [d.sky0, d.sky1], ground: d.ground, ground2: d.ground2, deco: d.deco, skyDeco: d.skyDeco, crowd: d.crowd, dark: d.dark, gear: d.gear, music: d.music,
-      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs, shape: d.shape };
+      solo: d.solo, balls: d.balls, items: d.items, objs: d.objs, shape: d.shape, limb: d.limb };
     for (k in LIMITS) m[k] = d[k];
     return m;
   }
@@ -853,7 +872,7 @@
   var CODE_TAG = 'BGP1', B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   var CODE_KEYS = ['base', 'type', 'name', 'icon', 'music', 'sky0', 'sky1', 'ground', 'ground2', 'deco', 'skyDeco', 'crowd', 'dark', 'gear',
     'ball', 'ballCol', 'g', 'gBall', 'jump', 'legSpd', 'mu', 'ballR', 'ballM', 'ballE', 'ballDrag', 'ballRoll', 'kickE', 'lift', 'goalH', 'goalD',
-    'rimH', 'boardX', 'rimFront', 'barH', 'postX', 'netH', 'serveY', 'pScale', 'itemEvery', 'itemDur', 'solo', 'balls', 'items', 'objs', 'shape'];
+    'rimH', 'boardX', 'rimFront', 'barH', 'postX', 'netH', 'serveY', 'pScale', 'itemEvery', 'itemDur', 'solo', 'balls', 'items', 'objs', 'shape', 'limb'];
   var OBJ_CODE_KEYS = ['k', 'x', 'y', 'len', 'r', 'ang', 'e', 'col', 'mir', 'pl', 'mv', 'amp', 'spd', 'pb', 'pe'];
   var CODE_BOOLS = { crowd: 1, dark: 1, solo: 1, mir: 1, pl: 1, pb: 1 }; // (as 1 / 0)
   function utf8(s) {
@@ -903,6 +922,7 @@
     try { arr = JSON.parse(fromUtf8(fromB64(m[1]))); } catch (e) { return null; }
     if (!Array.isArray(arr)) return null;
     var o = {};
+    if (arr.length <= CODE_KEYS.indexOf('limb')) o.limb = 'leg'; // (a code from before v4.4: the leg, as it was)
     CODE_KEYS.forEach(function (k, i) {
       if (i >= arr.length) return;
       if (k !== 'objs') { o[k] = unpackVal(k, arr[i]); return; }
@@ -977,7 +997,8 @@
       oval: m.ball === 'football',
       jumpDelay: Math.max(0, Math.min(0.15, num(s.jumpDelay, 0.06))),
       floorE: mods.trampoline ? 0.82 : 0,
-      pscale: (mods.giant ? 1.3 : (mods.tiny ? 0.72 : 1)) * (m.pScale || 1)
+      pscale: (mods.giant ? 1.3 : (mods.tiny ? 0.72 : 1)) * (m.pScale || 1),
+      arm: m.limb === 'arm' // (v4.4: the press swings the arms)
     };
     var A = { map: m, type: m.type, P: P, segs: [], mods: mods, outX: -1, outE: 0,
       split: m.type === 'volley' || m.type === 'bomb',
@@ -1023,7 +1044,7 @@
       A.shield[1] = seg(W - gd - 16, GROUND, W - gd - 16, sh, 9);
     } else if (m.type === 'hoop') {
       var ry = GROUND - m.rimH + (beg ? 40 : 0), rf = m.rimFront + (beg ? 20 : 0);
-      A.rimY = ry; A.boardX = m.boardX; A.rimFront = rf;
+      A.rimY = ry; A.boardX = m.boardX; A.rimFront = rf; A.farX = m.farX || 0;
       [0, 1].forEach(function (side) {
         var mx = side === 0 ? function (x) { return x; } : function (x) { return W - x; };
         segs.push(seg(mx(m.boardX), ry + 50, mx(m.boardX), ry - 160, 7));   // backboard
@@ -1087,7 +1108,7 @@
   function makePlayer(team, role, id) {
     var p = {
       id: id, team: team, role: role, f: team === 0 ? 1 : -1, active: true,
-      x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1,
+      x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1, arm: false,
       phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, upHop: false, air: false, slide: 0,
       holdT: 0, blk: 0,
       sc: 1, baseSc: 1, invM: 0, invI: 0, rad: new Float64Array(NS),
@@ -1099,7 +1120,7 @@
   }
   function setScale(p, sc) {
     p.sc = sc;
-    for (var j = 0; j < NS; j++) p.rad[j] = RAD[j] * sc;
+    for (var j = 0; j < NS; j++) p.rad[j] = (p.arm && j >= NB ? ARM[j - NB][1] : RAD[j]) * sc;
     var m = P_MASS * sc * sc;
     p.invM = 1 / m; p.invI = 1 / (m * P_INERTIA * sc * sc);
   }
@@ -1109,7 +1130,7 @@
     // touchT: world time of each team's last touch; objT: world time of its last hit by an object of a custom sport
     return { x: W / 2, y: 200, vx: 0, vy: 0, ang: 0, spin: 0, outT: 0, stillT: 0, over: -1, lastBy: [-1, -1], touchT: [-1, -1], objT: -1,
       prevX: W / 2, prevY: 200, touchGround: false, lastTeam: -1,
-      lastKind: '', lastAng: 0, lastX: 0, lastPid: -1, lastAir: false, lastLeg: 0 };
+      lastKind: '', lastAng: 0, lastX: 0, lastY: 0, lastPid: -1, lastAir: false, lastLeg: 0 };
   }
   function makeItem() { return { on: false, x: 0, y: 0, type: '', life: 0, landed: false }; }
   function makeFx() { return { kick: [0, 0], shield: [0, 0], freeze: [0, 0], big: [0, 0, 0, 0], magnetT: 0, magnetId: -1 }; }
@@ -1123,12 +1144,12 @@
       players: [makePlayer(0, 0, 0), makePlayer(0, 1, 1), makePlayer(1, 0, 2), makePlayer(1, 1, 3)],
       balls: [makeBall()], events: [], seed: (seed >>> 0) || 12345,
       item: makeItem(), fx: makeFx(), hz: makeHz(), itemT: 6, bombT: A.bombTime,
-      credit: -1, scoreBall: 0, stick: new Float64Array(6), side: new Int8Array(6)
+      credit: -1, scoreBall: 0, scorePts: 1, stick: new Float64Array(6), side: new Int8Array(6)
     };
     if ((mods && mods.twoBalls) || (A.map.balls === 2 && A.type !== 'bomb')) w.balls.push(makeBall());
     w.ball = w.balls[0];
     if (A.solo) w.players[1].active = w.players[3].active = false; // (1 player a side: the second ones sit out)
-    for (var i = 0; i < 4; i++) { w.players[i].baseSc = A.P.pscale; setScale(w.players[i], A.P.pscale); }
+    for (var i = 0; i < 4; i++) { w.players[i].arm = A.P.arm; w.players[i].baseSc = A.P.pscale; setScale(w.players[i], A.P.pscale); }
     resetRound(w, -1);
     return w;
   }
@@ -1140,7 +1161,7 @@
 
   function placeBall(b, x, y) {
     b.x = b.prevX = x; b.y = b.prevY = y; b.vx = 0; b.vy = 0; b.spin = 0; b.outT = 0; b.stillT = 0; b.over = -1;
-    b.lastBy[0] = b.lastBy[1] = -1; b.touchT[0] = b.touchT[1] = -1; b.lastTeam = -1; b.lastKind = ''; b.lastPid = -1; b.lastAir = false; b.lastLeg = 0;
+    b.lastBy[0] = b.lastBy[1] = -1; b.touchT[0] = b.touchT[1] = -1; b.lastTeam = -1; b.lastKind = ''; b.lastPid = -1; b.lastAir = false; b.lastLeg = 0; b.lastY = 0;
     b.objT = -1; b.touchGround = false;
   }
 
@@ -1163,7 +1184,7 @@
       p.x = p.team === 0 ? x : W - x;
       p.y = GROUND - COM_H * p.sc;
       p.vx = p.vy = 0; p.a = 0; p.w = 0;
-      p.leg = LEG_REST; p.legW = 0; p.prev = p.press = false;
+      p.leg = p.arm ? ARM_REST : LEG_REST; p.legW = 0; p.prev = p.press = false;
       p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
       p.holdT = 0;
       p.phase = (p.role === 0 ? 0 : 1.9) + (p.team === 0 ? 0 : 0.8) + rand(w) * 0.6;
@@ -1207,13 +1228,13 @@
       p.sy[j] = p.y + sa * lx - ca * ly;
       p.ex[j] = 0; p.ey[j] = 0;
     }
-    var hl = (HIP_H - COM_H) * sc;
+    var L = p.arm ? ARM : LEG, hl = ((p.arm ? ARM_H : HIP_H) - COM_H) * sc; // (from the hip, or the arms' shoulder)
     var hx = p.x + sa * hl, hy = p.y - ca * hl;
     var sp = Math.sin(p.leg), cp = Math.cos(p.leg);
     var dx = ca * f * sp - sa * cp, dy = sa * f * sp + ca * cp;
     var tx = ca * f * cp + sa * sp, ty = sa * f * cp - ca * sp;
-    for (j = 0; j < LEG.length; j++) {
-      var s = LEG[j][0] * sc;
+    for (j = 0; j < L.length; j++) {
+      var s = L[j][0] * sc;
       p.sx[NB + j] = hx + dx * s; p.sy[NB + j] = hy + dy * s;
       p.ex[NB + j] = p.legW * s * tx; p.ey[NB + j] = p.legW * s * ty;
     }
@@ -1328,7 +1349,8 @@
     p.prev = press; p.press = act;
     // a held leg tires after HOLD_TIRE s: it trembles and sinks, and is back down at HOLD_MAX s
     var tire = act && p.holdT > HOLD_TIRE ? Math.min(1, (p.holdT - HOLD_TIRE) / (HOLD_MAX - HOLD_TIRE)) : 0;
-    var tgt = act ? LEG_KICK - (LEG_KICK - LEG_REST) * tire * tire * (3 - 2 * tire) + LEG_SHAKE * tire * Math.sin(w.time * 45) : LEG_REST;
+    var rest = p.arm ? ARM_REST : LEG_REST, up = p.arm ? ARM_UP : LEG_KICK;
+    var tgt = act ? up - (up - rest) * tire * tire * (3 - 2 * tire) + LEG_SHAKE * tire * Math.sin(w.time * 45) : rest;
     var lw = (tgt - p.leg) * 30, ls = P.legSpd;
     if (lw > ls) lw = ls; else if (lw < -ls) lw = -ls;
     p.legW = lw;
@@ -1370,9 +1392,9 @@
       // getting up from 60-90° right over onto his other side)
       p.air = true;
       p.w += (60 * err - 11 * p.w) * dt;
-    } else if (act) {
+    } else if (act && !p.arm) {
       p.air = true;
-      p.w -= f * 12 * dt; // holding in the air rotates backwards -> bicycle kicks
+      p.w -= f * 12 * dt; // holding in the air rotates backwards -> bicycle kicks (arms up: he stays upright)
     } else {
       p.air = true;
       p.w += (9 * err - 1.8 * p.w) * dt;
@@ -1404,7 +1426,7 @@
     shiftPlayer(p, nx * pen * 0.7, ny * pen * 0.7);
     if (nx > 0.6) p.blk |= 1; else if (nx < -0.6) p.blk |= 2; // a wall / post on his left (1) or right (2),
     if (ny < -0.6) p.blk |= 4; // the ground (or a crossbar) under him (4)
-    if (ny < -0.6) { p.cT = 0; if (j === 0 || j === NS - 1) p.gT = 0; }
+    if (ny < -0.6) { p.cT = 0; if (j === 0 || (j === NS - 1 && !p.arm)) p.gT = 0; }
   }
 
   function closest(s, px, py, out) {
@@ -1754,7 +1776,7 @@
   // the last touch: who, with what, in which posture (airborne = no contact with the ground or anyone for a moment)
   function touched(w, b, p, kind) {
     b.lastTeam = p.team; b.lastBy[p.team] = p.id; b.lastPid = p.id; b.touchT[p.team] = w.time; b.stillT = 0;
-    b.lastKind = kind; b.lastAng = p.a; b.lastX = b.x;
+    b.lastKind = kind; b.lastAng = p.a; b.lastX = b.x; b.lastY = b.y;
     b.lastAir = p.cT > 0.06 && p.gT > 0.06; b.lastLeg = p.leg;
   }
   // a bicycle kick: the scoring side's player was last to touch the ball, with the raised kicking leg,
@@ -1773,7 +1795,7 @@
     for (var j = 0; j < NS; j++) {
       // a swinging leg (or the feet of a player taking off) gets a slightly bigger reach
       // so balls lying near the feet are caught
-      var lower = j < 2 || j >= NB;
+      var lower = j < 2 || (j >= NB && !p.arm);
       var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? POP_REACH : 0);
       var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = Rm + p.rad[j] + reach;
       var d2 = nx * nx + ny * ny;
@@ -1789,7 +1811,9 @@
       // a swinging leg scoops the ball: it always leaves at least at the map's kick angle,
       // so a ball lying dead on the ground can still be lofted towards a hoop or posts
       var kx = nx, ky = ny;
-      if (j >= NB && kicking && ny > -P.liftSin) { kx = p.f * P.liftCos; ky = -P.liftSin; }
+      // (arms: swinging, or held up - a block swats the ball forward, it doesn't just bounce it back up into the ring)
+      if (j >= NB && p.arm && (kicking || p.press) && nx * p.f < ARM_FWD) { kx = p.f * ARM_FWD; ky = -ARM_FWD_UP; }
+      else if (j >= NB && kicking && ny > -P.liftSin) { kx = p.f * P.liftCos; ky = -P.liftSin; }
       else if (popping && lower) {
         // taking off with the ball at the feet flicks it up: forward at the kick angle,
         // or almost straight up when it lies behind the player
@@ -1804,11 +1828,13 @@
         var jn = -(1 + e) * vn / (P.ballInvM + p.invM + rn * rn * p.invI);
         if (j >= NB) jn *= boost;
         b.vx += jn * nx * P.ballInvM; b.vy += jn * ny * P.ballInvM;
+        if (j >= NB && p.arm) capThrow(b, boost); // (any touch of the hands)
         p.vx -= jn * nx * p.invM * 0.6; p.vy -= jn * ny * p.invM * 0.6; p.w -= rn * jn * p.invI * 0.6;
         var vt = -rvx * ny + rvy * nx;
         b.spin += vt / R * 0.3;
-        touched(w, b, p, j >= NB ? 'kick' : (j === HEAD ? 'head' : 'body'));
-        if (w.events && jn > 250) w.events.push({ t: j >= NB ? 'kick' : (j === HEAD ? 'head' : 'body'), x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
+        var kind = j >= NB ? (p.arm ? 'hand' : 'kick') : (j === HEAD ? 'head' : 'body');
+        touched(w, b, p, kind);
+        if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
       }
       if (pen > 0) {
         var sx = b.x - p.sx[j], sy = b.y - p.sy[j];
@@ -1822,7 +1848,7 @@
   // The swinging leg is checked as a whole capsule (hip -> foot) so a ball anywhere along
   // the sweep gets kicked, and it always leaves at least at the map's kick angle.
   function legKick(w, b, p, P, boost) {
-    var R = P.ballR, hl = (HIP_H - COM_H) * p.sc;
+    var R = P.ballR, hl = ((p.arm ? ARM_H : HIP_H) - COM_H) * p.sc;
     var hx = p.x + Math.sin(p.a) * hl, hy = p.y - Math.cos(p.a) * hl;
     var fx = p.sx[NS - 1], fy = p.sy[NS - 1];
     var dx = fx - hx, dy = fy - hy, l2 = dx * dx + dy * dy;
@@ -1834,9 +1860,10 @@
     var rr = (P.shapeN && d >= 1e-6 ? reachTo(b, P, -nx / d, -ny / d) : R) + p.rad[NS - 1] + KICK_REACH; // (a ball with corners: as far as it reaches that way)
     if (d >= rr || d < 1e-6) return;
     nx /= d; ny /= d;
-    if (ny > -P.liftSin) { nx = p.f * P.liftCos; ny = -P.liftSin; }
+    if (p.arm && nx * p.f < ARM_FWD) { nx = p.f * ARM_FWD; ny = -ARM_FWD_UP; }
+    else if (ny > -P.liftSin) { nx = p.f * P.liftCos; ny = -P.liftSin; }
     // contact velocity: body motion + leg swing at that point of the leg
-    var rx = cx - p.x, ry = cy - p.y, s = t * LEG[LEG.length - 1][0] * p.sc;
+    var rx = cx - p.x, ry = cy - p.y, s = t * (p.arm ? ARM : LEG)[1][0] * p.sc;
     var ca = Math.cos(p.a), sa = Math.sin(p.a), sp = Math.sin(p.leg), cp = Math.cos(p.leg), f = p.f;
     var tx = ca * f * cp + sa * sp, ty = sa * f * cp - ca * sp;
     var vpx = p.vx - p.w * ry + p.legW * s * tx, vpy = p.vy + p.w * rx + p.legW * s * ty;
@@ -1845,10 +1872,17 @@
     var rn = rx * ny - ry * nx;
     var jn = -(1 + P.kickE) * vn / (P.ballInvM + p.invM + rn * rn * p.invI) * boost;
     b.vx += jn * nx * P.ballInvM; b.vy += jn * ny * P.ballInvM;
+    if (p.arm) capThrow(b, boost);
     p.vx -= jn * nx * p.invM * 0.6; p.vy -= jn * ny * p.invM * 0.6; p.w -= rn * jn * p.invI * 0.6;
     b.spin += p.f * 8;
-    touched(w, b, p, 'kick');
-    if (w.events && jn > 250) w.events.push({ t: 'kick', x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
+    var kind = p.arm ? 'hand' : 'kick';
+    touched(w, b, p, kind);
+    if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
+  }
+
+  function capThrow(b, boost) {
+    var v2 = b.vx * b.vx + b.vy * b.vy, vm = ARM_VMAX * boost;
+    if (v2 > vm * vm) { var k = vm / Math.sqrt(v2); b.vx *= k; b.vy *= k; }
   }
 
   function ballBall(a, b, R) {
@@ -2059,7 +2093,8 @@
       if (qk > 0 && b.touchGround && rand(w) < qk * 0.03) b.vy -= 120 + 220 * rand(w); // the shaking ground makes the ball hop
       if (outOfPlay(A, b)) b.outT += dt; else b.outT = 0;
       if (A.type !== 'bomb' && b.vx * b.vx + b.vy * b.vy < STILL_SPEED * STILL_SPEED) b.stillT += dt; else b.stillT = 0;
-      if (b.outT > OUT_TIME || b.stillT > STILL_TIME || !(Math.abs(b.x) < 1e6 && Math.abs(b.y) < 1e6)) {
+      if (A.type === 'hoop' && b.outT > INBOUND_T) inbound(w, b);
+      else if (b.outT > OUT_TIME || b.stillT > STILL_TIME || !(Math.abs(b.x) < 1e6 && Math.abs(b.y) < 1e6)) {
         var rx = W / 2 + (nb > 1 ? (bi === 0 ? -1 : 1) * twoBallGap(A) : 0);
         placeBall(b, rx, 150);
         if (w.events) w.events.push({ t: 'respawn', x: rx, y: 150 });
@@ -2086,6 +2121,31 @@
     else return false;
     return b.x < edge || b.x > W - edge;
   }
+  // (v4.4) basketball: the ball went out behind a backboard - the side that did not touch it last (nobody: the side
+  // defending that end) gets it, dropped just in front of its player nearest to that end
+  function inbound(w, b) {
+    var A = w.arena, left = b.x < W / 2, team = b.lastTeam >= 0 ? 1 - b.lastTeam : (left ? 0 : 1), best = null, bd = Infinity, i;
+    for (i = 0; i < 4; i++) {
+      var p = w.players[i], d = Math.abs(p.x - (left ? 0 : W));
+      if (p.active && p.team === team && d < bd) { bd = d; best = p; }
+    }
+    var lo = A.boardX + 60 + A.P.ballR, hi = W - lo, x = best ? best.x + best.f * 45 : (left ? lo + 200 : hi - 200);
+    x = Math.max(lo, Math.min(hi, x));
+    placeBall(b, x, GROUND - INBOUND_UP);
+    if (w.events) w.events.push({ t: 'inbound', x: x, y: GROUND - INBOUND_UP, team: team, id: best ? best.id : -1 });
+  }
+  // a basket from beyond the far line (the scoring side touched the ball last, out there): 2 points
+  function farShot(A, b, team) {
+    if (!(A.farX > 0) || b.lastTeam !== team) return false;
+    return (team === 1 ? b.lastX : W - b.lastX) >= A.farX;
+  }
+  // a dunk: the scoring side's hand put it in from over the rim, a moment ago
+  function isDunk(w, b, team) {
+    var A = w.arena;
+    if (A.type !== 'hoop' || b.lastTeam !== team || b.lastKind !== 'hand' || w.time - b.touchT[team] > DUNK_T) return false;
+    var x = team === 1 ? b.lastX : W - b.lastX;
+    return b.lastY < A.rimY + 5 && x > A.boardX && x < A.rimFront + DUNK_X;
+  }
   // who scores this step (team or -1); also fills w.credit (player id or -1) and w.scoreBall
   function scoreCheck(w) {
     var A = w.arena, i, b;
@@ -2103,7 +2163,11 @@
     for (i = 0; i < w.balls.length; i++) {
       b = w.balls[i];
       var s = checkScore(A, b);
-      if (s >= 0) { w.scoreBall = i; w.credit = b.lastBy[s]; return s; }
+      if (s >= 0) {
+        w.scoreBall = i; w.credit = b.lastBy[s]; w.scorePts = farShot(A, b, s) ? 2 : 1;
+        if (w.events && A.type === 'hoop') w.events.push({ t: 'swish', x: b.x, y: b.y, team: s, v: Math.round(Math.abs(b.vy)) });
+        return s;
+      }
     }
     return -1;
   }
@@ -2115,13 +2179,13 @@
     d.gT = s.gT; d.cT = s.cT; d.jumpCd = s.jumpCd; d.jumpT = s.jumpT; d.jumpKeep = s.jumpKeep; d.popT = s.popT; d.downT = s.downT; d.riseT = s.riseT; d.upHop = s.upHop; d.air = s.air; d.slide = s.slide;
     d.holdT = s.holdT;
     d.active = s.active; d.role = s.role; d.baseSc = s.baseSc;
-    if (d.sc !== s.sc) setScale(d, s.sc);
+    if (d.sc !== s.sc || d.arm !== s.arm) { d.arm = s.arm; setScale(d, s.sc); }
   }
   function copyBall(a, b) {
     a.x = b.x; a.y = b.y; a.vx = b.vx; a.vy = b.vy; a.ang = b.ang; a.spin = b.spin; a.outT = b.outT; a.stillT = b.stillT; a.over = b.over;
     a.lastBy[0] = b.lastBy[0]; a.lastBy[1] = b.lastBy[1]; a.touchT[0] = b.touchT[0]; a.touchT[1] = b.touchT[1];
     a.prevX = b.prevX; a.prevY = b.prevY; a.touchGround = b.touchGround; a.lastTeam = b.lastTeam;
-    a.lastKind = b.lastKind; a.lastAng = b.lastAng; a.lastX = b.lastX; a.lastPid = b.lastPid; a.lastAir = b.lastAir; a.lastLeg = b.lastLeg;
+    a.lastKind = b.lastKind; a.lastAng = b.lastAng; a.lastX = b.lastX; a.lastY = b.lastY; a.lastPid = b.lastPid; a.lastAir = b.lastAir; a.lastLeg = b.lastLeg;
     a.objT = b.objT;
   }
   function copyWorld(d, s) {
@@ -2144,14 +2208,14 @@
     for (i = 0; i < 4; i++) h.stun[i] = k.stun[i];
     h.craters.length = 0;
     for (i = 0; i < k.craters.length; i++) { var c0 = k.craters[i]; h.craters.push({ x: c0.x, r: c0.r, d: c0.d, t: c0.t }); }
-    d.credit = -1; d.scoreBall = 0;
+    d.credit = -1; d.scoreBall = 0; d.scorePts = 1;
     return d;
   }
   function emptyWorld() {
     var w = { time: 0, arena: null, settings: null, seed: 1,
       players: [makePlayer(0, 0, 0), makePlayer(0, 1, 1), makePlayer(1, 0, 2), makePlayer(1, 1, 3)],
       balls: [makeBall()], events: null, item: makeItem(), fx: makeFx(), hz: makeHz(), itemT: 0, bombT: 0,
-      credit: -1, scoreBall: 0, stick: new Float64Array(6), side: new Int8Array(6) };
+      credit: -1, scoreBall: 0, scorePts: 1, stick: new Float64Array(6), side: new Int8Array(6) };
     w.ball = w.balls[0];
     return w;
   }
@@ -2454,7 +2518,8 @@
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
     startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
-    groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle,
+    groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle, isDunk: isDunk, farShot: farShot, INBOUND_T: INBOUND_T,
+    ARM_H: ARM_H, ARM: ARM, ARM_REST: ARM_REST, ARM_UP: ARM_UP,
     buildArena: buildArena, twoBallGap: twoBallGap, createWorld: createWorld, resetRound: resetRound, step: step, stepPlayers: stepPlayers,
     shapes: shapes, setScale: setScale, copyWorld: copyWorld, emptyWorld: emptyWorld, ballFuture: ballFuture, ballNear: ballNear, scoreGap: scoreGap,
     Bot: Bot
@@ -2539,6 +2604,9 @@
     },
     // ---- effects ----
     kick: function (v, boost) { if (!this.ok('kick', 0.05)) return; var k = Math.min(1, v / 1500); this.tone(170, 55, 0.14, 'sine', 0.25 + 0.5 * k); this.noise(0.05, 0.12 + 0.2 * k, 1800, 0.8); if (boost) this.noise(0.3, 0.25, 600, 0.7); },
+    // (v4.4) basketball: the slap of a hand on the ball, the swish of the ball through the net
+    slap: function (v, boost) { if (!this.ok('slap', 0.05)) return; var k = Math.min(1, v / 1500); this.noise(0.05, 0.2 + 0.25 * k, 2600, 0.9); this.tone(220, 95, 0.1, 'sine', 0.18 + 0.35 * k); if (boost) this.noise(0.3, 0.25, 600, 0.7); },
+    swish: function () { if (!this.ok('swish', 0.4)) return; this.noise(0.42, 0.3, 4300, 1.4, 0, 0.05); this.noise(0.32, 0.16, 2400, 1.8, 0.06, 0.06); },
     bounce: function (v) { if (!this.ok('bounce', 0.06)) return; var k = Math.min(1, v / 1200); this.tone(125, 70, 0.09, 'sine', 0.08 + 0.3 * k); },
     post: function () { if (!this.ok('post', 0.08)) return; this.tone(1250, 1180, 0.35, 'triangle', 0.22); this.tone(1870, 1800, 0.25, 'sine', 0.08); },
     jump: function () { if (!this.ok('jump', 0.09)) return; this.tone(240, 420, 0.08, 'sine', 0.04); },
@@ -3102,20 +3170,73 @@
     c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillRect(D - 4, GROUND + 2, 8, 34);
     c.restore();
   }
-  function drawHoop(c, A, side, layer, col) {
+  // (v4.4) the net of each hoop moves: a ball inside stretches it and pushes its strings aside, and when the ball has
+  // gone through it swings for a moment (netSt: per side, the world time the ball was last inside and how deep)
+  var netSt = [{ t: -9, k: 0 }, { t: -9, k: 0 }], NET_H = 64, NET_ROWS = 3;
+  function netShape(A, side, balls, t) {
+    var bx = A.boardX, rf = A.rimFront, ry = A.rimY, st = netSt[side], R = A.P.ballR, k = 0, i;
+    if (!(t >= st.t)) { st.t = -9; st.k = 0; } // (time went back: a new round, a replay)
+    for (i = 0; balls && i < balls.length; i++) {
+      var b = balls[i], lx = side ? W - b.x : b.x;
+      if (lx > bx && lx < rf + R * 0.3 && b.y > ry - R * 0.6 && b.y < ry + NET_H + R) {
+        k = Math.max(k, Math.min(1, (b.y - (ry - R * 0.6)) / (NET_H * 0.7)) * Math.min(1, Math.abs(b.vy) / 400 + 0.3));
+      }
+    }
+    if (k > 0) { st.t = t; st.k = Math.max(k, st.k * 0.9); }
+    var age = t - st.t, wob = age >= 0 && age < 1.5 ? st.k * Math.exp(-age * 4.5) * Math.cos(age * 21) : 0;
+    return { k: k, wob: wob };
+  }
+  function netPoint(A, side, i, n, f, sh, balls, out) {
+    var bx = A.boardX, rf = A.rimFront, ry = A.rimY, R = A.P.ballR;
+    var tx = bx + 10 + (rf - bx - 10) * i / n, bxx = bx + 24 + (rf - bx - 40) * i / n;
+    var x = tx + (bxx - tx) * f, y = ry + NET_H * f, mid = (bx + rf) / 2;
+    // stretched down and swinging (the bottom most), pushed aside by a ball
+    y += f * (18 * sh.k + 10 * Math.abs(sh.wob));
+    x += f * f * 9 * sh.wob * (i / n - 0.5) * 2 + f * 6 * sh.wob;
+    for (var j = 0; f > 0 && balls && j < balls.length; j++) {
+      var b = balls[j], lx = side ? W - b.x : b.x, dx = x - lx, dy = y - b.y, d = Math.sqrt(dx * dx + dy * dy), r = R + 5;
+      if (d < r && d > 1e-6) { x += dx / d * (r - d) * 0.9; y += dy / d * (r - d) * 0.9; }
+      else if (d <= 1e-6) x += x < mid ? -r : r;
+    }
+    out[0] = x; out[1] = y;
+  }
+  var npA = [0, 0], npB = [0, 0];
+  function netLine(path, A, side, i0, i1, n, sh, balls) {
+    for (var r = 0; r <= NET_ROWS; r++) {
+      var f = r / NET_ROWS;
+      netPoint(A, side, i0 + (i1 - i0) * f, n, f, sh, balls, npA);
+      if (r === 0) path.moveTo(npA[0], npA[1]); else path.lineTo(npA[0], npA[1]);
+    }
+  }
+  function drawHoop(c, A, side, layer, col, balls, t) {
     var bx = A.boardX, rf = A.rimFront, ry = A.rimY;
     c.save();
     if (side === 1) { c.translate(W, 0); c.scale(-1, 1); }
     if (layer === 'back') {
+      // (v4.4) the far line: a basket from beyond it is worth 2 points (at the middle of the court: one line for both
+      // hoops) - painted on the floor and standing up from it, with "+2 ▶" by it on the side a shot into this hoop
+      // counts 2 from (the arrow points to the hoop)
+      if (A.farX > 0) {
+        var fx = Math.min(A.farX, W / 2);
+        if (side === 0 || fx < W / 2 - 1) {
+          c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillRect(fx - 4, GROUND + 2, 8, 34);
+          c.save(); c.globalAlpha = 0.75; c.setLineDash([14, 10]); c.lineCap = 'round';
+          c.strokeStyle = INK; c.lineWidth = 8; line(c, fx, GROUND - 175, fx, GROUND);
+          c.strokeStyle = '#ffffff'; c.lineWidth = 4; line(c, fx, GROUND - 175, fx, GROUND); c.restore();
+        }
+        c.save(); c.translate(fx + 44, GROUND - 160); if (side === 1) c.scale(-1, 1);
+        rrect(c, -36, -17, 72, 34, 17); c.fillStyle = 'rgba(255,255,255,0.88)'; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+        c.fillStyle = INK; c.font = '900 22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(side === 1 ? '+2 ▶' : '◀ +2', 0, 1); c.restore();
+      }
       var p = new Path2D(); p.moveTo(bx - 55, GROUND); p.lineTo(bx - 55, ry + 70); p.lineTo(bx, ry + 40);
       outlined(c, p, 15, 9, col);
       rrect(c, bx - 8, ry - 165, 16, 220, 4); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
     } else {
-      var net = new Path2D(), n = 5, i;
+      var net = new Path2D(), n = 5, i, sh = netShape(A, side, balls, t || 0);
       for (i = 0; i <= n; i++) {
-        var tx = bx + 10 + (rf - bx - 10) * i / n, bxx = bx + 24 + (rf - bx - 40) * i / n;
-        net.moveTo(tx, ry); net.lineTo(bxx, ry + 64);
-        if (i < n) { var tx2 = bx + 10 + (rf - bx - 10) * (i + 1) / n, bx2 = bx + 24 + (rf - bx - 40) * (i + 1) / n; net.moveTo(tx, ry); net.lineTo(bx2, ry + 64); net.moveTo(tx2, ry); net.lineTo(bxx, ry + 64); }
+        netLine(net, A, side, i, i, n, sh, balls);
+        if (i < n) { netLine(net, A, side, i, i + 1, n, sh, balls); netLine(net, A, side, i + 1, i, n, sh, balls); }
       }
       outlined(c, net, 5.5, 2.5, '#ffffff');
       var rim = new Path2D(); rim.moveTo(bx, ry); rim.lineTo(rf + 3, ry);
@@ -3156,10 +3277,11 @@
     c.save(); c.globalAlpha = 0.5; c.setLineDash([18, 14]); c.strokeStyle = '#ffffff'; c.lineWidth = 4;
     line(c, x, GROUND - 200, x, GROUND); c.restore();
   }
-  function structures(c, A, layer, colorOf) {
+  // (balls, t: the balls and the world time - the nets of the hoops move with the ball)
+  function structures(c, A, layer, colorOf, balls, t) {
     switch (A.type) {
       case 'goal': if (layer === 'back') { drawGoal(c, A, 0, colorOf(0)); drawGoal(c, A, 1, colorOf(1)); } break;
-      case 'hoop': drawHoop(c, A, 0, layer, colorOf(0)); drawHoop(c, A, 1, layer, colorOf(1)); break;
+      case 'hoop': drawHoop(c, A, 0, layer, colorOf(0), balls, t); drawHoop(c, A, 1, layer, colorOf(1), balls, t); break;
       case 'posts': if (layer === 'back') { drawPosts(c, A, 0, colorOf(0)); drawPosts(c, A, 1, colorOf(1)); } break;
       case 'volley': if (layer === 'back') drawNet(c, A); break;
       case 'bomb': if (layer === 'back') drawMidline(c); break;
@@ -3254,6 +3376,19 @@
     c.strokeStyle = INK; c.lineWidth = 13; line(c, 0, 0, 0, len);
     c.strokeStyle = skin; c.lineWidth = 7; line(c, 0, 2, 0, len);
     if (col) { c.strokeStyle = col; c.lineWidth = 8; line(c, 0, 0, 0, 11); }
+    c.restore();
+  }
+  // (v4.4) an arm that hits the ball (basketball): as long and thick as the arm of the physics, with an open hand
+  function bigArm(c, x, y, ang, col) {
+    var L = 54;
+    c.save(); c.translate(x, y); c.rotate(-ang);
+    c.lineCap = 'round';
+    c.strokeStyle = INK; c.lineWidth = 17; line(c, 0, 0, 0, L - 6);
+    c.strokeStyle = skin; c.lineWidth = 10; line(c, 0, 2, 0, L - 6);
+    if (col) { c.strokeStyle = col; c.lineWidth = 11; line(c, 0, 0, 0, 13); }
+    circle(c, 0, L - 2, 11); c.fillStyle = skin; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 2; // fingers
+    line(c, -4, L + 3, -5, L + 8); line(c, 0, L + 5, 0, L + 10); line(c, 4, L + 3, 5, L + 8);
     c.restore();
   }
   function hairPath(c, kind, hx, hy, r, color) {
@@ -3479,10 +3614,12 @@
     skin = look.burnt ? BURNT_SKIN : SKIN;
     c.save();
     c.translate(p.x, p.y); c.rotate(p.a); c.scale(p.f * p.sc, p.sc);
-    // back arm
-    arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
+    // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
+    // legs still)
+    var hands = !!p.arm;
+    if (hands) bigArm(c, -3, SH_Y + 6, p.leg - 0.22, col.dark); else arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
     leg(c, -3, HIP_Y, 0.03);
-    leg(c, 3, HIP_Y, p.leg);
+    leg(c, 3, HIP_Y, hands ? E.LEG_REST : p.leg);
     // torso
     var tx = -15, ty = SH_Y - 3, tw = 30, th = HIP_Y - SH_Y + 6;
     rrect(c, tx, ty, tw, th, 11); c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -3518,7 +3655,7 @@
       circle(c, hx, hy, r + 9); c.fillStyle = 'rgba(190,225,255,0.28)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy, r + 3, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
     }
-    arm(c, 3, SH_Y + 6, 0.3 + at * 2.75, col.main);
+    if (hands) bigArm(c, 3, SH_Y + 6, p.leg, col.main); else arm(c, 3, SH_Y + 6, 0.3 + at * 2.75, col.main);
     if (look.frozen) {
       c.globalAlpha = 0.45; rrect(c, -28, HEAD_Y - 30, 56, COM_H - HEAD_Y + 40, 16); c.fillStyle = '#bfefff'; c.fill(); c.globalAlpha = 1;
       c.strokeStyle = '#ffffff'; c.lineWidth = 2;
@@ -4243,26 +4380,26 @@
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
   // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
-  // 6: v4.3.2 (the giant ball's goal 480 high)
-  var VERSION = 6;
+  // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds)
+  var VERSION = 7;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
   var EASE_T = 0.09, SNAP = 260;
 
   // ---------------------------------------------------------------- the state as numbers
-  var KINDS = ['', 'kick', 'head', 'body'];
+  var KINDS = ['', 'kick', 'head', 'body', 'hand'];
   var ITEM_TYPES = [''].concat(Object.keys(E.ITEMS));
   // player fields (b: true/false)
   var PF = [['x'], ['y'], ['vx'], ['vy'], ['a'], ['w'], ['leg'], ['legW'], ['phase'], ['prev', 1], ['press', 1], ['gT'], ['cT'],
     ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
   var BF = [['x'], ['y'], ['vx'], ['vy'], ['ang'], ['spin'], ['outT'], ['stillT'], ['over'], ['prevX'], ['prevY'], ['touchGround', 1],
-    ['lastTeam'], ['lastAng'], ['lastX'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
+    ['lastTeam'], ['lastAng'], ['lastX'], ['lastY'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
   function n01(v) { return v ? 1 : 0; }
 
   // the whole state of a world (what the next steps depend on) as an array of doubles
   function encode(w) {
-    var o = [VERSION, w.balls.length, w.time, w.seed, w.itemT, w.bombT, w.credit, w.scoreBall], i, j, k;
+    var o = [VERSION, w.balls.length, w.time, w.seed, w.itemT, w.bombT, w.credit, w.scoreBall, w.scorePts], i, j, k;
     for (i = 0; i < 4; i++) {
       var p = w.players[i];
       for (j = 0; j < PF.length; j++) o.push(PF[j][1] ? n01(p[PF[j][0]]) : p[PF[j][0]]);
@@ -4289,7 +4426,7 @@
   function decode(w, a) {
     if (a[0] !== VERSION) throw new Error('state version');
     var o = 1, nb = a[o++], i, j;
-    w.time = a[o++]; w.seed = a[o++]; w.itemT = a[o++]; w.bombT = a[o++]; w.credit = a[o++]; w.scoreBall = a[o++];
+    w.time = a[o++]; w.seed = a[o++]; w.itemT = a[o++]; w.bombT = a[o++]; w.credit = a[o++]; w.scoreBall = a[o++]; w.scorePts = a[o++];
     for (i = 0; i < 4; i++) {
       var p = w.players[i];
       for (j = 0; j < PF.length; j++) p[PF[j][0]] = PF[j][1] ? a[o++] === 1 : a[o++];
@@ -5242,7 +5379,8 @@
         { k: 'solo', t: 'seg', label: 'Số người mỗi bên', opts: [[false, '👥 2 người'], [true, '🧍 1 người']], hint: '1 người mỗi bên chỉ áp dụng ở 👥 2 người và 🤖 đấu bot (ở 🙋 4 người / 🤝 2 vs 2 luôn đủ 4 người).' },
         { k: 'jump', t: 'range', label: 'Lực nhảy', min: 400, max: 1800, step: 10, fmt: function (v) { return Math.round(v); }, hint: 'Nhảy cao bao nhiêu (bóng đá 1000).' },
         { k: 'g', t: 'range', label: 'Trọng lực người', min: 300, max: 3500, step: 50, fmt: function (v) { return Math.round(v); }, hint: 'Thấp: bay lâu, rơi chậm (Mặt Trăng 850). Cao: nặng nề.' },
-        { k: 'legSpd', t: 'range', label: 'Tốc độ vung chân', min: 6, max: 30, step: 0.5, fmt: n2, hint: 'Vung chân nhanh thì sút mạnh hơn.' },
+        { k: 'limb', t: 'seg', label: 'Bấm nút thì vung', opts: [['leg', '🦵 Chân'], ['arm', '✋ Tay']], hint: 'Chân: sút như bóng đá. Tay: vung hai tay từ dưới lên qua đầu như bóng rổ – giữ nút là giơ tay chặn bóng.' },
+        { k: 'legSpd', t: 'range', label: 'Tốc độ vung chân / tay', min: 6, max: 30, step: 0.5, fmt: n2, hint: 'Vung nhanh thì bóng bật đi mạnh hơn.' },
         { k: 'mu', t: 'range', label: 'Độ bám sân', min: 0.02, max: 1.2, step: 0.01, fmt: n2, hint: 'Thấp: trượt như trên băng (sân băng 0,12). Cao: đứng vững.' },
         { k: 'gear', t: 'seg', label: 'Đồ đội đầu của môn', opts: [['none', '🚫 Không'], ['band', '🎽 Băng đô'], ['cap', '🧢 Mũ lưỡi trai'], ['helmet', '🏈 Mũ bảo hiểm'], ['space', '👨‍🚀 Mũ phi hành gia']],
           hint: 'Đồ của môn: băng đô / mũ lưỡi trai chỉ hiện khi người chơi không đội mũ riêng.' }
@@ -6520,19 +6658,24 @@
     if (b.objT > last) return { word: 'ĐỒ VẬT GHI!', sub: last < 0 ? 'Không ai chạm bóng – đồ vật tự đưa vào! 🧱' : 'Bóng dội đồ vật' + OBJ_IN[A.type] + '! 🧱' };
     if (b.lastTeam < 0) return { word: word, sub: '' };
     var own = b.lastTeam !== team;
+    if (own && A.type === 'hoop') return { word: 'VÀO RỔ NHÀ!', sub: 'Ôi không, đưa bóng vào rổ nhà!' };
     if (own && A.type !== 'volley') return { word: 'PHẢN LƯỚI!', sub: 'Ôi không, đưa bóng vào lưới nhà!' };
     var goalX = team === 0 ? W : 0, far = Math.abs(goalX - b.lastX) > 900;
+    // (v4.4) basketball: a dunk, a basket from the far half worth 2 points
+    if (E.isDunk(w, b, team)) return { word: 'ÚP RỔ!', sub: '💥 Úp rổ cực mạnh!', dunk: true };
+    if (w.scorePts > 1) word = SCORE_WORDS[A.type] + ' +' + w.scorePts;
     if (E.isBicycle(b, team)) sub = 'XE ĐẠP CHỔNG NGƯỢC! 🚲';
     else if (b.lastKind === 'head') sub = A.type === 'hoop' ? 'Đánh đầu vào rổ! 🗣️' : 'ĐÁNH ĐẦU! 🗣️';
-    else if (w.fx.kick[team] > 0) sub = 'SIÊU SÚT LỬA! 🔥';
+    else if (w.scorePts > 1) sub = (far ? 'Ném từ xa tít' : 'Ném từ sân nhà') + ' – ' + w.scorePts + ' điểm! 🎯';
+    else if (w.fx.kick[team] > 0) sub = A.type === 'hoop' && w.arena.P.arm ? 'SIÊU NÉM LỬA! 🔥' : 'SIÊU SÚT LỬA! 🔥';
     else if (far && A.type !== 'volley') sub = A.type === 'hoop' ? 'Ném xa từ giữa sân! 🎯' : 'SÚT XA SIÊU PHẨM! 🚀';
     else if (G.roundT < 4) sub = 'CHỚP NHOÁNG! ⚡';
     return { word: word, sub: sub };
   }
   function onScore(team) {
     if (G.demo) { if (G.demoNext <= 0) G.demoNext = 1.3; return; }
-    var w = G.world, b = w.balls[w.scoreBall] || w.ball, col = teamCol(team);
-    G.scorer = team; G.credit = w.credit; G.noteT = 0; G.goalBall = w.scoreBall;
+    var w = G.world, b = w.balls[w.scoreBall] || w.ball, col = teamCol(team), pts = w.scorePts || 1;
+    G.scorer = team; G.credit = w.credit; G.noteT = 0; G.goalBall = w.scoreBall; G.pts = pts;
     if (G.wx) G.wx.zap = null;
     var com = commentary(w, team);
     G.word = com.word; G.sub = com.sub;
@@ -6541,10 +6684,10 @@
     var human = !soloish(G.mode) || team === G.me;
     G.scoreBefore = G.score.slice();
     if (G.mode === 'ffa') {
-      if (G.credit >= 0) { G.score[G.credit]++; col = pCol(G.credit); }
+      if (G.credit >= 0) { G.score[G.credit] += pts; col = pCol(G.credit); }
     } else if (G.mode === 'team4') {
-      for (var i = 0; i < 4; i++) if (slotTeam(i) === team) G.score[i]++;
-    } else G.score[team]++;
+      for (var i = 0; i < 4; i++) if (slotTeam(i) === team) G.score[i] += pts;
+    } else G.score[team] += pts;
     if (human) {
       var st = Meta.stats();
       st.goals++; st.goalsBySport[w.arena.map.id] = (st.goalsBySport[w.arena.map.id] || 0) + 1;
@@ -6552,7 +6695,7 @@
       Meta.save();
       if (soloish(G.mode)) { G.earned += 2; }
     }
-    G.state = 'scored'; G.timer = 1.9; G.shake = 1; G.excite = 1;
+    G.state = 'scored'; G.timer = 1.9; G.shake = com.dunk ? 1.7 : 1; G.excite = 1;
     G.rec.mark(w, team);
     var A0 = w.arena.type;
     if (b.lastTeam >= 0 && b.lastTeam !== team && A0 !== 'volley' && A0 !== 'bomb') statAdd(b.lastPid, 'own'); else statAdd(G.credit, 'goals');
@@ -7347,7 +7490,7 @@
   var FS = 90, RB = Math.round(16 / DT), REPLAY_LEAD = 5, REPLAY_SLOW = 0.4;
   // Next to the frames: the match clock of each frame (clk) and the engine events of each step (evs: [frame, event]),
   // so a highlight shows the time left and plays the sounds.
-  var SOUND_EVENTS = { kick: 1, head: 1, body: 1, bounce: 1, wall: 1, post: 1, shield: 1, jump: 1, explode: 1, pickup: 1, respawn: 1, thunder: 1, rumble: 1, whoosh: 1 };
+  var SOUND_EVENTS = { kick: 1, hand: 1, swish: 1, inbound: 1, head: 1, body: 1, bounce: 1, wall: 1, post: 1, shield: 1, jump: 1, explode: 1, pickup: 1, respawn: 1, thunder: 1, rumble: 1, whoosh: 1 };
   function Recorder() { this.buf = new Float32Array(RB * FS); this.clk = new Float32Array(RB); this.evs = []; this.n = 0; this.goal = -1; this.shotT = -1; this.lead = 0; }
   Recorder.prototype.push = function (w) {
     var f = this.buf, o = (this.n % RB) * FS, i, p, b, fx = w.fx, hz = w.hz, it = w.item, v = G.wxv;
@@ -7808,6 +7951,8 @@
     if (G.dbg) G.dbg.push({ r: 'save', t: s.t, round: G.round, by: s.by });
     var S = G.hlw, g = S.group;
     statAdd(s.by, 'saves');
+    // (v4.4) basketball: a block is called out as it happens
+    if (G.world && G.world.arena.P.arm && G.state === 'play' && !G.demo && s.by >= 0) { G.note = '✋ ' + whoName(s.by) + ' CHẶN BÓNG!'; G.noteT = 1.4; }
     if (g && g.def === s.def && s.t - g.last <= SAVE_CHAIN) { g.saves.push(s); g.last = s.t; return; }
     closeGroup(true);
     S.group = { def: s.def, saves: [s], last: s.t };
@@ -7860,6 +8005,7 @@
     if (G.cfg && G.cfg.fmt[0] === 't') { clk = []; for (var k = from; k <= to; k += HL.STEP) clk.push(Math.round(rec.clk[k % RB] * 10) / 10); }
     return Object.assign({
       frames: HL.encode(rec.buf, RB, from, to), map: G.world.arena.map.id, def: G.world.arena.map.custom ? G.world.arena.map.def : undefined, mods: G.roundMods || {}, swap: is4(G.mode) && G.round % 2 === 0,
+      arm: G.world.arena.P.arm ? 1 : undefined, // (v4.4: the players swing their arms; a clip kept before has legs)
       round: G.round, t: base, sounds: sounds, clk: clk, sc0: G.score.slice(), sc: G.score.slice(),
       marks: marks.map(function (m) { return { t: rel(m.t), kind: m.kind, bi: m.bi, by: m.by, team: m.team, danger: m.danger, beauty: m.beauty }; }),
       slow: slow.map(function (q) { return [rel(q[0]), rel(q[1])]; })
@@ -8205,6 +8351,7 @@
   function loadClip(ci) {
     var h = G.hlp, c = h.hl.clips[ci], w = E.createWorld(c.def ? E.normMap(c.def) : c.map, h.hl.match.settings, 1, c.mods || {});
     if (c.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
+    if (!c.arm) for (i = 0; i < 4; i++) w.players[i].arm = false; // (kept before v4.4: the leg's angle was recorded)
     h.ci = ci; h.c = c; h.k = 0; h.n = c.frames.length / FS; h.speed = inSlow(c, 0) ? REPLAY_SLOW : 1; h.hold = 0; h.si = 0;
     G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0;
     HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0, c.t);
@@ -8252,7 +8399,7 @@
     if (m.kind === 'save') {
       // each save in the colours of whoever made it (highlights kept by v2.5 only know the clip's first saver)
       var by = m.by !== undefined ? m.by : (c.by ? c.by[0] : -1), team = m.team !== undefined ? m.team : c.team;
-      txt = '🧤 CỨU THUA!'; col = by >= 0 ? G.looks.p[by].col : teamCol(team);
+      txt = w.arena.P.arm ? '✋ CHẶN BÓNG!' : '🧤 CỨU THUA!'; col = by >= 0 ? G.looks.p[by].col : teamCol(team);
     }
     else if (m.kind === 'zap') { txt = '⚡ SÉT!'; col = ZAP_COL; }
     else if (m.kind === 'miss') { txt = '😱 SUÝT VÀO!'; col = m.by >= 0 ? G.looks.p[m.by].col : teamCol(m.team); }
@@ -8290,6 +8437,7 @@
   }
   function clipTitle(c) {
     var icon = mapInfo(c.map, c.def).icon + ' ';
+    if (c.kind === 'save' && c.arm) return '✋ ' + (c.mixed ? 'Chặn bóng cả hai bên ×' + c.n : (c.n > 1 ? 'Chặn bóng liên tiếp ×' + c.n : 'Chặn bóng')) + (c.name ? ' · ' + c.name : '');
     if (c.kind === 'save') return '🧤 ' + (c.mixed ? 'Cứu thua cả hai bên ×' + c.n : (c.n > 1 ? 'Cứu thua liên tiếp ×' + c.n : 'Cứu thua')) + (c.name ? ' · ' + c.name : '');
     if (c.kind === 'zap') return icon + '⚡ Không ai được điểm';
     if (c.kind === 'miss') return '😱 Suýt vào' + (c.name ? ' · ' + c.name : '');
@@ -9150,6 +9298,12 @@
         sfx('kick', e.v, e.boost); sparks(e.x, e.y, Math.min(9, 2 + (e.v / 250) | 0), e.boost ? '#ffb02e' : null);
         if (e.v > 1100) { G.shake = Math.max(G.shake, 0.3); G.excite = Math.max(G.excite, 0.35); }
         break;
+      case 'hand': // (v4.4: basketball - a slap of the hands)
+        sfx('slap', e.v, e.boost); sparks(e.x, e.y, Math.min(9, 2 + (e.v / 250) | 0), e.boost ? '#ffb02e' : null);
+        if (e.v > 1100) { G.shake = Math.max(G.shake, 0.3); G.excite = Math.max(G.excite, 0.35); }
+        break;
+      case 'swish': sfx('swish', e.v); break; // the ball through the net
+      case 'inbound': sfx('whistle'); sparks(e.x, e.y, 8); break; // out behind a backboard: the other side's ball
       case 'body': sfx('bounce', e.v * 0.6); break;
       case 'bounce': sfx('bounce', e.v); if (e.v > 380) dust(e.x, e.y, 4); break;
       case 'wall': sfx('bounce', e.v * 0.8); break;
@@ -9173,6 +9327,7 @@
       if (!quiet) eventFx(e);
       if (e.t === 'pickup' && !G.demo) { var info = E.ITEMS[e.type]; G.note = info.icon + ' ' + whoName(e.id) + ': ' + info.name + '!'; G.noteT = 1.4; }
       if (e.t === 'respawn' && !G.demo && G.state === 'play') { G.note = 'TUNG BÓNG!'; G.noteT = 1.2; sfx('whistle'); }
+      if (e.t === 'inbound' && !G.demo && G.state === 'play') { G.note = '🏀 Bóng ra ngoài · ' + (e.id >= 0 ? whoName(e.id) : (e.team ? 'bên phải' : 'bên trái')) + ' phát bóng'; G.noteT = 1.4; }
     }
   }
   // the names over the score of a highlight: one per side (one per player with 4 players free for all);
@@ -9288,7 +9443,7 @@
       D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
-    D.structures(c, A, 'front', targetColor);
+    D.structures(c, A, 'front', targetColor, w.balls, w.time);
     D.bolt(c, wv.bolt);
     drawRedropSpots(c, w);
     D.bigMarks(c, w);
@@ -9385,7 +9540,9 @@
     if (!w || G.demo || G.mode === 'tutorial' || G.state !== 'play') return out;
     for (var i = 0; i < w.balls.length; i++) {
       var b = w.balls[i], left = Infinity;
-      if (b.outT > 0.25) left = Math.min(left, E.OUT_TIME - b.outT); // a ball just flying over a goal for a moment is no warning
+      // a ball just flying over a goal for a moment is no warning; in basketball (v4.4) a ball out is thrown in from the
+      // side after a second, not dropped at the centre
+      if (b.outT > 0.25 && w.arena.type !== 'hoop') left = Math.min(left, E.OUT_TIME - b.outT);
       if (b.stillT > 0) left = Math.min(left, E.STILL_TIME - b.stillT);
       if (left <= REDROP_WARN && left > 0) out.push({ left: left, x: W / 2 + (w.balls.length > 1 ? (i === 0 ? -1 : 1) * E.twoBallGap(w.arena) : 0) });
     }
@@ -9503,14 +9660,15 @@
       var ti = Math.min(1, (1.6 - G.timer) / 0.35), sc = easeBack(ti);
       var title = A.map.icon + ' ' + A.map.name.toUpperCase();
       var subTxt = G.modName ? 'Biến thể: ' + G.modName : 'Ván ' + G.round;
+      if (!G.modName && A.P.arm) subTxt += ' · ✋ Bấm: vung tay' + (A.farX > 0 ? ' · ném từ sân nhà +2' : ''); // (v4.4)
       banner(c, u, cx, v.ch * 0.36, title, subTxt, sc);
     } else if (G.state === 'scored' && (G.scorer >= 0 || G.noPoint)) {
       var t2 = Math.min(1, (1.9 - G.timer) / 0.4), s2 = easeBack(t2);
       var wcol = G.noPoint ? '#ffd23f' : (G.mode === 'ffa' && G.credit >= 0 ? pCol(G.credit).main : teamCol(G.scorer).main);
       var sub = G.sub;
       if (G.noPoint) { /* nobody scores */ }
-      else if (G.mode === 'ffa') sub = (G.credit >= 0 ? nameOf(G.credit) + ' +1' : 'Không ai được điểm') + (G.sub ? ' · ' + G.sub : '');
-      else if (G.mode === 'team4') sub = (G.scorer === 0 ? nameOf(0) + ' + ' + nameOf(1) : nameOf(2) + ' + ' + nameOf(3)) + ' +1' + (G.sub ? ' · ' + G.sub : '');
+      else if (G.mode === 'ffa') sub = (G.credit >= 0 ? nameOf(G.credit) + ' +' + (G.pts || 1) : 'Không ai được điểm') + (G.sub ? ' · ' + G.sub : '');
+      else if (G.mode === 'team4') sub = (G.scorer === 0 ? nameOf(0) + ' + ' + nameOf(1) : nameOf(2) + ' + ' + nameOf(3)) + ' +' + (G.pts || 1) + (G.sub ? ' · ' + G.sub : '');
       c.save(); c.translate(cx, v.ch * 0.38); c.scale(s2, s2); c.rotate(-0.06);
       D.textOutlined(c, G.word, 0, 0, 16 * u, wcol, '#ffffff');
       if (sub) D.textOutlined(c, sub, 0, 12 * u, 5.2 * u, '#ffffff', INK);
@@ -9633,6 +9791,7 @@
   // for the automated tests: step the game without waiting for the screen
   window.__api = { startMatch: startMatch, startTutorial: startTutorial, toMenu: toMenu, endMatch: endMatch, onScore: onScore,
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
+    render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
     // the score and the time / target the highlight shows right now
     hlInfo: function () { var h = G.hlp; return h ? { score: hlScoreAt(h.c, h.k / HL.RATE), info: hlInfoAt(h.c, h.k / HL.RATE), t: h.k / HL.RATE } : null; },
     weather: { trigger: triggerWeather, start: startPhenomenon, strike: doStrike } };

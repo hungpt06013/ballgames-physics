@@ -193,20 +193,73 @@
     c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillRect(D - 4, GROUND + 2, 8, 34);
     c.restore();
   }
-  function drawHoop(c, A, side, layer, col) {
+  // (v4.4) the net of each hoop moves: a ball inside stretches it and pushes its strings aside, and when the ball has
+  // gone through it swings for a moment (netSt: per side, the world time the ball was last inside and how deep)
+  var netSt = [{ t: -9, k: 0 }, { t: -9, k: 0 }], NET_H = 64, NET_ROWS = 3;
+  function netShape(A, side, balls, t) {
+    var bx = A.boardX, rf = A.rimFront, ry = A.rimY, st = netSt[side], R = A.P.ballR, k = 0, i;
+    if (!(t >= st.t)) { st.t = -9; st.k = 0; } // (time went back: a new round, a replay)
+    for (i = 0; balls && i < balls.length; i++) {
+      var b = balls[i], lx = side ? W - b.x : b.x;
+      if (lx > bx && lx < rf + R * 0.3 && b.y > ry - R * 0.6 && b.y < ry + NET_H + R) {
+        k = Math.max(k, Math.min(1, (b.y - (ry - R * 0.6)) / (NET_H * 0.7)) * Math.min(1, Math.abs(b.vy) / 400 + 0.3));
+      }
+    }
+    if (k > 0) { st.t = t; st.k = Math.max(k, st.k * 0.9); }
+    var age = t - st.t, wob = age >= 0 && age < 1.5 ? st.k * Math.exp(-age * 4.5) * Math.cos(age * 21) : 0;
+    return { k: k, wob: wob };
+  }
+  function netPoint(A, side, i, n, f, sh, balls, out) {
+    var bx = A.boardX, rf = A.rimFront, ry = A.rimY, R = A.P.ballR;
+    var tx = bx + 10 + (rf - bx - 10) * i / n, bxx = bx + 24 + (rf - bx - 40) * i / n;
+    var x = tx + (bxx - tx) * f, y = ry + NET_H * f, mid = (bx + rf) / 2;
+    // stretched down and swinging (the bottom most), pushed aside by a ball
+    y += f * (18 * sh.k + 10 * Math.abs(sh.wob));
+    x += f * f * 9 * sh.wob * (i / n - 0.5) * 2 + f * 6 * sh.wob;
+    for (var j = 0; f > 0 && balls && j < balls.length; j++) {
+      var b = balls[j], lx = side ? W - b.x : b.x, dx = x - lx, dy = y - b.y, d = Math.sqrt(dx * dx + dy * dy), r = R + 5;
+      if (d < r && d > 1e-6) { x += dx / d * (r - d) * 0.9; y += dy / d * (r - d) * 0.9; }
+      else if (d <= 1e-6) x += x < mid ? -r : r;
+    }
+    out[0] = x; out[1] = y;
+  }
+  var npA = [0, 0], npB = [0, 0];
+  function netLine(path, A, side, i0, i1, n, sh, balls) {
+    for (var r = 0; r <= NET_ROWS; r++) {
+      var f = r / NET_ROWS;
+      netPoint(A, side, i0 + (i1 - i0) * f, n, f, sh, balls, npA);
+      if (r === 0) path.moveTo(npA[0], npA[1]); else path.lineTo(npA[0], npA[1]);
+    }
+  }
+  function drawHoop(c, A, side, layer, col, balls, t) {
     var bx = A.boardX, rf = A.rimFront, ry = A.rimY;
     c.save();
     if (side === 1) { c.translate(W, 0); c.scale(-1, 1); }
     if (layer === 'back') {
+      // (v4.4) the far line: a basket from beyond it is worth 2 points (at the middle of the court: one line for both
+      // hoops) - painted on the floor and standing up from it, with "+2 ▶" by it on the side a shot into this hoop
+      // counts 2 from (the arrow points to the hoop)
+      if (A.farX > 0) {
+        var fx = Math.min(A.farX, W / 2);
+        if (side === 0 || fx < W / 2 - 1) {
+          c.fillStyle = 'rgba(255,255,255,0.9)'; c.fillRect(fx - 4, GROUND + 2, 8, 34);
+          c.save(); c.globalAlpha = 0.75; c.setLineDash([14, 10]); c.lineCap = 'round';
+          c.strokeStyle = INK; c.lineWidth = 8; line(c, fx, GROUND - 175, fx, GROUND);
+          c.strokeStyle = '#ffffff'; c.lineWidth = 4; line(c, fx, GROUND - 175, fx, GROUND); c.restore();
+        }
+        c.save(); c.translate(fx + 44, GROUND - 160); if (side === 1) c.scale(-1, 1);
+        rrect(c, -36, -17, 72, 34, 17); c.fillStyle = 'rgba(255,255,255,0.88)'; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+        c.fillStyle = INK; c.font = '900 22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(side === 1 ? '+2 ▶' : '◀ +2', 0, 1); c.restore();
+      }
       var p = new Path2D(); p.moveTo(bx - 55, GROUND); p.lineTo(bx - 55, ry + 70); p.lineTo(bx, ry + 40);
       outlined(c, p, 15, 9, col);
       rrect(c, bx - 8, ry - 165, 16, 220, 4); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
     } else {
-      var net = new Path2D(), n = 5, i;
+      var net = new Path2D(), n = 5, i, sh = netShape(A, side, balls, t || 0);
       for (i = 0; i <= n; i++) {
-        var tx = bx + 10 + (rf - bx - 10) * i / n, bxx = bx + 24 + (rf - bx - 40) * i / n;
-        net.moveTo(tx, ry); net.lineTo(bxx, ry + 64);
-        if (i < n) { var tx2 = bx + 10 + (rf - bx - 10) * (i + 1) / n, bx2 = bx + 24 + (rf - bx - 40) * (i + 1) / n; net.moveTo(tx, ry); net.lineTo(bx2, ry + 64); net.moveTo(tx2, ry); net.lineTo(bxx, ry + 64); }
+        netLine(net, A, side, i, i, n, sh, balls);
+        if (i < n) { netLine(net, A, side, i, i + 1, n, sh, balls); netLine(net, A, side, i + 1, i, n, sh, balls); }
       }
       outlined(c, net, 5.5, 2.5, '#ffffff');
       var rim = new Path2D(); rim.moveTo(bx, ry); rim.lineTo(rf + 3, ry);
@@ -247,10 +300,11 @@
     c.save(); c.globalAlpha = 0.5; c.setLineDash([18, 14]); c.strokeStyle = '#ffffff'; c.lineWidth = 4;
     line(c, x, GROUND - 200, x, GROUND); c.restore();
   }
-  function structures(c, A, layer, colorOf) {
+  // (balls, t: the balls and the world time - the nets of the hoops move with the ball)
+  function structures(c, A, layer, colorOf, balls, t) {
     switch (A.type) {
       case 'goal': if (layer === 'back') { drawGoal(c, A, 0, colorOf(0)); drawGoal(c, A, 1, colorOf(1)); } break;
-      case 'hoop': drawHoop(c, A, 0, layer, colorOf(0)); drawHoop(c, A, 1, layer, colorOf(1)); break;
+      case 'hoop': drawHoop(c, A, 0, layer, colorOf(0), balls, t); drawHoop(c, A, 1, layer, colorOf(1), balls, t); break;
       case 'posts': if (layer === 'back') { drawPosts(c, A, 0, colorOf(0)); drawPosts(c, A, 1, colorOf(1)); } break;
       case 'volley': if (layer === 'back') drawNet(c, A); break;
       case 'bomb': if (layer === 'back') drawMidline(c); break;
@@ -345,6 +399,19 @@
     c.strokeStyle = INK; c.lineWidth = 13; line(c, 0, 0, 0, len);
     c.strokeStyle = skin; c.lineWidth = 7; line(c, 0, 2, 0, len);
     if (col) { c.strokeStyle = col; c.lineWidth = 8; line(c, 0, 0, 0, 11); }
+    c.restore();
+  }
+  // (v4.4) an arm that hits the ball (basketball): as long and thick as the arm of the physics, with an open hand
+  function bigArm(c, x, y, ang, col) {
+    var L = 54;
+    c.save(); c.translate(x, y); c.rotate(-ang);
+    c.lineCap = 'round';
+    c.strokeStyle = INK; c.lineWidth = 17; line(c, 0, 0, 0, L - 6);
+    c.strokeStyle = skin; c.lineWidth = 10; line(c, 0, 2, 0, L - 6);
+    if (col) { c.strokeStyle = col; c.lineWidth = 11; line(c, 0, 0, 0, 13); }
+    circle(c, 0, L - 2, 11); c.fillStyle = skin; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 2; // fingers
+    line(c, -4, L + 3, -5, L + 8); line(c, 0, L + 5, 0, L + 10); line(c, 4, L + 3, 5, L + 8);
     c.restore();
   }
   function hairPath(c, kind, hx, hy, r, color) {
@@ -570,10 +637,12 @@
     skin = look.burnt ? BURNT_SKIN : SKIN;
     c.save();
     c.translate(p.x, p.y); c.rotate(p.a); c.scale(p.f * p.sc, p.sc);
-    // back arm
-    arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
+    // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
+    // legs still)
+    var hands = !!p.arm;
+    if (hands) bigArm(c, -3, SH_Y + 6, p.leg - 0.22, col.dark); else arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
     leg(c, -3, HIP_Y, 0.03);
-    leg(c, 3, HIP_Y, p.leg);
+    leg(c, 3, HIP_Y, hands ? E.LEG_REST : p.leg);
     // torso
     var tx = -15, ty = SH_Y - 3, tw = 30, th = HIP_Y - SH_Y + 6;
     rrect(c, tx, ty, tw, th, 11); c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -609,7 +678,7 @@
       circle(c, hx, hy, r + 9); c.fillStyle = 'rgba(190,225,255,0.28)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy, r + 3, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
     }
-    arm(c, 3, SH_Y + 6, 0.3 + at * 2.75, col.main);
+    if (hands) bigArm(c, 3, SH_Y + 6, p.leg, col.main); else arm(c, 3, SH_Y + 6, 0.3 + at * 2.75, col.main);
     if (look.frozen) {
       c.globalAlpha = 0.45; rrect(c, -28, HEAD_Y - 30, 56, COM_H - HEAD_Y + 40, 16); c.fillStyle = '#bfefff'; c.fill(); c.globalAlpha = 1;
       c.strokeStyle = '#ffffff'; c.lineWidth = 2;

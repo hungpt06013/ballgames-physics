@@ -74,6 +74,9 @@
     },
     // ---- effects ----
     kick: function (v, boost) { if (!this.ok('kick', 0.05)) return; var k = Math.min(1, v / 1500); this.tone(170, 55, 0.14, 'sine', 0.25 + 0.5 * k); this.noise(0.05, 0.12 + 0.2 * k, 1800, 0.8); if (boost) this.noise(0.3, 0.25, 600, 0.7); },
+    // (v4.4) basketball: the slap of a hand on the ball, the swish of the ball through the net
+    slap: function (v, boost) { if (!this.ok('slap', 0.05)) return; var k = Math.min(1, v / 1500); this.noise(0.05, 0.2 + 0.25 * k, 2600, 0.9); this.tone(220, 95, 0.1, 'sine', 0.18 + 0.35 * k); if (boost) this.noise(0.3, 0.25, 600, 0.7); },
+    swish: function () { if (!this.ok('swish', 0.4)) return; this.noise(0.42, 0.3, 4300, 1.4, 0, 0.05); this.noise(0.32, 0.16, 2400, 1.8, 0.06, 0.06); },
     bounce: function (v) { if (!this.ok('bounce', 0.06)) return; var k = Math.min(1, v / 1200); this.tone(125, 70, 0.09, 'sine', 0.08 + 0.3 * k); },
     post: function () { if (!this.ok('post', 0.08)) return; this.tone(1250, 1180, 0.35, 'triangle', 0.22); this.tone(1870, 1800, 0.25, 'sine', 0.08); },
     jump: function () { if (!this.ok('jump', 0.09)) return; this.tone(240, 420, 0.08, 'sine', 0.04); },

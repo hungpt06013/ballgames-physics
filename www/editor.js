@@ -356,7 +356,8 @@
         { k: 'solo', t: 'seg', label: 'Số người mỗi bên', opts: [[false, '👥 2 người'], [true, '🧍 1 người']], hint: '1 người mỗi bên chỉ áp dụng ở 👥 2 người và 🤖 đấu bot (ở 🙋 4 người / 🤝 2 vs 2 luôn đủ 4 người).' },
         { k: 'jump', t: 'range', label: 'Lực nhảy', min: 400, max: 1800, step: 10, fmt: function (v) { return Math.round(v); }, hint: 'Nhảy cao bao nhiêu (bóng đá 1000).' },
         { k: 'g', t: 'range', label: 'Trọng lực người', min: 300, max: 3500, step: 50, fmt: function (v) { return Math.round(v); }, hint: 'Thấp: bay lâu, rơi chậm (Mặt Trăng 850). Cao: nặng nề.' },
-        { k: 'legSpd', t: 'range', label: 'Tốc độ vung chân', min: 6, max: 30, step: 0.5, fmt: n2, hint: 'Vung chân nhanh thì sút mạnh hơn.' },
+        { k: 'limb', t: 'seg', label: 'Bấm nút thì vung', opts: [['leg', '🦵 Chân'], ['arm', '✋ Tay']], hint: 'Chân: sút như bóng đá. Tay: vung hai tay từ dưới lên qua đầu như bóng rổ – giữ nút là giơ tay chặn bóng.' },
+        { k: 'legSpd', t: 'range', label: 'Tốc độ vung chân / tay', min: 6, max: 30, step: 0.5, fmt: n2, hint: 'Vung nhanh thì bóng bật đi mạnh hơn.' },
         { k: 'mu', t: 'range', label: 'Độ bám sân', min: 0.02, max: 1.2, step: 0.01, fmt: n2, hint: 'Thấp: trượt như trên băng (sân băng 0,12). Cao: đứng vững.' },
         { k: 'gear', t: 'seg', label: 'Đồ đội đầu của môn', opts: [['none', '🚫 Không'], ['band', '🎽 Băng đô'], ['cap', '🧢 Mũ lưỡi trai'], ['helmet', '🏈 Mũ bảo hiểm'], ['space', '👨‍🚀 Mũ phi hành gia']],
           hint: 'Đồ của môn: băng đô / mũ lưỡi trai chỉ hiện khi người chơi không đội mũ riêng.' }

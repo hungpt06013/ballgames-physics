@@ -842,19 +842,24 @@
     if (b.objT > last) return { word: 'ĐỒ VẬT GHI!', sub: last < 0 ? 'Không ai chạm bóng – đồ vật tự đưa vào! 🧱' : 'Bóng dội đồ vật' + OBJ_IN[A.type] + '! 🧱' };
     if (b.lastTeam < 0) return { word: word, sub: '' };
     var own = b.lastTeam !== team;
+    if (own && A.type === 'hoop') return { word: 'VÀO RỔ NHÀ!', sub: 'Ôi không, đưa bóng vào rổ nhà!' };
     if (own && A.type !== 'volley') return { word: 'PHẢN LƯỚI!', sub: 'Ôi không, đưa bóng vào lưới nhà!' };
     var goalX = team === 0 ? W : 0, far = Math.abs(goalX - b.lastX) > 900;
+    // (v4.4) basketball: a dunk, a basket from the far half worth 2 points
+    if (E.isDunk(w, b, team)) return { word: 'ÚP RỔ!', sub: '💥 Úp rổ cực mạnh!', dunk: true };
+    if (w.scorePts > 1) word = SCORE_WORDS[A.type] + ' +' + w.scorePts;
     if (E.isBicycle(b, team)) sub = 'XE ĐẠP CHỔNG NGƯỢC! 🚲';
     else if (b.lastKind === 'head') sub = A.type === 'hoop' ? 'Đánh đầu vào rổ! 🗣️' : 'ĐÁNH ĐẦU! 🗣️';
-    else if (w.fx.kick[team] > 0) sub = 'SIÊU SÚT LỬA! 🔥';
+    else if (w.scorePts > 1) sub = (far ? 'Ném từ xa tít' : 'Ném từ sân nhà') + ' – ' + w.scorePts + ' điểm! 🎯';
+    else if (w.fx.kick[team] > 0) sub = A.type === 'hoop' && w.arena.P.arm ? 'SIÊU NÉM LỬA! 🔥' : 'SIÊU SÚT LỬA! 🔥';
     else if (far && A.type !== 'volley') sub = A.type === 'hoop' ? 'Ném xa từ giữa sân! 🎯' : 'SÚT XA SIÊU PHẨM! 🚀';
     else if (G.roundT < 4) sub = 'CHỚP NHOÁNG! ⚡';
     return { word: word, sub: sub };
   }
   function onScore(team) {
     if (G.demo) { if (G.demoNext <= 0) G.demoNext = 1.3; return; }
-    var w = G.world, b = w.balls[w.scoreBall] || w.ball, col = teamCol(team);
-    G.scorer = team; G.credit = w.credit; G.noteT = 0; G.goalBall = w.scoreBall;
+    var w = G.world, b = w.balls[w.scoreBall] || w.ball, col = teamCol(team), pts = w.scorePts || 1;
+    G.scorer = team; G.credit = w.credit; G.noteT = 0; G.goalBall = w.scoreBall; G.pts = pts;
     if (G.wx) G.wx.zap = null;
     var com = commentary(w, team);
     G.word = com.word; G.sub = com.sub;
@@ -863,10 +868,10 @@
     var human = !soloish(G.mode) || team === G.me;
     G.scoreBefore = G.score.slice();
     if (G.mode === 'ffa') {
-      if (G.credit >= 0) { G.score[G.credit]++; col = pCol(G.credit); }
+      if (G.credit >= 0) { G.score[G.credit] += pts; col = pCol(G.credit); }
     } else if (G.mode === 'team4') {
-      for (var i = 0; i < 4; i++) if (slotTeam(i) === team) G.score[i]++;
-    } else G.score[team]++;
+      for (var i = 0; i < 4; i++) if (slotTeam(i) === team) G.score[i] += pts;
+    } else G.score[team] += pts;
     if (human) {
       var st = Meta.stats();
       st.goals++; st.goalsBySport[w.arena.map.id] = (st.goalsBySport[w.arena.map.id] || 0) + 1;
@@ -874,7 +879,7 @@
       Meta.save();
       if (soloish(G.mode)) { G.earned += 2; }
     }
-    G.state = 'scored'; G.timer = 1.9; G.shake = 1; G.excite = 1;
+    G.state = 'scored'; G.timer = 1.9; G.shake = com.dunk ? 1.7 : 1; G.excite = 1;
     G.rec.mark(w, team);
     var A0 = w.arena.type;
     if (b.lastTeam >= 0 && b.lastTeam !== team && A0 !== 'volley' && A0 !== 'bomb') statAdd(b.lastPid, 'own'); else statAdd(G.credit, 'goals');
@@ -1669,7 +1674,7 @@
   var FS = 90, RB = Math.round(16 / DT), REPLAY_LEAD = 5, REPLAY_SLOW = 0.4;
   // Next to the frames: the match clock of each frame (clk) and the engine events of each step (evs: [frame, event]),
   // so a highlight shows the time left and plays the sounds.
-  var SOUND_EVENTS = { kick: 1, head: 1, body: 1, bounce: 1, wall: 1, post: 1, shield: 1, jump: 1, explode: 1, pickup: 1, respawn: 1, thunder: 1, rumble: 1, whoosh: 1 };
+  var SOUND_EVENTS = { kick: 1, hand: 1, swish: 1, inbound: 1, head: 1, body: 1, bounce: 1, wall: 1, post: 1, shield: 1, jump: 1, explode: 1, pickup: 1, respawn: 1, thunder: 1, rumble: 1, whoosh: 1 };
   function Recorder() { this.buf = new Float32Array(RB * FS); this.clk = new Float32Array(RB); this.evs = []; this.n = 0; this.goal = -1; this.shotT = -1; this.lead = 0; }
   Recorder.prototype.push = function (w) {
     var f = this.buf, o = (this.n % RB) * FS, i, p, b, fx = w.fx, hz = w.hz, it = w.item, v = G.wxv;
@@ -2130,6 +2135,8 @@
     if (G.dbg) G.dbg.push({ r: 'save', t: s.t, round: G.round, by: s.by });
     var S = G.hlw, g = S.group;
     statAdd(s.by, 'saves');
+    // (v4.4) basketball: a block is called out as it happens
+    if (G.world && G.world.arena.P.arm && G.state === 'play' && !G.demo && s.by >= 0) { G.note = '✋ ' + whoName(s.by) + ' CHẶN BÓNG!'; G.noteT = 1.4; }
     if (g && g.def === s.def && s.t - g.last <= SAVE_CHAIN) { g.saves.push(s); g.last = s.t; return; }
     closeGroup(true);
     S.group = { def: s.def, saves: [s], last: s.t };
@@ -2182,6 +2189,7 @@
     if (G.cfg && G.cfg.fmt[0] === 't') { clk = []; for (var k = from; k <= to; k += HL.STEP) clk.push(Math.round(rec.clk[k % RB] * 10) / 10); }
     return Object.assign({
       frames: HL.encode(rec.buf, RB, from, to), map: G.world.arena.map.id, def: G.world.arena.map.custom ? G.world.arena.map.def : undefined, mods: G.roundMods || {}, swap: is4(G.mode) && G.round % 2 === 0,
+      arm: G.world.arena.P.arm ? 1 : undefined, // (v4.4: the players swing their arms; a clip kept before has legs)
       round: G.round, t: base, sounds: sounds, clk: clk, sc0: G.score.slice(), sc: G.score.slice(),
       marks: marks.map(function (m) { return { t: rel(m.t), kind: m.kind, bi: m.bi, by: m.by, team: m.team, danger: m.danger, beauty: m.beauty }; }),
       slow: slow.map(function (q) { return [rel(q[0]), rel(q[1])]; })
@@ -2527,6 +2535,7 @@
   function loadClip(ci) {
     var h = G.hlp, c = h.hl.clips[ci], w = E.createWorld(c.def ? E.normMap(c.def) : c.map, h.hl.match.settings, 1, c.mods || {});
     if (c.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
+    if (!c.arm) for (i = 0; i < 4; i++) w.players[i].arm = false; // (kept before v4.4: the leg's angle was recorded)
     h.ci = ci; h.c = c; h.k = 0; h.n = c.frames.length / FS; h.speed = inSlow(c, 0) ? REPLAY_SLOW : 1; h.hold = 0; h.si = 0;
     G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0;
     HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0, c.t);
@@ -2574,7 +2583,7 @@
     if (m.kind === 'save') {
       // each save in the colours of whoever made it (highlights kept by v2.5 only know the clip's first saver)
       var by = m.by !== undefined ? m.by : (c.by ? c.by[0] : -1), team = m.team !== undefined ? m.team : c.team;
-      txt = '🧤 CỨU THUA!'; col = by >= 0 ? G.looks.p[by].col : teamCol(team);
+      txt = w.arena.P.arm ? '✋ CHẶN BÓNG!' : '🧤 CỨU THUA!'; col = by >= 0 ? G.looks.p[by].col : teamCol(team);
     }
     else if (m.kind === 'zap') { txt = '⚡ SÉT!'; col = ZAP_COL; }
     else if (m.kind === 'miss') { txt = '😱 SUÝT VÀO!'; col = m.by >= 0 ? G.looks.p[m.by].col : teamCol(m.team); }
@@ -2612,6 +2621,7 @@
   }
   function clipTitle(c) {
     var icon = mapInfo(c.map, c.def).icon + ' ';
+    if (c.kind === 'save' && c.arm) return '✋ ' + (c.mixed ? 'Chặn bóng cả hai bên ×' + c.n : (c.n > 1 ? 'Chặn bóng liên tiếp ×' + c.n : 'Chặn bóng')) + (c.name ? ' · ' + c.name : '');
     if (c.kind === 'save') return '🧤 ' + (c.mixed ? 'Cứu thua cả hai bên ×' + c.n : (c.n > 1 ? 'Cứu thua liên tiếp ×' + c.n : 'Cứu thua')) + (c.name ? ' · ' + c.name : '');
     if (c.kind === 'zap') return icon + '⚡ Không ai được điểm';
     if (c.kind === 'miss') return '😱 Suýt vào' + (c.name ? ' · ' + c.name : '');
@@ -3472,6 +3482,12 @@
         sfx('kick', e.v, e.boost); sparks(e.x, e.y, Math.min(9, 2 + (e.v / 250) | 0), e.boost ? '#ffb02e' : null);
         if (e.v > 1100) { G.shake = Math.max(G.shake, 0.3); G.excite = Math.max(G.excite, 0.35); }
         break;
+      case 'hand': // (v4.4: basketball - a slap of the hands)
+        sfx('slap', e.v, e.boost); sparks(e.x, e.y, Math.min(9, 2 + (e.v / 250) | 0), e.boost ? '#ffb02e' : null);
+        if (e.v > 1100) { G.shake = Math.max(G.shake, 0.3); G.excite = Math.max(G.excite, 0.35); }
+        break;
+      case 'swish': sfx('swish', e.v); break; // the ball through the net
+      case 'inbound': sfx('whistle'); sparks(e.x, e.y, 8); break; // out behind a backboard: the other side's ball
       case 'body': sfx('bounce', e.v * 0.6); break;
       case 'bounce': sfx('bounce', e.v); if (e.v > 380) dust(e.x, e.y, 4); break;
       case 'wall': sfx('bounce', e.v * 0.8); break;
@@ -3495,6 +3511,7 @@
       if (!quiet) eventFx(e);
       if (e.t === 'pickup' && !G.demo) { var info = E.ITEMS[e.type]; G.note = info.icon + ' ' + whoName(e.id) + ': ' + info.name + '!'; G.noteT = 1.4; }
       if (e.t === 'respawn' && !G.demo && G.state === 'play') { G.note = 'TUNG BÓNG!'; G.noteT = 1.2; sfx('whistle'); }
+      if (e.t === 'inbound' && !G.demo && G.state === 'play') { G.note = '🏀 Bóng ra ngoài · ' + (e.id >= 0 ? whoName(e.id) : (e.team ? 'bên phải' : 'bên trái')) + ' phát bóng'; G.noteT = 1.4; }
     }
   }
   // the names over the score of a highlight: one per side (one per player with 4 players free for all);
@@ -3610,7 +3627,7 @@
       D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
-    D.structures(c, A, 'front', targetColor);
+    D.structures(c, A, 'front', targetColor, w.balls, w.time);
     D.bolt(c, wv.bolt);
     drawRedropSpots(c, w);
     D.bigMarks(c, w);
@@ -3707,7 +3724,9 @@
     if (!w || G.demo || G.mode === 'tutorial' || G.state !== 'play') return out;
     for (var i = 0; i < w.balls.length; i++) {
       var b = w.balls[i], left = Infinity;
-      if (b.outT > 0.25) left = Math.min(left, E.OUT_TIME - b.outT); // a ball just flying over a goal for a moment is no warning
+      // a ball just flying over a goal for a moment is no warning; in basketball (v4.4) a ball out is thrown in from the
+      // side after a second, not dropped at the centre
+      if (b.outT > 0.25 && w.arena.type !== 'hoop') left = Math.min(left, E.OUT_TIME - b.outT);
       if (b.stillT > 0) left = Math.min(left, E.STILL_TIME - b.stillT);
       if (left <= REDROP_WARN && left > 0) out.push({ left: left, x: W / 2 + (w.balls.length > 1 ? (i === 0 ? -1 : 1) * E.twoBallGap(w.arena) : 0) });
     }
@@ -3825,14 +3844,15 @@
       var ti = Math.min(1, (1.6 - G.timer) / 0.35), sc = easeBack(ti);
       var title = A.map.icon + ' ' + A.map.name.toUpperCase();
       var subTxt = G.modName ? 'Biến thể: ' + G.modName : 'Ván ' + G.round;
+      if (!G.modName && A.P.arm) subTxt += ' · ✋ Bấm: vung tay' + (A.farX > 0 ? ' · ném từ sân nhà +2' : ''); // (v4.4)
       banner(c, u, cx, v.ch * 0.36, title, subTxt, sc);
     } else if (G.state === 'scored' && (G.scorer >= 0 || G.noPoint)) {
       var t2 = Math.min(1, (1.9 - G.timer) / 0.4), s2 = easeBack(t2);
       var wcol = G.noPoint ? '#ffd23f' : (G.mode === 'ffa' && G.credit >= 0 ? pCol(G.credit).main : teamCol(G.scorer).main);
       var sub = G.sub;
       if (G.noPoint) { /* nobody scores */ }
-      else if (G.mode === 'ffa') sub = (G.credit >= 0 ? nameOf(G.credit) + ' +1' : 'Không ai được điểm') + (G.sub ? ' · ' + G.sub : '');
-      else if (G.mode === 'team4') sub = (G.scorer === 0 ? nameOf(0) + ' + ' + nameOf(1) : nameOf(2) + ' + ' + nameOf(3)) + ' +1' + (G.sub ? ' · ' + G.sub : '');
+      else if (G.mode === 'ffa') sub = (G.credit >= 0 ? nameOf(G.credit) + ' +' + (G.pts || 1) : 'Không ai được điểm') + (G.sub ? ' · ' + G.sub : '');
+      else if (G.mode === 'team4') sub = (G.scorer === 0 ? nameOf(0) + ' + ' + nameOf(1) : nameOf(2) + ' + ' + nameOf(3)) + ' +' + (G.pts || 1) + (G.sub ? ' · ' + G.sub : '');
       c.save(); c.translate(cx, v.ch * 0.38); c.scale(s2, s2); c.rotate(-0.06);
       D.textOutlined(c, G.word, 0, 0, 16 * u, wcol, '#ffffff');
       if (sub) D.textOutlined(c, sub, 0, 12 * u, 5.2 * u, '#ffffff', INK);
@@ -3955,6 +3975,7 @@
   // for the automated tests: step the game without waiting for the screen
   window.__api = { startMatch: startMatch, startTutorial: startTutorial, toMenu: toMenu, endMatch: endMatch, onScore: onScore,
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
+    render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
     // the score and the time / target the highlight shows right now
     hlInfo: function () { var h = G.hlp; return h ? { score: hlScoreAt(h.c, h.k / HL.RATE), info: hlInfoAt(h.c, h.k / HL.RATE), t: h.k / HL.RATE } : null; },
     weather: { trigger: triggerWeather, start: startPhenomenon, strike: doStrike } };
