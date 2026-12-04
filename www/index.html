@@ -74,7 +74,7 @@
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.6 * var(--u)); }
   .btn.mode { color: #fff; font-size: calc(4.8 * var(--u)); padding: calc(2.4 * var(--u)) calc(1 * var(--u)); line-height: 1.15; }
   .btn.mode small { display: block; font-size: calc(2.9 * var(--u)); font-weight: 700; opacity: 0.95; margin-top: calc(0.4 * var(--u)); }
-  .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: calc(1.2 * var(--u)); margin-top: calc(2.2 * var(--u)); }
+  .icons { display: grid; grid-template-columns: repeat(9, 1fr); gap: calc(1.2 * var(--u)); margin-top: calc(2.2 * var(--u)); }
   .icons .btn { padding: calc(1 * var(--u)) 0; font-size: calc(5 * var(--u)); line-height: 1; }
   .icons .btn small { display: block; font-size: calc(2.4 * var(--u)); font-weight: 800; margin-top: calc(0.6 * var(--u)); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); margin: calc(1.4 * var(--u)) 0; flex-wrap: wrap; }
@@ -261,6 +261,11 @@
   .hcard { display: flex; align-items: flex-start; gap: calc(1.4 * var(--u)); flex-wrap: wrap; border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u));
     padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); background: var(--soft); }
   .hmain { flex: 1 1 calc(60 * var(--u)); min-width: 0; cursor: pointer; }
+  .hcard { position: relative; } .hcard .hmain { padding-right: calc(7 * var(--u)); }
+  .hstar { position: absolute; top: calc(0.6 * var(--u)); right: calc(0.8 * var(--u)); background: none; border: none; cursor: pointer; padding: calc(0.4 * var(--u));
+    font-size: calc(5.4 * var(--u)); line-height: 1; color: var(--muted); font-family: inherit; }
+  .hstar.on { color: #f5b301; }
+  .htabs { margin-bottom: calc(1.2 * var(--u)); } .htabs button { font-size: calc(3.4 * var(--u)); }
   .hmeta { font-weight: 700; font-size: calc(3 * var(--u)); color: var(--muted); }
   .hscore { font-weight: 900; font-size: calc(4 * var(--u)); margin: calc(0.3 * var(--u)) 0; }
   .hscore .r { color: var(--r-text); } .hscore .b { color: var(--b-text); }
@@ -269,6 +274,25 @@
   .hacts { display: flex; gap: calc(0.8 * var(--u)); flex-wrap: wrap; align-items: center; align-self: center; }
   .hacts .chip { font-size: calc(3 * var(--u)); }
   .hpick { width: calc(5 * var(--u)); height: calc(5 * var(--u)); margin: calc(1 * var(--u)) 0 0; accent-color: var(--green-d); flex: none; }
+  /* (v4.5) sounds of one's own */
+  .own { display: flex; align-items: center; gap: calc(1 * var(--u)); flex-wrap: wrap; padding: calc(0.8 * var(--u)) 0; border-bottom: calc(0.3 * var(--u)) dashed var(--muted); }
+  .own .oname { flex: 1 1 calc(40 * var(--u)); font-weight: 800; font-size: calc(3.3 * var(--u)); }
+  .own .oname small { display: block; font-weight: 700; color: var(--muted); font-size: calc(2.7 * var(--u)); }
+  .own .chip { font-size: calc(3 * var(--u)); }
+  .own .chip.rec { background: #e8463c; color: #fff; }
+  /* (v4.5) derbies */
+  .dname { font-weight: 900; font-size: calc(3.6 * var(--u)); }
+  .dsec { margin-top: calc(1.2 * var(--u)); }
+  .dsub { font-weight: 900; font-size: calc(3.2 * var(--u)); margin-bottom: calc(0.3 * var(--u)); }
+  .dline { font-weight: 800; font-size: calc(3 * var(--u)); white-space: pre-wrap; }
+  .dform .dfield { display: flex; flex-direction: column; gap: calc(0.4 * var(--u)); font-weight: 800; font-size: calc(3.1 * var(--u)); margin: calc(0.8 * var(--u)) 0; flex: 1; min-width: 0; }
+  .dform .dtwo, .dform .dprior { display: flex; gap: calc(1.4 * var(--u)); align-items: flex-end; }
+  .dform .dvs { padding-bottom: calc(2.4 * var(--u)); }
+  .dform .dprior input.num { width: 100%; }
+  .derbyInfo { font-weight: 800; margin: calc(-0.6 * var(--u)) 0 calc(1 * var(--u)); text-align: right; }
+  .derbyInfo .chip { font-size: calc(3 * var(--u)); }
+  .resultDerby { text-align: center; font-weight: 800; font-size: calc(3.4 * var(--u)); margin: calc(0.4 * var(--u)) 0; }
+  .resultDerby:empty { display: none; }
   .hgoals { margin-top: calc(1 * var(--u)); font-weight: 800; font-size: calc(3.1 * var(--u)); display: flex; flex-direction: column; gap: calc(0.3 * var(--u)); }
   .empty { text-align: center; font-weight: 800; color: var(--muted); padding: calc(4 * var(--u)) 0; font-size: calc(3.6 * var(--u)); }
   /* player stats of a match */
@@ -401,6 +425,7 @@
       <button class="btn" data-act="profiles">👤<small>Người chơi</small></button>
       <button class="btn" data-act="stats">📊<small>Thống kê</small></button>
       <button class="btn" data-act="history">📜<small>Lịch sử</small></button>
+      <button class="btn" data-act="derby">🏆<small>Derby</small></button>
       <button class="btn" data-act="tutorial">🎓<small>Hướng dẫn</small></button>
       <button class="btn" data-act="help">❓<small>Cách chơi</small></button>
       <button class="btn" data-act="settings">⚙️<small>Cài đặt</small></button>
@@ -416,6 +441,8 @@
       <div class="seg" id="lvlSeg"><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button></div></div>
     <div class="row" id="rowSide"><span>Bạn chơi bên</span>
       <div class="seg" id="sideSeg"><button data-v="L">◀ Trái (đỏ)</button><button data-v="R">Phải (xanh) ▶</button></div></div>
+    <div class="row hidden" id="rowDerby"><span>🏆 Derby</span><div class="seg" id="derbySeg"></div></div>
+    <div class="hint derbyInfo hidden" id="derbyInfo"></div>
     <div class="row" id="rowSlots"><span>Ai điều khiển?<small class="hint">chạm để đổi: người → bot Dễ → Thường → Khó</small></span><div class="slots" id="slotBtns"></div></div>
     <div class="row"><span>Thể thức</span>
       <div class="fmt">
@@ -512,7 +539,10 @@
       <button id="tgSfx" class="chip">🔊 Hiệu ứng âm thanh</button>
       <button id="tgDark" class="chip">🌙 Giao diện tối</button>
       <button id="tgAskDress" class="chip">👤 Hỏi đổi tên / trang phục trước trận</button>
+      <button id="tgSkinFx" class="chip">✨ Hiệu ứng ghi bàn theo quả bóng</button>
     </div></div>
+    <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· ghi âm hoặc tải lên tiếng của mình thay cho tiếng trong game · chỉ trên máy này</small></div>
+    <div id="ownSounds"></div>
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>
     <div class="row"><span class="hint" id="hlUsage"></span><button class="btn" id="hlClearAll">🗑️ Xoá tất cả highlight</button></div>
@@ -596,6 +626,7 @@
   <div class="panel">
     <div class="result" id="resultText">ĐỎ THẮNG!</div>
     <div class="result-score" id="resultScore"></div>
+    <div class="resultDerby" id="resultDerby"></div>
     <div class="reward" id="resultReward"></div>
     <div id="resultStats"></div>
     <button class="btn big green" id="overMain" data-act="restart">↻ CHƠI LẠI</button>
@@ -615,6 +646,7 @@
 <div id="history" class="overlay dim hidden">
   <div class="panel wide">
     <h2>📜 Lịch sử trận đấu</h2>
+    <div class="seg htabs" id="hTab"><button data-v="">📜 Tất cả trận</button><button data-v="fav" id="hTabFav">⭐ Trận yêu thích</button></div>
     <div class="filters">
       <div class="seg" id="hfMode"><button data-v="">Mọi chế độ</button><button data-v="2p">2 người</button><button data-v="bot">Đấu bot</button><button data-v="ffa">4 người</button><button data-v="team4">2 vs 2</button></div>
       <div class="seg" id="hfLevel"><button data-v="">Mọi mức bot</button><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button></div>
@@ -630,6 +662,16 @@
     </div>
     <div id="hList"></div>
     <!-- always at the bottom of the panel, however long the list -->
+    <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Xong</button></div>
+  </div>
+</div>
+
+<div id="derby" class="overlay dim hidden">
+  <div class="panel wide">
+    <h2>🏆 Derby</h2>
+    <p class="hint center">Hai người hay đấu với nhau? Tạo derby, chọn nó khi thiết lập trận 👥 2 người: kết quả mỗi trận được cộng vào derby.</p>
+    <div class="hbar"><span class="hint"></span><button class="btn green" id="dNew">➕ Tạo derby mới</button></div>
+    <div id="dList"></div>
     <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Xong</button></div>
   </div>
 </div>

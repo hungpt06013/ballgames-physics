@@ -285,5 +285,142 @@
   document.addEventListener('freeze', function () { S.setAway('hidden', true); });
   document.addEventListener('resume', seen);
 
+  // ---- (v4.5) sounds of one's own: recorded or uploaded, played instead of the game's ----
+  // name -> [how long one's own can be (s), at most how often it plays (s)]
+  var OWN = { kick: [1.5, 0.05], slap: [1.5, 0.05], bounce: [1.5, 0.06], post: [1.5, 0.08], jump: [1.5, 0.09], swish: [1.5, 0.4],
+    whistle: [2.5, 0.3], cheer: [4, 0.5], explode: [3, 0.3], buzzer: [3, 0.5] };
+  var LOUDER = { kick: 1, slap: 1, bounce: 1 }; // (these follow how hard the hit was)
+  S.OWN = OWN;
+  S.custom = {}; // name -> { data: Float32Array (mono, -1..1), rate, dur }
+  Object.keys(OWN).forEach(function (name) {
+    var synth = S[name];
+    S['def_' + name] = synth;
+    S[name] = function (v) {
+      var c = this.custom[name];
+      if (!c) return synth.apply(this, arguments);
+      if (!this.ok(name, OWN[name][1])) return;
+      this.playBuf(c, LOUDER[name] ? 0.35 + 0.65 * Math.min(1, (v || 800) / 1300) : 1);
+    };
+  });
+  // (also into the offline context of a highlight video's soundtrack: this.ac is then that one)
+  S.playBuf = function (c, vol) {
+    var ac = this.ac;
+    if (c.bufAc !== ac) { c.buf = ac.createBuffer(1, c.data.length, c.rate); c.buf.getChannelData(0).set(c.data); c.bufAc = ac; }
+    var src = ac.createBufferSource(), g = ac.createGain();
+    g.gain.value = vol; src.buffer = c.buf; src.connect(g); g.connect(this.sfx); src.start(ac.currentTime);
+  };
+  // the settings' ▶: the sound as it is now (his own or the game's), whatever the sound setting
+  S.preview = function (name) {
+    this.init();
+    if (!this.ac) return;
+    var keep = { sfxOn: this.sfxOn, quiet: this.quiet };
+    this.sfxOn = true; this.quiet = false; delete this.last[name];
+    try { this[name](1100); } finally { this.sfxOn = keep.sfxOn; this.quiet = keep.quiet; }
+  };
+  // a recording / a decoded file -> the sound kept: one channel, the silence before and after cut off, at most `limit`
+  // seconds (faded out at the end), as loud as it can be without clipping; null when there is nothing to hear
+  S.ownPrepare = function (buf, limit) {
+    var n = buf.length, ch = buf.numberOfChannels, rate = buf.sampleRate, mono = new Float32Array(n), i, k, d;
+    for (k = 0; k < ch; k++) { d = buf.getChannelData(k); for (i = 0; i < n; i++) mono[i] += d[i] / ch; }
+    var peak = 0;
+    for (i = 0; i < n; i++) { var a = mono[i] < 0 ? -mono[i] : mono[i]; if (a > peak) peak = a; }
+    if (peak < 0.004) return null;
+    var th = Math.max(0.008, peak * 0.06), from = 0, to = n - 1;
+    while (from < n && Math.abs(mono[from]) < th) from++;
+    while (to > from && Math.abs(mono[to]) < th) to--;
+    from = Math.max(0, from - Math.round(rate * 0.01)); to = Math.min(n - 1, to + Math.round(rate * 0.06));
+    var full = to - from + 1, len = Math.min(full, Math.round(limit * rate)), out = new Float32Array(len), gain = 0.92 / peak;
+    var fadeIn = Math.min(len, 48), fadeOut = Math.min(len, Math.round(rate * (len < full ? 0.08 : 0.02)));
+    for (i = 0; i < len; i++) {
+      var v = mono[from + i] * gain;
+      if (i < fadeIn) v *= i / fadeIn;
+      if (i >= len - fadeOut) v *= (len - i) / fadeOut;
+      out[i] = v;
+    }
+    return { data: out, rate: rate, dur: len / rate, cut: len < full };
+  };
+  // an uploaded file (ArrayBuffer) -> AudioBuffer
+  S.decode = function (ab) {
+    this.init();
+    var ac = this.ac;
+    if (!ac) return Promise.reject(new Error('no audio'));
+    return new Promise(function (res, rej) { var p = ac.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); });
+  };
+  // the microphone: records until stop() or `secs`; resolves to an AudioBuffer-like recording (onTick(seconds) meanwhile)
+  S.record = function (secs, onTick) {
+    this.init();
+    var ac = this.ac, self = this;
+    if (!ac || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return { done: Promise.reject(new Error('no mic')), stop: function () {} };
+    var chunks = [], n = 0, stopFn = null, stopped = false;
+    var done = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
+      return new Promise(function (res) {
+        var src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), mute = ac.createGain();
+        mute.gain.value = 0;
+        proc.onaudioprocess = function (e) {
+          if (stopped) return;
+          chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); n += e.inputBuffer.length;
+          if (onTick) onTick(n / ac.sampleRate);
+          if (n >= secs * ac.sampleRate) stopFn();
+        };
+        src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+        stopFn = function () {
+          if (stopped) return;
+          stopped = true;
+          try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) { /* gone already */ }
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          var data = new Float32Array(n), o = 0;
+          chunks.forEach(function (c) { data.set(c, o); o += c.length; });
+          res({ length: n, numberOfChannels: 1, sampleRate: ac.sampleRate, getChannelData: function () { return data; } });
+        };
+        if (stopped) { stopped = false; stopFn(); }
+      });
+    });
+    return { done: done, stop: function () { if (stopFn) stopFn(); else stopped = true; } };
+  };
+  // kept in this browser / app (IndexedDB): 16-bit samples
+  var sdbP = null;
+  function sdb() {
+    if (!sdbP) sdbP = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('no storage')); return; }
+      var q = indexedDB.open('bgp_sounds', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('own'); };
+      q.onsuccess = function () { res(q.result); };
+      q.onerror = function () { rej(q.error); };
+    });
+    return sdbP;
+  }
+  function sreq(mode, fn) {
+    return sdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('own', mode), r = fn(tx.objectStore('own'));
+        tx.oncomplete = function () { res(r && r.result); };
+        tx.onerror = tx.onabort = function () { rej(tx.error || new Error('storage failed')); };
+      });
+    });
+  }
+  S.ownSet = function (name, snd) {
+    var pcm = new Int16Array(snd.data.length);
+    for (var i = 0; i < pcm.length; i++) { var v = snd.data[i]; pcm[i] = v >= 1 ? 32767 : (v <= -1 ? -32767 : Math.round(v * 32767)); }
+    this.custom[name] = { data: snd.data, rate: snd.rate, dur: snd.dur };
+    return sreq('readwrite', function (st) { return st.put({ name: name, rate: snd.rate, pcm: pcm.buffer }, name); });
+  };
+  S.ownDel = function (name) {
+    delete this.custom[name];
+    return sreq('readwrite', function (st) { return st.delete(name); });
+  };
+  S.ownLoad = function () {
+    var self = this;
+    return sreq('readonly', function (st) { return st.getAll(); }).then(function (list) {
+      (list || []).forEach(function (x) {
+        if (!x || !OWN[x.name] || !x.pcm) return;
+        var pcm = new Int16Array(x.pcm), data = new Float32Array(pcm.length);
+        for (var i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32767;
+        self.custom[x.name] = { data: data, rate: x.rate, dur: data.length / x.rate };
+      });
+      return self.custom;
+    }, function () { return self.custom; });
+  };
+  S.ownReady = S.ownLoad();
+
   window.BGAudio = S;
 })();

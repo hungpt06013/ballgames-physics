@@ -74,7 +74,7 @@
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.6 * var(--u)); }
   .btn.mode { color: #fff; font-size: calc(4.8 * var(--u)); padding: calc(2.4 * var(--u)) calc(1 * var(--u)); line-height: 1.15; }
   .btn.mode small { display: block; font-size: calc(2.9 * var(--u)); font-weight: 700; opacity: 0.95; margin-top: calc(0.4 * var(--u)); }
-  .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: calc(1.2 * var(--u)); margin-top: calc(2.2 * var(--u)); }
+  .icons { display: grid; grid-template-columns: repeat(9, 1fr); gap: calc(1.2 * var(--u)); margin-top: calc(2.2 * var(--u)); }
   .icons .btn { padding: calc(1 * var(--u)) 0; font-size: calc(5 * var(--u)); line-height: 1; }
   .icons .btn small { display: block; font-size: calc(2.4 * var(--u)); font-weight: 800; margin-top: calc(0.6 * var(--u)); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); margin: calc(1.4 * var(--u)) 0; flex-wrap: wrap; }
@@ -261,6 +261,11 @@
   .hcard { display: flex; align-items: flex-start; gap: calc(1.4 * var(--u)); flex-wrap: wrap; border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u));
     padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); background: var(--soft); }
   .hmain { flex: 1 1 calc(60 * var(--u)); min-width: 0; cursor: pointer; }
+  .hcard { position: relative; } .hcard .hmain { padding-right: calc(7 * var(--u)); }
+  .hstar { position: absolute; top: calc(0.6 * var(--u)); right: calc(0.8 * var(--u)); background: none; border: none; cursor: pointer; padding: calc(0.4 * var(--u));
+    font-size: calc(5.4 * var(--u)); line-height: 1; color: var(--muted); font-family: inherit; }
+  .hstar.on { color: #f5b301; }
+  .htabs { margin-bottom: calc(1.2 * var(--u)); } .htabs button { font-size: calc(3.4 * var(--u)); }
   .hmeta { font-weight: 700; font-size: calc(3 * var(--u)); color: var(--muted); }
   .hscore { font-weight: 900; font-size: calc(4 * var(--u)); margin: calc(0.3 * var(--u)) 0; }
   .hscore .r { color: var(--r-text); } .hscore .b { color: var(--b-text); }
@@ -269,6 +274,25 @@
   .hacts { display: flex; gap: calc(0.8 * var(--u)); flex-wrap: wrap; align-items: center; align-self: center; }
   .hacts .chip { font-size: calc(3 * var(--u)); }
   .hpick { width: calc(5 * var(--u)); height: calc(5 * var(--u)); margin: calc(1 * var(--u)) 0 0; accent-color: var(--green-d); flex: none; }
+  /* (v4.5) sounds of one's own */
+  .own { display: flex; align-items: center; gap: calc(1 * var(--u)); flex-wrap: wrap; padding: calc(0.8 * var(--u)) 0; border-bottom: calc(0.3 * var(--u)) dashed var(--muted); }
+  .own .oname { flex: 1 1 calc(40 * var(--u)); font-weight: 800; font-size: calc(3.3 * var(--u)); }
+  .own .oname small { display: block; font-weight: 700; color: var(--muted); font-size: calc(2.7 * var(--u)); }
+  .own .chip { font-size: calc(3 * var(--u)); }
+  .own .chip.rec { background: #e8463c; color: #fff; }
+  /* (v4.5) derbies */
+  .dname { font-weight: 900; font-size: calc(3.6 * var(--u)); }
+  .dsec { margin-top: calc(1.2 * var(--u)); }
+  .dsub { font-weight: 900; font-size: calc(3.2 * var(--u)); margin-bottom: calc(0.3 * var(--u)); }
+  .dline { font-weight: 800; font-size: calc(3 * var(--u)); white-space: pre-wrap; }
+  .dform .dfield { display: flex; flex-direction: column; gap: calc(0.4 * var(--u)); font-weight: 800; font-size: calc(3.1 * var(--u)); margin: calc(0.8 * var(--u)) 0; flex: 1; min-width: 0; }
+  .dform .dtwo, .dform .dprior { display: flex; gap: calc(1.4 * var(--u)); align-items: flex-end; }
+  .dform .dvs { padding-bottom: calc(2.4 * var(--u)); }
+  .dform .dprior input.num { width: 100%; }
+  .derbyInfo { font-weight: 800; margin: calc(-0.6 * var(--u)) 0 calc(1 * var(--u)); text-align: right; }
+  .derbyInfo .chip { font-size: calc(3 * var(--u)); }
+  .resultDerby { text-align: center; font-weight: 800; font-size: calc(3.4 * var(--u)); margin: calc(0.4 * var(--u)) 0; }
+  .resultDerby:empty { display: none; }
   .hgoals { margin-top: calc(1 * var(--u)); font-weight: 800; font-size: calc(3.1 * var(--u)); display: flex; flex-direction: column; gap: calc(0.3 * var(--u)); }
   .empty { text-align: center; font-weight: 800; color: var(--muted); padding: calc(4 * var(--u)) 0; font-size: calc(3.6 * var(--u)); }
   /* player stats of a match */
@@ -401,6 +425,7 @@
       <button class="btn" data-act="profiles">👤<small>Người chơi</small></button>
       <button class="btn" data-act="stats">📊<small>Thống kê</small></button>
       <button class="btn" data-act="history">📜<small>Lịch sử</small></button>
+      <button class="btn" data-act="derby">🏆<small>Derby</small></button>
       <button class="btn" data-act="tutorial">🎓<small>Hướng dẫn</small></button>
       <button class="btn" data-act="help">❓<small>Cách chơi</small></button>
       <button class="btn" data-act="settings">⚙️<small>Cài đặt</small></button>
@@ -416,6 +441,8 @@
       <div class="seg" id="lvlSeg"><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button></div></div>
     <div class="row" id="rowSide"><span>Bạn chơi bên</span>
       <div class="seg" id="sideSeg"><button data-v="L">◀ Trái (đỏ)</button><button data-v="R">Phải (xanh) ▶</button></div></div>
+    <div class="row hidden" id="rowDerby"><span>🏆 Derby</span><div class="seg" id="derbySeg"></div></div>
+    <div class="hint derbyInfo hidden" id="derbyInfo"></div>
     <div class="row" id="rowSlots"><span>Ai điều khiển?<small class="hint">chạm để đổi: người → bot Dễ → Thường → Khó</small></span><div class="slots" id="slotBtns"></div></div>
     <div class="row"><span>Thể thức</span>
       <div class="fmt">
@@ -512,7 +539,10 @@
       <button id="tgSfx" class="chip">🔊 Hiệu ứng âm thanh</button>
       <button id="tgDark" class="chip">🌙 Giao diện tối</button>
       <button id="tgAskDress" class="chip">👤 Hỏi đổi tên / trang phục trước trận</button>
+      <button id="tgSkinFx" class="chip">✨ Hiệu ứng ghi bàn theo quả bóng</button>
     </div></div>
+    <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· ghi âm hoặc tải lên tiếng của mình thay cho tiếng trong game · chỉ trên máy này</small></div>
+    <div id="ownSounds"></div>
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>
     <div class="row"><span class="hint" id="hlUsage"></span><button class="btn" id="hlClearAll">🗑️ Xoá tất cả highlight</button></div>
@@ -596,6 +626,7 @@
   <div class="panel">
     <div class="result" id="resultText">ĐỎ THẮNG!</div>
     <div class="result-score" id="resultScore"></div>
+    <div class="resultDerby" id="resultDerby"></div>
     <div class="reward" id="resultReward"></div>
     <div id="resultStats"></div>
     <button class="btn big green" id="overMain" data-act="restart">↻ CHƠI LẠI</button>
@@ -615,6 +646,7 @@
 <div id="history" class="overlay dim hidden">
   <div class="panel wide">
     <h2>📜 Lịch sử trận đấu</h2>
+    <div class="seg htabs" id="hTab"><button data-v="">📜 Tất cả trận</button><button data-v="fav" id="hTabFav">⭐ Trận yêu thích</button></div>
     <div class="filters">
       <div class="seg" id="hfMode"><button data-v="">Mọi chế độ</button><button data-v="2p">2 người</button><button data-v="bot">Đấu bot</button><button data-v="ffa">4 người</button><button data-v="team4">2 vs 2</button></div>
       <div class="seg" id="hfLevel"><button data-v="">Mọi mức bot</button><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button></div>
@@ -630,6 +662,16 @@
     </div>
     <div id="hList"></div>
     <!-- always at the bottom of the panel, however long the list -->
+    <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Xong</button></div>
+  </div>
+</div>
+
+<div id="derby" class="overlay dim hidden">
+  <div class="panel wide">
+    <h2>🏆 Derby</h2>
+    <p class="hint center">Hai người hay đấu với nhau? Tạo derby, chọn nó khi thiết lập trận 👥 2 người: kết quả mỗi trận được cộng vào derby.</p>
+    <div class="hbar"><span class="hint"></span><button class="btn green" id="dNew">➕ Tạo derby mới</button></div>
+    <div id="dList"></div>
     <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Xong</button></div>
   </div>
 </div>
@@ -756,7 +798,7 @@
       sky: ['#93def9', '#fff0c4'], ground: '#ecc97d', ground2: '#f2d390', deco: 'sand',
       g: 2000, gBall: 300, jump: 1050, legSpd: 14, mu: 0.8,
       ballR: 30, ballM: 0.6, ballE: 0.7, ballDrag: 0.55, ballRoll: 2.5, kickE: 0.7, lift: 1.0,
-      netH: 230, serveY: 45, gear: 'cap' },
+      netH: 230, serveY: 380, gear: 'cap' },
     { id: 'moon', name: 'Bóng đá Mặt Trăng', icon: '🌙', type: 'goal', ball: 'soccer',
       sky: ['#070b24', '#1d2a5c'], ground: '#9ba1ae', ground2: '#8a909d', deco: 'moon', dark: true,
       g: 850, gBall: 650, jump: 690, legSpd: 15, mu: 0.85,
@@ -800,13 +842,13 @@
   var BALL_SHAPES = ['round', 'square', 'triangle', 'pentagon', 'hexagon', 'star'], SHAPE_N = { square: 4, triangle: 3, pentagon: 5, hexagon: 6, star: 5 };
   // the things of each way of scoring a sport takes from its base when the base scores another way
   var TYPE_DIMS = { goal: { goalH: 330, goalD: 165 }, hoop: { rimH: 300, boardX: 150, rimFront: 320 }, posts: { barH: 175, postX: 125 },
-    volley: { netH: 230, serveY: 45 }, bomb: {} };
+    volley: { netH: 230, serveY: 380 }, bomb: {} };
   // [smallest, biggest] of every number of a definition
   var LIMITS = {
     g: [300, 3500], gBall: [100, 3500], jump: [400, 1800], legSpd: [6, 30], mu: [0.02, 1.2],
     ballR: [10, 90], ballM: [0.2, 3], ballE: [0, 0.95], ballDrag: [0, 1.5], ballRoll: [0, 3], kickE: [0.3, 0.98], lift: [0.08, 1.3],
     goalH: [150, GROUND - 70], goalD: [80, 400], rimH: [150, 520], boardX: [60, 260], rimFront: [200, 520], barH: [80, 480], postX: [60, 320],
-    netH: [60, 450], serveY: [20, 300], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
+    netH: [60, 450], serveY: [20, 560], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
   };
   var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3], pe: [0, 1.5] };
   // (v4.3.1) an object that bounces players (pb, how much: pe): only a real hit bounces (faster than P_BOUNCE_MIN px/s
@@ -977,7 +1019,16 @@
   var DEFAULT_SETTINGS = { jump: 1, gravity: 1, bounce: 1, kick: 1, ballSize: 1, speed: 1,
     jumpDelay: 0.06, tapLen: 0.08, beginner: false, powerups: true, modifiers: true, bombTime: BOMB_TIME };
 
-  function seg(x1, y1, x2, y2, r) { return { x1: x1, y1: y1, x2: x2, y2: y2, r: r }; }
+  function seg(x1, y1, x2, y2, r) { return boxSeg({ x1: x1, y1: y1, x2: x2, y2: y2, r: r }); }
+  // (v4.5) the box round a segment with its thickness (and a pixel more): whatever is further than that from the box
+  // on one side can't touch it, so it is skipped at a glance (a custom sport's many objects made the bots slow)
+  function boxSeg(s) {
+    var r = s.r + 1, a = s.x1 < s.x2;
+    s.bx0 = (a ? s.x1 : s.x2) - r; s.bx1 = (a ? s.x2 : s.x1) + r;
+    a = s.y1 < s.y2;
+    s.by0 = (a ? s.y1 : s.y2) - r; s.by1 = (a ? s.y2 : s.y1) + r;
+    return s;
+  }
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 
   // mapId: a sport's id, or a sport itself (normMap(def).map: a highlight or an online round of a custom sport)
@@ -1101,6 +1152,25 @@
       else if (o.mv === 'spin') { ang += dir * om * t; w = dir * om; }
       var hl = o.k === 'bar' ? Math.max(0, o.len / 2 - o.r) : 0, ux = Math.cos(ang) * hl, uy = -Math.sin(ang) * hl;
       s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy; s.vx = vx; s.vy = vy; s.w = -w;
+      q.hl = hl; q.ux = ux; q.uy = uy; // (kept for moveObjs: a bar that doesn't turn keeps these)
+      boxSeg(s);
+    }
+  }
+  // (v4.5) the same, each step of the physics: only the moving objects (the others stay where buildArena / placeObjs
+  // put them), each with the very same sums as placeObjs, and the sine and cosine of the time worked out once for an
+  // object and its mirror image
+  function moveObjs(A, t) {
+    var o0 = null, om = 0, sn = 0, cs = 0;
+    for (var i = 0; i < A.objs.length; i++) {
+      var q = A.objs[i], o = q.o, s = q.s;
+      if (o.mv === 'none') continue;
+      var dir = q.side ? -1 : 1, cx = q.side ? W - o.x : o.x, cy = o.y, ux = q.ux, uy = q.uy;
+      if (o !== o0) { o0 = o; om = o.spd * 2 * Math.PI / 3; if (o.mv !== 'spin') { sn = Math.sin(om * t); cs = Math.cos(om * t); } }
+      if (o.mv === 'updown') { cy -= o.amp * sn; s.vy = -o.amp * om * cs; }
+      else if (o.mv === 'leftright') { cx += dir * o.amp * sn; s.vx = dir * o.amp * om * cs; }
+      else { var ang = (q.side ? 180 - o.ang : o.ang) * Math.PI / 180 + dir * om * t; ux = Math.cos(ang) * q.hl; uy = -Math.sin(ang) * q.hl; }
+      s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy;
+      boxSeg(s);
     }
   }
 
@@ -1177,6 +1247,10 @@
     else if (A.type === 'bomb') pos = [250, 560];
     else pos = [Math.max(215, (A.goalD || 0) + 55), 560]; // the back player stands just in front of a deep goal
     if (A.solo) pos = [Math.round((pos[0] + pos[1]) / 2), pos[1]]; // (1 a side: half way)
+    // (v4.5) the right side is the mirror image of the left one: the same sway, the other way round (half a sway
+    // period later: leaning back when the mate on the left leans forward...), so that with nobody pressing, or both
+    // sides pressing at the same moment, both get to the ball together
+    var sway = [rand(w) * 0.6, rand(w) * 0.6];
     for (i = 0; i < 4; i++) {
       p = pl[i];
       setScale(p, p.baseSc);
@@ -1187,18 +1261,18 @@
       p.leg = p.arm ? ARM_REST : LEG_REST; p.legW = 0; p.prev = p.press = false;
       p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
       p.holdT = 0;
-      p.phase = (p.role === 0 ? 0 : 1.9) + (p.team === 0 ? 0 : 0.8) + rand(w) * 0.6;
+      p.phase = (p.role === 0 ? 0 : 1.9) + sway[p.role] + (p.team === 0 ? 0 : Math.PI);
       if (!p.active) { p.x = -2000 - i * 300; p.y = GROUND - COM_H; }
       shapes(p);
     }
     var b0 = w.balls[0];
     if (A.type === 'volley') {
       var sx = serveTeam === 1 ? W - 560 : (serveTeam === 0 ? 560 : (rand(w) < 0.5 ? 560 : W - 560));
-      // volleyball-like serves start high so the receiving side has time to react
-      placeBall(b0, sx, A.map.serveY || 45);
+      // volleyball-like serves start above the server's head (v4.5: lower than before - 400 px above the sand, not 735 -
+      // so a round gets going sooner)
+      placeBall(b0, sx, A.map.serveY || 380);
     } else {
-      placeBall(b0, W / 2, A.type === 'bomb' ? 150 : 200);
-      b0.vx = (rand(w) - 0.5) * 60;
+      placeBall(b0, W / 2, A.type === 'bomb' ? 150 : 200); // (v4.5: straight down - it drifted to one side before)
     }
     if (w.balls.length > 1) {
       var b1 = w.balls[1], gap = twoBallGap(A);
@@ -1438,14 +1512,17 @@
   }
   var tmp2 = [0, 0];
 
-  var near = [];
+  // (v4.5) the segments near the player, in order: only these are looked at for each of his parts
+  var nearK = [];
   var tmpG = [0, 0];
   function playerStatic(A, p, craters) {
-    var P = A.P, mu = P.mu, segs = A.segs, j, k, reach = 115 * p.sc;
+    var P = A.P, mu = P.mu, segs = A.segs, j, k, q, s, reach = 115 * p.sc, nn = 0, px = p.x, py = p.y;
     for (k = 0; k < segs.length; k++) {
-      closest(segs[k], p.x, p.y, tmp2);
-      var ddx = p.x - tmp2[0], ddy = p.y - tmp2[1], lim = reach + segs[k].r;
-      near[k] = ddx * ddx + ddy * ddy < lim * lim;
+      s = segs[k];
+      if (s.pl === false || px < s.bx0 - reach || px > s.bx1 + reach || py < s.by0 - reach || py > s.by1 + reach) continue;
+      closest(s, px, py, tmp2);
+      var ddx = px - tmp2[0], ddy = py - tmp2[1], lim = reach + s.r;
+      if (ddx * ddx + ddy * ddy < lim * lim) nearK[nn++] = k;
     }
     // net games: each side stays in its own half
     var half = A.split ? W / 2 - 8 : -1;
@@ -1472,10 +1549,11 @@
       if (p.sx[j] - r < wl) hitStatic(p, j, 1, 0, wl - (p.sx[j] - r), 0, 0.3, 0);
       else if (p.sx[j] + r > wr) hitStatic(p, j, -1, 0, p.sx[j] + r - wr, 0, 0.3, 0);
       if (A.type === 'goal') offRoof(A, p, j, r);
-      for (k = 0; k < segs.length; k++) {
-        var s = segs[k];
-        if (!near[k] || s.pl === false) continue;
-        closest(s, p.sx[j], p.sy[j], tmp2);
+      for (q = 0; q < nn; q++) {
+        s = segs[nearK[q]];
+        x = p.sx[j]; y = p.sy[j];
+        if (x < s.bx0 - r || x > s.bx1 + r || y < s.by0 - r || y > s.by1 + r) continue;
+        closest(s, x, y, tmp2);
         var dx = p.sx[j] - tmp2[0], dy = p.sy[j] - tmp2[1], rr = r + s.r;
         var d2 = dx * dx + dy * dy;
         if (d2 < rr * rr && d2 > 1e-9) {
@@ -1680,7 +1758,7 @@
     var s0 = w && w.fx.shield[0] > 0 ? A.shield[0] : null, s1 = w && w.fx.shield[1] > 0 ? A.shield[1] : null;
     for (var k = 0; k < n + 2; k++) {
       var s = k < n ? segs[k] : (k === n ? s0 : s1);
-      if (!s) continue;
+      if (!s || b.x < s.bx0 - rc || b.x > s.bx1 + rc || b.y < s.by0 - rc || b.y > s.by1 + rc) continue;
       closest(s, b.x, b.y, tmp2);
       var dx = b.x - tmp2[0], dy = b.y - tmp2[1], d2 = dx * dx + dy * dy, rmax = rc + s.r;
       if (d2 >= rmax * rmax || d2 < 1e-9) continue;
@@ -1742,7 +1820,7 @@
     var s0 = w && w.fx.shield[0] > 0 ? A.shield[0] : null, s1 = w && w.fx.shield[1] > 0 ? A.shield[1] : null;
     for (var k = 0; k < n + 2; k++) {
       var s = k < n ? segs[k] : (k === n ? s0 : s1);
-      if (!s) continue;
+      if (!s || b.x < s.bx0 - R || b.x > s.bx1 + R || b.y < s.by0 - R || b.y > s.by1 + R) continue;
       closest(s, b.x, b.y, tmp2);
       var dx = b.x - tmp2[0], dy = b.y - tmp2[1], rr = R + s.r;
       var d2 = dx * dx + dy * dy;
@@ -1774,6 +1852,13 @@
   }
 
   // the last touch: who, with what, in which posture (airborne = no contact with the ground or anyone for a moment)
+  // (v4.5) volleyball: the first touch of a ball that comes over from the other side, on the player's own half, sends it
+  // up a bit higher (BUMP_UP times as fast upwards) so a team-mate has time to get under it and play it on
+  var BUMP_UP = 1.2;
+  function volleyBump(w, b, p) {
+    if (w.arena.type !== 'volley' || b.lastTeam !== 1 - p.team || b.vy >= 0 || (b.x < W / 2) !== (p.team === 0)) return;
+    b.vy *= BUMP_UP;
+  }
   function touched(w, b, p, kind) {
     b.lastTeam = p.team; b.lastBy[p.team] = p.id; b.lastPid = p.id; b.touchT[p.team] = w.time; b.stillT = 0;
     b.lastKind = kind; b.lastAng = p.a; b.lastX = b.x; b.lastY = b.y;
@@ -1833,6 +1918,7 @@
         var vt = -rvx * ny + rvy * nx;
         b.spin += vt / R * 0.3;
         var kind = j >= NB ? (p.arm ? 'hand' : 'kick') : (j === HEAD ? 'head' : 'body');
+        volleyBump(w, b, p);
         touched(w, b, p, kind);
         if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
       }
@@ -1876,6 +1962,7 @@
     p.vx -= jn * nx * p.invM * 0.6; p.vy -= jn * ny * p.invM * 0.6; p.w -= rn * jn * p.invI * 0.6;
     b.spin += p.f * 8;
     var kind = p.arm ? 'hand' : 'kick';
+    volleyBump(w, b, p);
     touched(w, b, p, kind);
     if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
   }
@@ -2023,8 +2110,9 @@
       var top = GROUND - movingGoalH(A, w.time);
       A.goalTop = top;
       A.segs[0].y1 = A.segs[1].y1 = top - 20; A.segs[0].y2 = A.segs[1].y2 = top;
+      boxSeg(A.segs[0]); boxSeg(A.segs[1]);
     }
-    if (A.objs.length) placeObjs(A, w.time);
+    if (A.objs.length) moveObjs(A, w.time);
     // the body parts come from the state alone (so a copied or received world steps exactly like the original)
     for (i = 0; i < 4; i++) if (pl[i].active) shapes(pl[i]);
     for (i = 0; i < 4; i++) {
@@ -2514,7 +2602,7 @@
     HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
-    normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
+    normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, boxSeg: boxSeg, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
     startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
@@ -2814,6 +2902,143 @@
   window.addEventListener('pageshow', seen);
   document.addEventListener('freeze', function () { S.setAway('hidden', true); });
   document.addEventListener('resume', seen);
+
+  // ---- (v4.5) sounds of one's own: recorded or uploaded, played instead of the game's ----
+  // name -> [how long one's own can be (s), at most how often it plays (s)]
+  var OWN = { kick: [1.5, 0.05], slap: [1.5, 0.05], bounce: [1.5, 0.06], post: [1.5, 0.08], jump: [1.5, 0.09], swish: [1.5, 0.4],
+    whistle: [2.5, 0.3], cheer: [4, 0.5], explode: [3, 0.3], buzzer: [3, 0.5] };
+  var LOUDER = { kick: 1, slap: 1, bounce: 1 }; // (these follow how hard the hit was)
+  S.OWN = OWN;
+  S.custom = {}; // name -> { data: Float32Array (mono, -1..1), rate, dur }
+  Object.keys(OWN).forEach(function (name) {
+    var synth = S[name];
+    S['def_' + name] = synth;
+    S[name] = function (v) {
+      var c = this.custom[name];
+      if (!c) return synth.apply(this, arguments);
+      if (!this.ok(name, OWN[name][1])) return;
+      this.playBuf(c, LOUDER[name] ? 0.35 + 0.65 * Math.min(1, (v || 800) / 1300) : 1);
+    };
+  });
+  // (also into the offline context of a highlight video's soundtrack: this.ac is then that one)
+  S.playBuf = function (c, vol) {
+    var ac = this.ac;
+    if (c.bufAc !== ac) { c.buf = ac.createBuffer(1, c.data.length, c.rate); c.buf.getChannelData(0).set(c.data); c.bufAc = ac; }
+    var src = ac.createBufferSource(), g = ac.createGain();
+    g.gain.value = vol; src.buffer = c.buf; src.connect(g); g.connect(this.sfx); src.start(ac.currentTime);
+  };
+  // the settings' ▶: the sound as it is now (his own or the game's), whatever the sound setting
+  S.preview = function (name) {
+    this.init();
+    if (!this.ac) return;
+    var keep = { sfxOn: this.sfxOn, quiet: this.quiet };
+    this.sfxOn = true; this.quiet = false; delete this.last[name];
+    try { this[name](1100); } finally { this.sfxOn = keep.sfxOn; this.quiet = keep.quiet; }
+  };
+  // a recording / a decoded file -> the sound kept: one channel, the silence before and after cut off, at most `limit`
+  // seconds (faded out at the end), as loud as it can be without clipping; null when there is nothing to hear
+  S.ownPrepare = function (buf, limit) {
+    var n = buf.length, ch = buf.numberOfChannels, rate = buf.sampleRate, mono = new Float32Array(n), i, k, d;
+    for (k = 0; k < ch; k++) { d = buf.getChannelData(k); for (i = 0; i < n; i++) mono[i] += d[i] / ch; }
+    var peak = 0;
+    for (i = 0; i < n; i++) { var a = mono[i] < 0 ? -mono[i] : mono[i]; if (a > peak) peak = a; }
+    if (peak < 0.004) return null;
+    var th = Math.max(0.008, peak * 0.06), from = 0, to = n - 1;
+    while (from < n && Math.abs(mono[from]) < th) from++;
+    while (to > from && Math.abs(mono[to]) < th) to--;
+    from = Math.max(0, from - Math.round(rate * 0.01)); to = Math.min(n - 1, to + Math.round(rate * 0.06));
+    var full = to - from + 1, len = Math.min(full, Math.round(limit * rate)), out = new Float32Array(len), gain = 0.92 / peak;
+    var fadeIn = Math.min(len, 48), fadeOut = Math.min(len, Math.round(rate * (len < full ? 0.08 : 0.02)));
+    for (i = 0; i < len; i++) {
+      var v = mono[from + i] * gain;
+      if (i < fadeIn) v *= i / fadeIn;
+      if (i >= len - fadeOut) v *= (len - i) / fadeOut;
+      out[i] = v;
+    }
+    return { data: out, rate: rate, dur: len / rate, cut: len < full };
+  };
+  // an uploaded file (ArrayBuffer) -> AudioBuffer
+  S.decode = function (ab) {
+    this.init();
+    var ac = this.ac;
+    if (!ac) return Promise.reject(new Error('no audio'));
+    return new Promise(function (res, rej) { var p = ac.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); });
+  };
+  // the microphone: records until stop() or `secs`; resolves to an AudioBuffer-like recording (onTick(seconds) meanwhile)
+  S.record = function (secs, onTick) {
+    this.init();
+    var ac = this.ac, self = this;
+    if (!ac || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return { done: Promise.reject(new Error('no mic')), stop: function () {} };
+    var chunks = [], n = 0, stopFn = null, stopped = false;
+    var done = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
+      return new Promise(function (res) {
+        var src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), mute = ac.createGain();
+        mute.gain.value = 0;
+        proc.onaudioprocess = function (e) {
+          if (stopped) return;
+          chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); n += e.inputBuffer.length;
+          if (onTick) onTick(n / ac.sampleRate);
+          if (n >= secs * ac.sampleRate) stopFn();
+        };
+        src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+        stopFn = function () {
+          if (stopped) return;
+          stopped = true;
+          try { src.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) { /* gone already */ }
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          var data = new Float32Array(n), o = 0;
+          chunks.forEach(function (c) { data.set(c, o); o += c.length; });
+          res({ length: n, numberOfChannels: 1, sampleRate: ac.sampleRate, getChannelData: function () { return data; } });
+        };
+        if (stopped) { stopped = false; stopFn(); }
+      });
+    });
+    return { done: done, stop: function () { if (stopFn) stopFn(); else stopped = true; } };
+  };
+  // kept in this browser / app (IndexedDB): 16-bit samples
+  var sdbP = null;
+  function sdb() {
+    if (!sdbP) sdbP = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('no storage')); return; }
+      var q = indexedDB.open('bgp_sounds', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('own'); };
+      q.onsuccess = function () { res(q.result); };
+      q.onerror = function () { rej(q.error); };
+    });
+    return sdbP;
+  }
+  function sreq(mode, fn) {
+    return sdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('own', mode), r = fn(tx.objectStore('own'));
+        tx.oncomplete = function () { res(r && r.result); };
+        tx.onerror = tx.onabort = function () { rej(tx.error || new Error('storage failed')); };
+      });
+    });
+  }
+  S.ownSet = function (name, snd) {
+    var pcm = new Int16Array(snd.data.length);
+    for (var i = 0; i < pcm.length; i++) { var v = snd.data[i]; pcm[i] = v >= 1 ? 32767 : (v <= -1 ? -32767 : Math.round(v * 32767)); }
+    this.custom[name] = { data: snd.data, rate: snd.rate, dur: snd.dur };
+    return sreq('readwrite', function (st) { return st.put({ name: name, rate: snd.rate, pcm: pcm.buffer }, name); });
+  };
+  S.ownDel = function (name) {
+    delete this.custom[name];
+    return sreq('readwrite', function (st) { return st.delete(name); });
+  };
+  S.ownLoad = function () {
+    var self = this;
+    return sreq('readonly', function (st) { return st.getAll(); }).then(function (list) {
+      (list || []).forEach(function (x) {
+        if (!x || !OWN[x.name] || !x.pcm) return;
+        var pcm = new Int16Array(x.pcm), data = new Float32Array(pcm.length);
+        for (var i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32767;
+        self.custom[x.name] = { data: data, rate: x.rate, dur: data.length / x.rate };
+      });
+      return self.custom;
+    }, function () { return self.custom; });
+  };
+  S.ownReady = S.ownLoad();
 
   window.BGAudio = S;
 })();
@@ -3611,7 +3836,10 @@
   // look: { col:{main,dark}, hat, hair, shirt, num, face, frozen, armT, mapId, hairCol }
   function player(c, p, look) {
     var col = look.col, at = look.armT || 0, mid = look.mapId;
-    skin = look.burnt ? BURNT_SKIN : SKIN;
+    // (v4.5) the score effects of the ball skins: a player turned into a snowman, or gilded
+    if (look.snowman) { snowman(c, p, look); return; }
+    if (look.gold) col = GOLD_COL;
+    skin = look.gold ? GOLD_SKIN : (look.burnt ? BURNT_SKIN : SKIN);
     c.save();
     c.translate(p.x, p.y); c.rotate(p.a); c.scale(p.f * p.sc, p.sc);
     // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
@@ -3651,6 +3879,11 @@
       if (h) hat(c, h, hx, hy, r, col);
     }
     face(c, look.face, hx, hy);
+    if (look.googly !== undefined) googly(c, hx, hy, look.googly);
+    if (look.gold) { // a shine across the gilded body
+      var gs = (look.goldT || 0) * 140 % 220 - 110;
+      c.save(); c.globalAlpha = 0.55; c.strokeStyle = '#fffbe0'; c.lineWidth = 7; line(c, gs - 20, HEAD_Y - 30, gs + 20, COM_H); c.restore();
+    }
     if (gk === 'space') {
       circle(c, hx, hy, r + 9); c.fillStyle = 'rgba(190,225,255,0.28)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy, r + 3, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
@@ -3663,6 +3896,165 @@
     }
     c.restore();
     skin = SKIN;
+  }
+
+  // ---------- (v4.5) the score effects of the ball skins ----------
+  var GOLD_COL = { main: '#f4c430', dark: '#b8860b' }, GOLD_SKIN = '#f7d354';
+  // big googly eyes over the face (t: their wobble)
+  function googly(c, hx, hy, t) {
+    for (var k = 0; k < 2; k++) {
+      var ex = hx + 2 + k * 13, ey = hy - 4 - k, r = 8.5 - k * 1.5;
+      circle(c, ex, ey, r); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+      var a = t * (9 + k * 3) + k * 2, d = r * 0.45;
+      circle(c, ex + Math.cos(a) * d, ey + Math.abs(Math.sin(a)) * d, r * 0.48); c.fillStyle = INK; c.fill();
+    }
+  }
+  // a snowman where the player stands (his shirt colour as the scarf, his number's colour as the hat)
+  function snowman(c, p, look) {
+    var sc = p.sc, x = p.x, y = GROUND, col = look.col, k = Math.min(1, (look.snowT || 1) * 2.5);
+    c.save(); c.translate(x, y); c.scale(sc * k, sc * k);
+    c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = 3.5;
+    circle(c, 0, -34, 36); c.fill(); c.stroke();
+    circle(c, 0, -94, 27); c.fill(); c.stroke();
+    circle(c, 0, -139, 20); c.fill(); c.stroke();
+    c.fillStyle = INK; circle(c, 0, -100, 3.5); c.fill(); circle(c, 0, -84, 3.5); c.fill(); circle(c, 0, -40, 3.5); c.fill();
+    var f = p.f;
+    circle(c, -6 * f + 5 * f, -144, 2.6); c.fill(); circle(c, 6 * f + 5 * f, -144, 2.6); c.fill();
+    c.fillStyle = '#f28c28'; c.beginPath(); c.moveTo(4 * f, -138); c.lineTo(24 * f, -135); c.lineTo(4 * f, -132); c.closePath(); c.fill();
+    c.fillStyle = col.main; rrect(c, -22, -122, 44, 9, 4); c.fill(); c.lineWidth = 2.5; c.stroke();
+    rrect(c, 6 * f - 4, -122, 9, 26, 3); c.fill(); c.stroke();
+    c.fillStyle = INK; rrect(c, -17, -158, 34, 6, 2); c.fill(); rrect(c, -11, -182, 22, 26, 3); c.fill();
+    c.strokeStyle = '#6b4a2b'; c.lineWidth = 4; line(c, -25, -98, -48, -116); line(c, 25, -98, 48, -112);
+    c.restore();
+  }
+  // the particles of the score effects (q: { kind, x, y, size, rot, col, n }, k: life left 0..1, t: clock)
+  function fxPart(c, q, k, t) {
+    var r = q.size, x = q.x, y = q.y, i;
+    switch (q.kind) {
+      case 'balloon': // a smiley balloon on its string
+        c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + r * 1.15);
+        c.quadraticCurveTo(x + Math.sin(t * 3 + q.rot) * 8, y + r * 1.9, x, y + r * 2.6); c.stroke();
+        c.fillStyle = q.col; c.beginPath(); c.ellipse(x, y, r, r * 1.15, 0, 0, TAU); c.fill(); c.lineWidth = 2.5; c.stroke();
+        c.beginPath(); c.moveTo(x - 4, y + r * 1.12); c.lineTo(x + 4, y + r * 1.12); c.lineTo(x, y + r * 1.25); c.closePath(); c.fillStyle = q.col; c.fill(); c.stroke();
+        c.fillStyle = INK; circle(c, x - r * 0.33, y - r * 0.2, r * 0.11); c.fill(); circle(c, x + r * 0.33, y - r * 0.2, r * 0.11); c.fill();
+        c.lineWidth = 2.2; c.beginPath(); c.arc(x, y + r * 0.05, r * 0.5, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(x - r * 0.45, y - r * 0.55, r * 0.16, r * 0.26, -0.5, 0, TAU); c.fill();
+        break;
+      case 'tennis':
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        circle(c, 0, 0, r); c.fillStyle = '#d7f238'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        c.strokeStyle = '#ffffff'; c.lineWidth = r * 0.16;
+        c.beginPath(); c.arc(-r * 1.15, 0, r * 0.85, -0.9, 0.9); c.stroke(); c.beginPath(); c.arc(r * 1.15, 0, r * 0.85, Math.PI - 0.9, Math.PI + 0.9); c.stroke();
+        c.restore(); break;
+      case 'donut':
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        circle(c, 0, 0, r); c.fillStyle = '#d99a54'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        c.beginPath(); for (i = 0; i <= 12; i++) { var a = i / 12 * TAU, rr = r * (0.86 + 0.08 * Math.sin(i * 2.3)); c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+        c.closePath(); c.fillStyle = q.col; c.fill();
+        circle(c, 0, 0, r * 0.32); c.fillStyle = '#d99a54'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        var sp = ['#ffffff', '#5bc0eb', '#f9e04b', '#9bc53d'];
+        c.lineWidth = 2.2; for (i = 0; i < 7; i++) { var b = i * 0.9 + 0.4, d = r * (0.5 + (i % 3) * 0.12); c.strokeStyle = sp[i % 4]; line(c, Math.cos(b) * d, Math.sin(b) * d, Math.cos(b) * d + 3, Math.sin(b) * d + 1.5); }
+        c.restore(); break;
+      case 'seed': // a black watermelon seed
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.fillStyle = '#1b1b1b'; c.beginPath(); c.moveTo(0, -r); c.quadraticCurveTo(r * 0.75, 0, 0, r * 0.75); c.quadraticCurveTo(-r * 0.75, 0, 0, -r); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-r * 0.15, -r * 0.2, r * 0.1, r * 0.28, 0.2, 0, TAU); c.fill();
+        c.restore(); break;
+      case 'chunk': // a piece of melon rind / flesh
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.fillStyle = q.col; c.beginPath(); c.moveTo(-r, r * 0.5); c.lineTo(r, r * 0.5); c.lineTo(0, -r); c.closePath(); c.fill();
+        c.fillStyle = '#3d9a3f'; c.fillRect(-r, r * 0.5, 2 * r, r * 0.35);
+        c.restore(); break;
+      case 'drop': // juice
+        c.fillStyle = q.col; c.beginPath(); c.ellipse(x, y, r * 0.8, r * (q.vy > 0 ? 1.25 : 0.95), 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.45)'; circle(c, x - r * 0.25, y - r * 0.35, r * 0.22); c.fill();
+        break;
+      case 'puddle':
+        c.fillStyle = q.col; c.beginPath(); c.ellipse(x, y, r * Math.min(1, (1 - k) * 4 + 0.2), r * 0.2, 0, 0, TAU); c.fill();
+        break;
+      case 'flake': // (a pale blue edge: it shows on a light sky too)
+        c.save(); c.translate(x, y); c.rotate(q.rot); c.lineCap = 'round';
+        for (var pass = 0; pass < 2; pass++) {
+          c.strokeStyle = pass ? '#ffffff' : 'rgba(120,160,190,0.8)'; c.lineWidth = Math.max(1.5, r * 0.2) + (pass ? 0 : 2.5);
+          for (i = 0; i < 3; i++) { c.rotate(Math.PI / 3); line(c, -r, 0, r, 0); line(c, r * 0.55, 0, r * 0.8, r * 0.25); line(c, r * 0.55, 0, r * 0.8, -r * 0.25); line(c, -r * 0.55, 0, -r * 0.8, r * 0.25); line(c, -r * 0.55, 0, -r * 0.8, -r * 0.25); }
+        }
+        c.restore(); break;
+      case 'shine': // a sparkle (a four-pointed star) in its own colour
+        c.save(); c.translate(x, y); c.rotate(q.rot); var s2 = r * (0.4 + 0.6 * Math.sin(k * Math.PI));
+        c.fillStyle = q.col; c.beginPath(); c.moveTo(0, -s2); c.quadraticCurveTo(0, 0, s2, 0); c.quadraticCurveTo(0, 0, 0, s2); c.quadraticCurveTo(0, 0, -s2, 0); c.quadraticCurveTo(0, 0, 0, -s2); c.fill();
+        c.restore(); break;
+      case 'star':
+        star(c, x, y, r); c.fillStyle = q.col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.stroke();
+        break;
+      case 'streak': // a falling star with its tail
+        var vl = Math.sqrt(q.vx * q.vx + q.vy * q.vy) || 1, tx = -q.vx / vl * r * 14, ty = -q.vy / vl * r * 14;
+        var g = c.createLinearGradient(x, y, x + tx, y + ty); g.addColorStop(0, 'rgba(255,250,210,0.95)'); g.addColorStop(1, 'rgba(255,250,210,0)');
+        c.strokeStyle = g; c.lineWidth = r * 0.9; c.lineCap = 'round'; line(c, x, y, x + tx, y + ty);
+        star(c, x, y, r * 1.5); c.fillStyle = '#fff6b0'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#e0a800'; c.stroke();
+        break;
+      case 'ball8': // a numbered pool ball
+        var stripe = q.n > 8, bc = POOL_COLS[(q.n - 1) % 8];
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        circle(c, 0, 0, r); c.fillStyle = stripe ? '#ffffff' : bc; c.fill();
+        if (stripe) { c.save(); circle(c, 0, 0, r); c.clip(); c.fillStyle = bc; c.fillRect(-r, -r * 0.5, 2 * r, r); c.restore(); }
+        c.lineWidth = 2; c.strokeStyle = INK; circle(c, 0, 0, r); c.stroke();
+        circle(c, 0, 0, r * 0.45); c.fillStyle = '#ffffff'; c.fill();
+        c.fillStyle = INK; c.font = '900 ' + Math.round(r * 0.62) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(q.n), 0, r * 0.04);
+        c.restore(); break;
+      case 'coin':
+        c.save(); c.translate(x, y); c.scale(Math.abs(Math.cos(q.rot)) * 0.85 + 0.15, 1);
+        circle(c, 0, 0, r); c.fillStyle = '#f4c430'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#a77a06'; c.stroke();
+        circle(c, 0, 0, r * 0.62); c.stroke();
+        c.restore(); break;
+      case 'eye': // a small eye floating out of a player
+        c.save(); c.translate(x, y);
+        circle(c, 0, 0, r); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.45); c.fillStyle = '#3f7fd9'; c.fill();
+        circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.2); c.fillStyle = INK; c.fill();
+        c.restore(); break;
+    }
+  }
+  var POOL_COLS = ['#f2c200', '#1d5fd1', '#d62f2f', '#6a2ea8', '#f2711c', '#1f9a4a', '#8a2b1d', '#1d1d1f'];
+  // 🪩 disco: a mirror ball over the pitch, coloured beams sweeping over the stands (k: how strong, 0..1)
+  function disco(c, x0, x1, t, k, crowd) {
+    var cx = (x0 + x1) / 2, top = -40, by = 90, cols = ['#ff4fd8', '#4fd8ff', '#ffe14f', '#6dff6a', '#ff7a3d'];
+    c.save(); c.globalAlpha = 0.33 * k;
+    for (var i = 0; i < 5; i++) {
+      var a = Math.PI / 2 + Math.sin(t * (1.3 + i * 0.27) + i * 1.7) * 1.1, len = 1100, wd = 0.11;
+      c.fillStyle = cols[i];
+      c.beginPath(); c.moveTo(cx, by); c.lineTo(cx + Math.cos(a - wd) * len, by + Math.sin(a - wd) * len); c.lineTo(cx + Math.cos(a + wd) * len, by + Math.sin(a + wd) * len); c.closePath(); c.fill();
+    }
+    if (crowd) { c.globalAlpha = 0.22 * k; for (i = 0; i < 9; i++) { var sx = x0 + ((i * 197 + t * 260 * (i % 2 ? 1 : -1)) % (x1 - x0) + (x1 - x0)) % (x1 - x0); circle(c, sx, GROUND - 120 + (i % 3) * 30, 60); c.fillStyle = cols[i % 5]; c.fill(); } }
+    c.globalAlpha = Math.min(1, k * 1.5);
+    c.strokeStyle = '#9aa0a6'; c.lineWidth = 3; line(c, cx, top, cx, by - 34);
+    circle(c, cx, by, 34); c.fillStyle = '#c7cdd3'; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.save(); circle(c, cx, by, 33); c.clip();
+    for (var gx = -34; gx < 34; gx += 9) for (var gy = -34; gy < 34; gy += 9) {
+      var h = hash(Math.round(gx * 7 + gy * 13 + Math.floor(t * 6) * 31));
+      c.fillStyle = h > 0.8 ? '#ffffff' : (h > 0.55 ? cols[Math.floor(h * 50) % 5] : '#9aa3ad'); c.fillRect(cx + gx + 0.5, by + gy + 0.5, 8, 8);
+    }
+    c.restore(); c.restore();
+  }
+  // 🪐 the starfall's night: the sky darkened over the pitch (k: how dark, 0..1)
+  function night(c, x0, x1, k) {
+    var g = c.createLinearGradient(0, -200, 0, GROUND);
+    g.addColorStop(0, 'rgba(10,16,52,' + (0.75 * k) + ')'); g.addColorStop(1, 'rgba(30,24,70,' + (0.35 * k) + ')');
+    c.fillStyle = g; c.fillRect(x0, -400, x1 - x0, GROUND + 400);
+  }
+  // 👁️ eyes in the sky that follow the ball and blink (k: how open, 0..1)
+  function skyEyes(c, x0, x1, t, bx, by, k) {
+    var n = 4;
+    for (var i = 0; i < n; i++) {
+      var ex = x0 + (x1 - x0) * (i + 0.5) / n + Math.sin(t * 0.7 + i) * 30, ey = 120 + (i % 2) * 70, r = 46 - (i % 2) * 8;
+      var blink = Math.max(0, Math.sin(t * 2.2 + i * 2.1)) > 0.985 ? 0.1 : 1, open = k * blink;
+      c.save(); c.translate(ex, ey); c.scale(1, Math.max(0.06, open));
+      c.beginPath(); c.ellipse(0, 0, r * 1.35, r, 0, 0, TAU); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      var dx = bx - ex, dy = by - ey, dl = Math.sqrt(dx * dx + dy * dy) || 1, px = dx / dl * r * 0.5, py = dy / dl * r * 0.45;
+      circle(c, px, py, r * 0.5); c.fillStyle = '#4a8f3c'; c.fill();
+      circle(c, px, py, r * 0.24); c.fillStyle = INK; c.fill();
+      circle(c, px - r * 0.12, py - r * 0.14, r * 0.08); c.fillStyle = '#ffffff'; c.fill();
+      c.restore();
+    }
   }
 
   // ---------- balls ----------
@@ -3982,7 +4374,8 @@
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
     background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
-    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog
+    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog,
+    fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL
   };
 })();
 
@@ -4150,36 +4543,70 @@
   function withHL() { return history.filter(function (r) { return r.hl && !r.hl.gone; }); }
   function usage() { var b = 0, n = 0; withHL().forEach(function (r) { b += r.hl.bytes; n++; }); return { bytes: b, count: n }; }
   function dropHL(rec) { if (!rec || !rec.hl || rec.hl.gone) return Promise.resolve(); rec.hl.gone = true; saveHistory(); return store.del(rec.id); }
-  // keep the newest `keep` highlights (keep = Infinity: all, 0: none)
+  // (v4.5) favourite matches (rec.fav) never leave the history when it is full; the highlight of a favourite can be
+  // pinned (rec.hl.pin): kept whatever the choice of how many to keep, and never dropped to make room on the device.
+  // loose(): the kept highlights that the choice applies to (not pinned), newest first
+  function loose() { return withHL().filter(function (r) { return !r.hl.pin; }); }
+  // the history is full: the oldest matches that are not favourites go (and their highlights with them)
+  function trim() {
+    for (var i = history.length - 1; i >= 0 && history.length > MAX_HISTORY; i--) {
+      if (history[i].fav) continue;
+      var r = history.splice(i, 1)[0];
+      if (r.hl && !r.hl.gone) store.del(r.id);
+    }
+  }
+  // keep the newest `keep` highlights (keep = Infinity: all, 0: none) - pinned ones aside
   function enforce(keep) {
-    var list = withHL(), jobs = [];
+    var list = loose(), jobs = [];
     for (var i = keep; i < list.length; i++) jobs.push(dropHL(list[i]));
     return Promise.all(jobs);
+  }
+  // store a match's highlight (packed: bytes); the device is full: room is made by dropping the oldest highlights that
+  // are not pinned, then it is tried again
+  function putHL(rec, bytes, n, pin) {
+    var attempt = function (left) {
+      return store.put(rec.id, bytes).then(function () {
+        // (a pin put on while this was being stored stays)
+        rec.hl = { bytes: bytes.length, clips: n }; if (pin || rec.pinWanted) rec.hl.pin = true;
+        delete rec.pinWanted; saveHistory();
+      }, function (e) {
+        var list = loose().filter(function (r) { return r !== rec; });
+        if (!left || !list.length) throw e;
+        return dropHL(list[list.length - 1]).then(function () { return attempt(left - 1); });
+      });
+    };
+    return attempt(20);
   }
   // store a finished match; `hl` = { match, clips } or null; policy = { mode: 'all'|'last'|'none', keep }
   function addMatch(rec, hl, policy) {
     history.unshift(rec);
-    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    trim();
     saveHistory();
-    if (!hl || !hl.clips.length || policy.mode === 'none') return Promise.resolve(rec);
+    if (!hl || !hl.clips.length || policy.mode === 'none' || (rec.hl && !rec.hl.gone)) return Promise.resolve(rec);
     return pack(hl).then(function (bytes) {
-      var attempt = function (left) {
-        return store.put(rec.id, bytes).then(function () {
-          rec.hl = { bytes: bytes.length, clips: hl.clips.length }; saveHistory();
-          return enforce(policy.mode === 'last' ? policy.keep : Infinity);
-        }, function (e) {
-          // the device is full: make room by dropping the oldest highlights, then try again
-          var list = withHL();
-          if (!left || !list.length) throw e;
-          return dropHL(list[list.length - 1]).then(function () { return attempt(left - 1); });
-        });
-      };
-      return attempt(20);
+      return putHL(rec, bytes, hl.clips.length, false).then(function () { return enforce(policy.mode === 'last' ? policy.keep : Infinity); });
     }).then(function () { return rec; }, function () { return rec; });
   }
-  function clearAll(alsoHistory) {
-    var jobs = history.filter(function (r) { return r.hl && !r.hl.gone; }).map(function (r) { return store.del(r.id); });
-    if (alsoHistory) history.length = 0; else history.forEach(function (r) { if (r.hl) r.hl.gone = true; });
+  // a favourite or not (off: its highlight, if pinned, goes back to following the choice)
+  function setFav(rec, on) {
+    if (on) rec.fav = true; else { delete rec.fav; delete rec.pinWanted; if (rec.hl) delete rec.hl.pin; }
+    saveHistory();
+  }
+  // keep a favourite's highlight for good: the one already kept is pinned, or (hl: the highlight still in memory, at the
+  // end of the match) it is stored now. Resolves when done; fails when it can't be stored
+  function keepHL(rec, hl) {
+    if (rec.hl && !rec.hl.gone) { rec.hl.pin = true; saveHistory(); return Promise.resolve(); }
+    if (!hl || !hl.clips.length) return Promise.reject(new Error('no highlight'));
+    rec.pinWanted = true; // (the match's own storing may be under way: it pins it too)
+    return pack(hl).then(function (bytes) { return putHL(rec, bytes, hl.clips.length, true); })
+      .catch(function (e) { delete rec.pinWanted; throw e; });
+  }
+  // alsoHistory: the matches go too; keepFav: favourites (and their highlights) stay
+  function clearAll(alsoHistory, keepFav) {
+    var gone = history.filter(function (r) { return r.hl && !r.hl.gone && !(keepFav && r.fav); });
+    var jobs = gone.map(function (r) { return store.del(r.id); });
+    gone.forEach(function (r) { r.hl.gone = true; });
+    if (alsoHistory) for (var i = history.length - 1; i >= 0; i--) if (!(keepFav && history[i].fav)) history.splice(i, 1);
     saveHistory();
     return Promise.all(jobs);
   }
@@ -4188,7 +4615,8 @@
   window.BGHL = {
     FS: FS, STEP: STEP, RATE: RATE, encode: encode, frameAt: frameAt, pack: pack, unpack: unpack,
     history: function () { return history; }, byId: byId, usage: usage, addMatch: addMatch, load: load,
-    dropHL: dropHL, enforce: enforce, clearAll: clearAll, withHL: withHL, isApp: !!native, toB64: toB64,
+    dropHL: dropHL, enforce: enforce, clearAll: clearAll, withHL: withHL, loose: loose, setFav: setFav, keepHL: keepHL,
+    favs: function () { return history.filter(function (r) { return r.fav; }); }, save: saveHistory, isApp: !!native, toB64: toB64,
     _store: store
   };
 })();
@@ -4380,8 +4808,9 @@
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
   // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
-  // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds)
-  var VERSION = 7;
+  // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds);
+  // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric)
+  var VERSION = 8;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -4452,7 +4881,7 @@
     for (i = 0; i < nc; i++) { hz.craters.push({ x: a[o], r: a[o + 1], d: a[o + 2], t: a[o + 3] }); o += 4; }
     for (i = 0; i < 6; i++) { w.stick[i] = a[o++]; w.side[i] = a[o++]; }
     var A = w.arena;
-    if (A.moveGoal) { A.goalTop = a[o]; A.segs[0].y1 = a[o + 1]; A.segs[0].y2 = a[o + 2]; A.segs[1].y1 = a[o + 3]; A.segs[1].y2 = a[o + 4]; }
+    if (A.moveGoal) { A.goalTop = a[o]; A.segs[0].y1 = a[o + 1]; A.segs[0].y2 = a[o + 2]; A.segs[1].y1 = a[o + 3]; A.segs[1].y2 = a[o + 4]; E.boxSeg(A.segs[0]); E.boxSeg(A.segs[1]); }
     o += 5;
     for (i = 0; i < 4; i++) if (w.players[i].active) E.shapes(w.players[i]);
     return w;
@@ -5352,7 +5781,7 @@
         { k: 'postX', t: 'range', label: 'Cột cách mép sân', min: 60, max: 320, step: 5, fmt: px, hint: 'Cầu thủ không đi ra sau cột được.' }
       ] : t === 'volley' ? [
         { k: 'netH', t: 'range', label: 'Chiều cao lưới', min: 60, max: 450, step: 5, fmt: px, hint: 'Lưới ở giữa sân; mỗi bên chỉ ở nửa sân của mình.' },
-        { k: 'serveY', t: 'range', label: 'Độ cao lúc giao bóng', min: GROUND - 300, max: GROUND - 20, step: 5, get: function (v) { return GROUND - v; }, set: function (v) { return GROUND - v; }, fmt: px,
+        { k: 'serveY', t: 'range', label: 'Độ cao lúc giao bóng', min: GROUND - 560, max: GROUND - 20, step: 5, get: function (v) { return GROUND - v; }, set: function (v) { return GROUND - v; }, fmt: px,
           hint: 'Bóng giao từ trên cao rơi xuống: càng cao càng có nhiều thời gian chạy tới đỡ.' }
       ] : [
         { t: 'info', text: '💣 Bom đếm ngược rồi nổ: nổ bên sân ai thì người đó thua ván. Số giây trước khi nổ chỉnh ở màn tạo trận (💣 Bom nổ sau…). Vạch giữa sân không ai qua được.' }
@@ -5828,7 +6257,7 @@
   var SCORE_WORDS = { goal: 'VÀOOO!', hoop: 'VÀO RỔ!', posts: 'QUA CỘT!', volley: 'ĂN ĐIỂM!', bomb: 'BÙM!' };
   var FLASH_WORDS = { goal: 'VÀO! ✔', hoop: 'VÀO RỔ! ✔', posts: 'QUA CỘT! ✔', volley: 'CHẠM SÂN!', bomb: 'BÙM!' };
   var NO_SCORER = '#aab4bf';
-  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
+  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'derby', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
   var ED = window.BGEditor; // the custom sports (editor.js): made, kept and edited there
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
@@ -5856,7 +6285,7 @@
   var prefs = Object.assign({ level: 'hard', fmtType: 'p', fmtPoints: 5, fmtMinutes: 2, bombTime: 12,
     mods: true, modList: [NORMAL].concat(MOD_IDS), items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, wxList: [NORMAL].concat(WX_IDS), beginner: false,
     slots: ['h', 'h', 'h', 'h'], slotLv: null, slots2: ['h', 'h'], slotLv2: null, replay: true, music: true, sound: true, maps: ALL_MAPS.slice(),
-    hlAsked: false, hlMode: 'all', hlKeep: 30, side: 'L', askDress: true }, load('prefs', {}));
+    hlAsked: false, hlMode: 'all', hlKeep: 30, side: 'L', askDress: true, skinFx: true }, load('prefs', {}));
   // older versions stored the format as 'p5' / 't120'
   if (typeof prefs.target === 'number' && !prefs.fmt) prefs.fmt = 'p' + prefs.target;
   if (typeof prefs.fmt === 'string') {
@@ -5926,7 +6355,11 @@
     if (is4(G.mode) && !G.demo && G.looks && G.looks.four && G.looks.p[i]) return G.looks.p[i].col;
     return G.mode === 'ffa' ? pCol(i) : teamCol(slotTeam(i));
   }
-  function nameOf(i) { if (G.netNames) return G.netNames[i] || ('P' + (i + 1)); return Meta.profile(i).name || ('P' + (i + 1)); }
+  function nameOf(i) {
+    if (G.netNames) return G.netNames[i] || ('P' + (i + 1));
+    if (G.derbyNames && !G.demo && i < 2) return G.derbyNames[i]; // (v4.5: a derby match)
+    return Meta.profile(i).name || ('P' + (i + 1));
+  }
   // a player's own jersey colour (4 players each on his own): in an online match the one he chose on his device
   function pCol(i) {
     if (!G.demo && G.looks && G.looks.ffa && G.looks.p[i]) return G.looks.p[i].col;
@@ -6089,7 +6522,7 @@
   // --- match setup ---
   var setupMode = 'bot';
   function openSetup(mode) {
-    setupMode = mode;
+    setupMode = mode; G.setupFrom = null;
     $('setupTitle').textContent = { '2p': '👥 2 người', bot: '🤖 Đấu với bot', ffa: '🙋 4 người · điểm riêng', team4: '🤝 2 vs 2' }[mode];
     $('rowSlots').classList.toggle('hidden', !(is4(mode) || mode === '2p'));
     refreshSetup();
@@ -6107,11 +6540,11 @@
     $('fmtUnit').textContent = pts ? 'điểm thì thắng' : 'phút';
     $('rowBomb').classList.toggle('hidden', !prefs.maps.some(function (id) { return E.MAP_BY_ID[id] && E.MAP_BY_ID[id].type === 'bomb'; }));
     if (document.activeElement !== $('bombTime')) $('bombTime').value = prefs.bombTime;
-    var sb = $('slotBtns'), sl = two ? prefs.slots2 : prefs.slots, lv = two ? prefs.slotLv2 : prefs.slotLv;
+    var sb = $('slotBtns'), sl = two ? prefs.slots2 : prefs.slots, lv = two ? prefs.slotLv2 : prefs.slotLv, dn = two ? derbyNamesFor(setupCfg('2p')) : null;
     sb.innerHTML = '';
     for (var i = 0; i < sl.length; i++) (function (i) {
       var b = document.createElement('button'); b.className = 'chip' + (sl[i] === 'h' ? ' on' : '');
-      var nm = nameOf(i), tag = 'P' + (i + 1);
+      var nm = dn ? dn[i] : nameOf(i), tag = 'P' + (i + 1);
       b.textContent = sl[i] === 'h' ? '🙋 ' + (nm === tag ? nm : tag + ' ' + nm) : '🤖 ' + tag + ' Bot ' + LEVEL_LABEL[lv[i]];
       b.style.boxShadow = 'inset 0 -6px 0 ' + slotsColors(sl, setupMode)[i].main; // (the shirt he will wear)
       b.addEventListener('click', function () {
@@ -6138,6 +6571,7 @@
       if (o[2]) buildChecks($(o[1]), 'optBox', [NORMAL].concat(o[3]), Object.assign({ normal: NORMAL_INFO }, o[4]), o[5]);
     });
     $('tgBeginner').classList.toggle('on', prefs.beginner);
+    refreshDerbyRow();
   }
   // checkbox list over `ids` (labels from info[id].icon/name) that edits `list` in place; at least one stays ticked
   function buildChecks(box, cls, ids, info, list) {
@@ -6224,15 +6658,95 @@
     $('tgSfx').classList.toggle('on', prefs.sound);
     $('tgDark').classList.toggle('on', isDark());
     $('tgAskDress').classList.toggle('on', prefs.askDress);
+    $('tgSkinFx').classList.toggle('on', prefs.skinFx !== false);
+    buildOwnSounds();
     buildHLSettings();
   }
   $('tgReplay').addEventListener('click', function () { prefs.replay = !prefs.replay; savePrefs(); buildSettings(); });
   $('tgMusic').addEventListener('click', function () { prefs.music = !prefs.music; Snd.init(); Snd.setMusic(prefs.music); savePrefs(); buildSettings(); });
   $('tgDark').addEventListener('click', function () { toggleTheme(); Snd.click(); });
   $('tgAskDress').addEventListener('click', function () { prefs.askDress = !prefs.askDress; savePrefs(); Snd.click(); buildSettings(); });
+  $('tgSkinFx').addEventListener('click', function () { prefs.skinFx = prefs.skinFx === false; savePrefs(); Snd.click(); buildSettings(); });
   $('themeBtn').addEventListener('click', function () { toggleTheme(); Snd.init(); Snd.click(); });
   $('tgSfx').addEventListener('click', function () { prefs.sound = !prefs.sound; Snd.sfxOn = prefs.sound; savePrefs(); buildSettings(); refreshMenu(); });
 
+  // ---------- (v4.5) sounds of one's own (⚙️ Cài đặt): recorded with the microphone or uploaded ----------
+  // each one cut to its time (the silence around it cut off), kept on this device only, played in matches, highlights
+  // and highlight videos instead of the game's own
+  var OWN_SOUNDS = [['kick', '⚽ Sút / chạm bóng'], ['cheer', '🥅 Vào khung thành (cổ vũ)'], ['whistle', '📯 Tiếng còi'], ['jump', '🦘 Nhảy'],
+    ['bounce', '🏐 Bóng nảy'], ['post', '🔔 Trúng cột / xà'], ['slap', '✋ Đập bóng (bóng rổ)'], ['swish', '🏀 Bóng lọt lưới rổ'],
+    ['explode', '💣 Bom nổ'], ['buzzer', '⏰ Còi hết giờ']];
+  var ownRec = null; // the recording under way: { name, ctl, t }
+  function secs(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ',') + ' giây'; }
+  function buildOwnSounds() {
+    var box = $('ownSounds');
+    if (!box) return;
+    box.innerHTML = '';
+    OWN_SOUNDS.forEach(function (o) {
+      var name = o[0], lim = Snd.OWN[name][0], mine = Snd.custom[name], row = el('div', 'own'), lab = el('div', 'oname', o[1]);
+      lab.appendChild(el('small', '', (mine ? '🎙️ Của bạn · ' + secs(mine.dur) : 'Mặc định') + ' · tối đa ' + secs(lim)));
+      row.appendChild(lab);
+      var busy = !!ownRec, me = ownRec && ownRec.name === name;
+      function btn(txt, cls, fn, off) {
+        var b = el('button', 'chip' + (cls ? ' ' + cls : ''), txt); b.disabled = !!off;
+        b.addEventListener('click', function () { fn(b); });
+        row.appendChild(b);
+        return b;
+      }
+      btn('▶', '', function () { Snd.preview(name); }, busy);
+      if (me) btn('⏹ Dừng · ' + secs(Math.max(0, lim + 1 - ownRec.t)), 'rec', function () { ownRec.ctl.stop(); });
+      else btn('🎙️ Ghi âm', '', function () { ownRecord(name); }, busy);
+      btn('📁 Tải lên', '', function () { ownUpload(name); }, busy);
+      if (mine) btn('↺ Mặc định', '', function () { Snd.click(); Snd.ownDel(name).catch(function () {}); buildOwnSounds(); toast('Đã dùng lại tiếng mặc định'); }, busy);
+      box.appendChild(row);
+    });
+  }
+  // keep a prepared sound (from the microphone or a file)
+  function ownKeep(name, buf, from) {
+    var snd = buf ? Snd.ownPrepare(buf, Snd.OWN[name][0]) : null;
+    if (!snd) { toast('⚠️ Không nghe thấy gì – thử lại nhé'); buildOwnSounds(); return; }
+    Snd.ownSet(name, snd).catch(function () { toast('⚠️ Không lưu được trên máy này (chỉ dùng tới khi tắt game)'); });
+    buildOwnSounds();
+    Snd.preview(name);
+    toast('🎙️ Đã lưu tiếng ' + from + ' (' + secs(snd.dur) + (snd.cut ? ', đã cắt bớt cho vừa ' + secs(Snd.OWN[name][0]) : '') + ')');
+  }
+  // the microphone: a little longer than the sound may be (the silence before it is cut off), stopped by ⏹ or then
+  function ownRecord(name) {
+    if (ownRec) return;
+    Snd.init();
+    var lim = Snd.OWN[name][0];
+    ownRec = { name: name, t: 0, ctl: null };
+    var shown = -1;
+    ownRec.ctl = Snd.record(lim + 1, function (t) {
+      if (!ownRec) return;
+      ownRec.t = t;
+      var k = Math.floor(t * 5);
+      if (k !== shown) { shown = k; buildOwnSounds(); }
+    });
+    buildOwnSounds();
+    toast('🎙️ Đang ghi âm… (tối đa ' + secs(lim) + ')');
+    ownRec.ctl.done.then(function (buf) { ownRec = null; ownKeep(name, buf, 'ghi âm'); }, function (e) {
+      ownRec = null; buildOwnSounds();
+      toast(e && e.name === 'NotAllowedError' ? '⚠️ Chưa được phép dùng micro' : '⚠️ Không ghi âm được trên máy này');
+    });
+  }
+  function ownUpload(name) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'audio/*';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > 25 * 1048576) { toast('⚠️ Tệp quá lớn (tối đa 25 MB)'); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        Snd.decode(fr.result).then(function (buf) { ownKeep(name, buf, 'tải lên'); }, function () { toast('⚠️ Không đọc được tệp âm thanh này'); });
+      };
+      fr.onerror = function () { toast('⚠️ Không đọc được tệp'); };
+      fr.readAsArrayBuffer(f);
+    });
+    inp.click();
+  }
+  Snd.ownReady.then(function () { if (G.screen === 'settings') buildOwnSounds(); });
   // --- shop ---
   var shopTab = 'hat', shopSlot = 0;
   function buildShop() {
@@ -6472,8 +6986,10 @@
       case 'profiles': G.dressThen = null; G.profFrom = G.screen; buildProfiles(); show('profiles'); break;
       case 'stats': buildStats(); show('stats'); break;
       case 'history': buildHistory(); show('history'); break;
+      case 'derby': buildDerbies(); show('derby'); break;
       case 'hlWatch': if (G.lastHL) playHighlight(G.lastHL, 'over'); break;
       case 'hlExport': if (G.lastHL) exportHighlight(G.lastHL, 'over'); break;
+      case 'favOver': if (G.lastRec) toggleFav(G.lastRec, G.lastHL, function () { b.textContent = favLabel(G.lastRec); }); break;
       case 'resetStats': Meta.resetStats(); buildStats(); break;
       case 'tutorial': startTutorial(); break;
       case 'skipTutorial': Meta.D.tutorialSkipped = true; Meta.save(); show('menu'); break;
@@ -6496,7 +7012,8 @@
     if (G.screen === 'profiles' && G.profFrom === 'online') { G.profFrom = null; netLookChanged(); openOnline(); return; }
     if (G.screen === 'online' && G.net) { netAskLeave(); return; }
     // names / outfits changed on the way into a match: on to the match
-    if (G.screen === 'profiles' && G.dressThen) { var m = G.dressThen; G.dressThen = null; show(null); startMatch({ mode: m }); return; }
+    if (G.screen === 'profiles' && G.dressThen) { var m = G.dressThen; G.dressThen = null; show(null); startMatch(setupCfg(m)); return; }
+    if (G.screen === 'setup' && G.setupFrom === 'derby') { G.setupFrom = null; buildDerbies(); show('derby'); return; }
     refreshMenu(); show('menu');
   }
 
@@ -6564,7 +7081,7 @@
   // outfits (unless "don't ask again" was ticked - it can be switched back on in Settings)
   function askDressThenStart(mode) {
     var people = mode === 'bot' || (mode === '2p' ? prefs.slots2 : prefs.slots).indexOf('h') >= 0;
-    if (!prefs.askDress || !people) { show(null); startMatch({ mode: mode }); return; }
+    if (!prefs.askDress || !people) { show(null); startMatch(setupCfg(mode)); return; }
     var body = document.createElement('div'), p = document.createElement('p');
     p.textContent = 'Đổi tên hoặc trang phục cho người chơi trước khi đá không?';
     var lab = document.createElement('label'); lab.className = 'dlgCheck';
@@ -6576,7 +7093,7 @@
       if (v === 'dress') {
         G.dressThen = mode; profPlayers = is4(mode) ? 4 : (mode === 'bot' ? 'bot' : 2); if (is4(mode)) profFour = mode;
         buildProfiles(); show('profiles');
-      } else if (v === 'play') { show(null); startMatch({ mode: mode }); }
+      } else if (v === 'play') { show(null); startMatch(setupCfg(mode)); }
     });
   }
   function startMatch(cfg) {
@@ -6588,7 +7105,7 @@
       items: prefs.items, itemList: prefs.itemList.slice(), weather: prefs.weather, wxList: prefs.wxList.slice(), bombTime: prefs.bombTime,
       beginner: prefs.beginner, slots: prefs.slots.slice(), levels: prefs.slotLv.slice(), slots2: prefs.slots2.slice(), levels2: prefs.slotLv2.slice(),
       side: prefs.side }, cfg);
-    G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.round = 0; G.earned = 0; G.golden = false;
+    G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.derbyNames = cfg.mode === '2p' ? derbyNamesFor(cfg) : null; // (v4.5: a derby's two names) G.round = 0; G.earned = 0; G.golden = false;
     G.matchT = 0; G.goalsLog = []; G.playedMaps = []; G.hlm = { clips: [], singles: [], misses: [] }; G.lastHL = null; G.ps = newStats(); G.ts = newTeamStats();
     G.score = is4(cfg.mode) ? [0, 0, 0, 0] : [0, 0];
     G.target = cfg.fmt[0] === 'p' ? +cfg.fmt.slice(1) : 0;
@@ -6616,7 +7133,7 @@
     startMatch(G.cfg);
   }
   function startRound(serve) {
-    G.round++;
+    G.round++; G.skinFx = null;
     var id = G.queue[G.qi], mods = G.mode === 'tutorial' ? {} : pickMods(id);
     G.world = newWorld(id, serve, is4(G.mode) && G.round % 2 === 0, mods);
     var mk = Object.keys(mods)[0];
@@ -6701,6 +7218,7 @@
     if (b.lastTeam >= 0 && b.lastTeam !== team && A0 !== 'volley' && A0 !== 'bomb') statAdd(b.lastPid, 'own'); else statAdd(G.credit, 'goals');
     if (G.goalsLog) G.goalsLog.push({ t: Math.round(G.matchT), team: team, credit: G.credit, map: w.arena.map.id, who: scorerName(team, G.credit), sub: com.sub || com.word });
     confetti(b.x, b.y, team, col);
+    skinFxStart(w, b, team, G.credit); // (v4.5)
     Snd.whistle(); Snd.cheer();
     try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* not supported */ }
   }
@@ -6756,11 +7274,14 @@
     // the match goes into the history, with its highlight (kept or not as the player chose)
     var rec = matchRecord(w, draw);
     if (ms) { rec.ps = ms.list; rec.mvp = ms.mvp; }
+    // (v4.5) a derby match: its result goes into the derby, whose tally shows under the score
+    var dby = derbyAdd(rec, w, draw), dstr = dby ? derbyStreak(dby) : '';
+    $('resultDerby').innerHTML = dby ? '🏆 ' + esc(dby.name) + ': ' + derbyTally(dby) + (dstr ? '<br>' + esc(dstr) : '') : '';
     if (ts) rec.ts = ts;
     var hl = clips ? { match: { id: rec.id, date: rec.date, mode: mode, fmt: G.cfg.fmt, settings: G.hlSettings, looks: G.looks, names: sideNames(),
       mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null }, clips: clips } : null;
-    G.lastHL = hl;
-    var tools = [['☰ Menu', 'toMenu']];
+    G.lastHL = hl; G.lastRec = rec;
+    var tools = [['☰ Menu', 'toMenu'], [favLabel(rec), 'favOver']];
     if (G.cfg.test) tools.unshift(['🛠️ Sửa tiếp', 'editBack']); // (a test match from the editor)
     if (hl) tools.push(['🎬 Xem highlight', 'hlWatch'], ['⬇️ Tải highlight', 'hlExport']);
     setOverButtons([['↻ CHƠI LẠI', 'restart']], tools);
@@ -6822,7 +7343,7 @@
   function toMenu() {
     if (G.cfg && G.cfg.test && ED) ED.restore(); // (after a test match: the saved version of the sport is the one played again)
     netClose();
-    G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null;
+    G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null; G.derbyNames = null; G.skinFx = null;
     startDemo(); refreshMenu(); show('menu');
     G.fade = 1; G.fadeDir = -1;
   }
@@ -7330,7 +7851,7 @@
       if (G.scorer >= 0) {
         Snd.cheer(); G.shake = 1; G.excite = 1;
         var b = G.world && (G.world.balls[G.goalBall] || G.world.ball);
-        if (b) confetti(b.x, b.y, G.scorer, G.mode === 'ffa' && G.credit >= 0 ? pCol(G.credit) : null);
+        if (b) { confetti(b.x, b.y, G.scorer, G.mode === 'ffa' && G.credit >= 0 ? pCol(G.credit) : null); skinFxStart(G.world, b, G.scorer, G.credit); }
       }
     }
     if (s === 'paused') toast('⏸ Chủ phòng đang tạm dừng');
@@ -7383,7 +7904,7 @@
     if (Array.isArray(m.sc)) G.score = m.sc.slice(0, 4).map(Number);
     $('resultText').textContent = cleanText(m.txt);
     $('resultText').style.color = typeof m.col === 'string' && /^#[0-9a-f]{6}$/i.test(m.col) ? m.col : '';
-    $('resultScore').innerHTML = scoreHtml();
+    $('resultScore').innerHTML = scoreHtml(); $('resultDerby').textContent = '';
     var st = Meta.stats(); st.played++; st.byMode.online = (st.byMode.online || 0) + 1; Meta.save();
     Meta.addCoins(5); Snd.coin();
     $('resultReward').textContent = '+5 🪙';
@@ -7454,7 +7975,7 @@
       if (first) Meta.addCoins(30);
       G.state = 'over'; $('coach').classList.add('hidden');
       $('resultText').textContent = '🎓 ĐÃ HỌC XONG!'; $('resultText').style.color = '#3f9a3b';
-      $('resultScore').textContent = 'Giờ thử đấu với bot hoặc rủ bạn bè nhé!';
+      $('resultScore').textContent = 'Giờ thử đấu với bot hoặc rủ bạn bè nhé!'; $('resultDerby').textContent = '';
       $('resultReward').textContent = first ? '+30 🪙' : '';
       $('resultStats').innerHTML = '';
       setOverButtons([['☰ VỀ MENU', 'toMenu']], [['↻ Học lại', 'restart']]);
@@ -7587,7 +8108,7 @@
     var r = replayWindow();
     if (!r) return false;
     G.replay = { k: r.from, from: r.from, to: r.to, goal: r.goal, acc: 0, speed: 1, slowFrom: r.slowFrom, slowTo: r.to };
-    G.state = 'replay'; G.trails = [[], []]; G.flash = null;
+    G.state = 'replay'; G.trails = [[], []]; G.flash = null; G.skinFx = null; // (v4.5: the players as they were again)
     show(null);
     return true;
   }
@@ -7788,7 +8309,7 @@
       var sc = E.stepPlayers(sim, pr);
       if (sc >= 0) { went = sc === att && sim.scoreBall === bi; break; }
     }
-    if (keep) { A.goalTop = keep[0]; A.segs[0].y1 = keep[1]; A.segs[0].y2 = keep[2]; A.segs[1].y1 = keep[3]; A.segs[1].y2 = keep[4]; }
+    if (keep) { A.goalTop = keep[0]; A.segs[0].y1 = keep[1]; A.segs[0].y2 = keep[2]; A.segs[1].y1 = keep[3]; A.segs[1].y2 = keep[4]; E.boxSeg(A.segs[0]); E.boxSeg(A.segs[1]); }
     if (G.dbg) G.dbg.push({ r: went ? 'cf-in' : 'cf-out', t: at, round: G.round, by: by });
     return went;
   };
@@ -8353,7 +8874,7 @@
     if (c.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
     if (!c.arm) for (i = 0; i < 4; i++) w.players[i].arm = false; // (kept before v4.4: the leg's angle was recorded)
     h.ci = ci; h.c = c; h.k = 0; h.n = c.frames.length / FS; h.speed = inSlow(c, 0) ? REPLAY_SLOW : 1; h.hold = 0; h.si = 0;
-    G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0;
+    G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0; G.skinFx = null;
     HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0, c.t);
     hlCrowd(!!w.arena.map.crowd);
     hlNavRefresh();
@@ -8406,6 +8927,7 @@
     else {
       txt = FLASH_WORDS[w.arena.type] || 'VÀO!'; col = G.looks.ffa && c.credit >= 0 ? G.looks.p[c.credit].col : teamCol(c.team);
       sfx('whistle'); sfx('cheer'); // as when it went in
+      skinFxStart(w, b, c.team, c.credit); // (v4.5: the ball's own effect too)
     }
     burst(b.x, b.y, txt, col, w.arena.P.ballR);
   }
@@ -8659,7 +9181,7 @@
   }
   // a new choice in the settings: highlights it would delete are confirmed first
   function applyPolicy(p) {
-    var list = HL.withHL(), drop = p.mode === 'none' ? list : (p.mode === 'last' ? list.slice(p.keep) : []);
+    var list = HL.loose(), drop = p.mode === 'none' ? list : (p.mode === 'last' ? list.slice(p.keep) : []); // (favourites' pinned ones stay)
     function commit() {
       prefs.hlMode = p.mode; prefs.hlKeep = p.keep; prefs.hlAsked = true; savePrefs();
       return HL.enforce(p.mode === 'none' ? 0 : (p.mode === 'last' ? p.keep : Infinity)).then(refreshUsage);
@@ -8678,13 +9200,21 @@
     lab.className = 'radio'; cb.type = 'checkbox';
     lab.appendChild(cb); lab.appendChild(document.createTextNode('Xoá luôn lịch sử trận đấu'));
     body.appendChild(p); body.appendChild(lab);
+    // (v4.5) the favourite matches can stay, with their highlights
+    var nf = HL.favs().length, lab2 = document.createElement('label'), cb2 = document.createElement('input');
+    lab2.className = 'radio'; cb2.type = 'checkbox'; cb2.checked = true;
+    lab2.appendChild(cb2); lab2.appendChild(document.createTextNode('Giữ lại ' + nf + ' trận yêu thích ⭐ (cả highlight)'));
+    if (nf) body.appendChild(lab2);
     dialog('🗑️ Xoá tất cả highlight?', body, [['Huỷ', false], ['🗑️ Xoá', true, 'red']], false).then(function (ok) {
-      if (ok && (u.count || cb.checked)) HL.clearAll(cb.checked).then(function () { refreshUsage(); toast(cb.checked ? 'Đã xoá highlight và lịch sử trận đấu' : 'Đã xoá tất cả highlight'); });
+      var keep = nf > 0 && cb2.checked;
+      if (ok && (u.count || cb.checked)) HL.clearAll(cb.checked, keep).then(function () {
+        refreshUsage(); toast((cb.checked ? 'Đã xoá highlight và lịch sử trận đấu' : 'Đã xoá tất cả highlight') + (keep ? ' (trừ trận yêu thích ⭐)' : ''));
+      });
     });
   });
 
   // ---------- match history ----------
-  var hf = { mode: '', level: '', result: '', sport: '', sort: 'new' }, hSel = null, hOpen = {};
+  var hf = { tab: '', mode: '', level: '', result: '', sport: '', sort: 'new' }, hSel = null, hOpen = {};
   var MODE_LABEL = { '2p': '👥 2 người', bot: '🤖 Đấu bot', ffa: '🙋 4 người', team4: '🤝 2 vs 2' };
   var LEVEL_LABEL = { easy: 'Dễ', normal: 'Thường', hard: 'Khó' };
   function two(n) { return ('0' + n).slice(-2); }
@@ -8698,6 +9228,7 @@
   }
   function filtered() {
     var list = HL.history().filter(function (r) {
+      if (hf.tab === 'fav' && !r.fav) return false;
       if (hf.mode && r.mode !== hf.mode) return false;
       if (hf.level && r.level !== hf.level && !(r.levels && r.levels.indexOf(hf.level) >= 0)) return false;
       if (hf.result === 'draw' ? !r.draw : (hf.result && r.result !== hf.result)) return false;
@@ -8736,7 +9267,8 @@
   }
   function buildHistory() {
     fillSportFilter();
-    segSelect('hfMode', hf.mode); segSelect('hfLevel', hf.level); segSelect('hfResult', hf.result);
+    segSelect('hTab', hf.tab); segSelect('hfMode', hf.mode); segSelect('hfLevel', hf.level); segSelect('hfResult', hf.result);
+    $('hTabFav').textContent = '⭐ Trận yêu thích (' + HL.favs().length + ')';
     $('hfSport').value = hf.sport; $('hfSort').value = hf.sort;
     var list = filtered(), all = HL.history(), box = $('hList');
     box.innerHTML = '';
@@ -8751,7 +9283,8 @@
     $('hDelSel').classList.toggle('hidden', !hSel);
     $('hDelSel').disabled = !chosen.length;
     $('hDelSel').textContent = '🗑️ Xoá highlight đã chọn (' + chosen.length + ' trận · ' + fmtMB(chosen.reduce(function (a, r) { return a + r.hl.bytes; }, 0)) + ')';
-    if (!list.length) box.appendChild(el('div', 'empty', all.length ? 'Không có trận nào khớp bộ lọc.' : 'Chưa có trận nào. Đấu xong một trận là trận đó hiện ở đây.'));
+    if (!list.length) box.appendChild(el('div', 'empty', hf.tab === 'fav' && !HL.favs().length ? 'Chưa có trận yêu thích nào. Bấm ☆ ở một trận để thêm vào đây.' :
+      (all.length ? 'Không có trận nào khớp bộ lọc.' : 'Chưa có trận nào. Đấu xong một trận là trận đó hiện ở đây.')));
     list.forEach(function (r) { box.appendChild(historyCard(r)); });
   }
   function historyCard(r) {
@@ -8761,13 +9294,19 @@
       cb.addEventListener('change', function () { if (cb.checked) hSel[r.id] = true; else delete hSel[r.id]; buildHistory(); });
       card.appendChild(cb);
     }
+    // (v4.5) ⭐ a favourite match
+    var star = el('button', 'hstar' + (r.fav ? ' on' : ''), r.fav ? '⭐' : '☆');
+    star.title = r.fav ? 'Bỏ khỏi trận yêu thích' : 'Thêm vào trận yêu thích';
+    star.addEventListener('click', function (e) { e.stopPropagation(); toggleFav(r, null, buildHistory); });
+    card.appendChild(star);
     var main = el('div', 'hmain');
-    main.appendChild(el('div', 'hmeta', fmtDate(r.date) + ' · ' + (MODE_LABEL[r.mode] || r.mode) + (r.level ? ' ' + LEVEL_LABEL[r.level] : '') + ' · ' + fmtFormat(r.fmt)));
+    main.appendChild(el('div', 'hmeta', fmtDate(r.date) + ' · ' + (MODE_LABEL[r.mode] || r.mode) + (r.level ? ' ' + LEVEL_LABEL[r.level] : '') + ' · ' + fmtFormat(r.fmt) +
+      (r.derby ? ' · 🏆 ' + r.derby.name : '')));
     var sl = el('div', 'hscore'); sl.innerHTML = scoreLine(r) + ' <span class="htag ' + tag[1] + '">' + esc(tag[0]) + '</span>';
     main.appendChild(sl);
     var icons = (r.maps || []).map(function (m) { return mapInfo(m, r.mapInfo && r.mapInfo[m]).icon; }).join('');
     main.appendChild(el('div', 'hmeta', icons + ' · ⏱ ' + fmtDur(r.dur) + ' · ' + (r.goals || []).length + ' điểm · ' +
-      (has ? '🎬 ' + r.hl.clips + ' pha · ' + fmtMB(r.hl.bytes) : (r.hl ? 'không còn highlight' : 'không lưu highlight')) +
+      (has ? '🎬 ' + r.hl.clips + ' pha · ' + fmtMB(r.hl.bytes) + (r.hl.pin ? ' · 📌 giữ lại' : '') : (r.hl ? 'không còn highlight' : 'không lưu highlight')) +
       (r.ps ? ' · 🏅 MVP ' + r.ps[r.mvp].n : '')));
     if (hOpen[r.id]) {
       if (r.ts) main.appendChild(teamPanel(r.ts, r.mode, r));
@@ -8801,6 +9340,219 @@
     }
     return card;
   }
+  // ---------- (v4.5) derbies: the running rivalry of two named players (2 players only) ----------
+  // { id, name, a, b: the two names, prior: { a, d, b } matches won by A / drawn / won by B before the derby was made,
+  //   matches: [{ id: the history's id, date, s: [A's score, B's score], w: 'a' | 'd' | 'b', aLeft, fmt, maps, icons }] }
+  var DKEY = 'bgp_derbies', setupDerby = null; // (the derby picked in the match setup: { id, aLeft })
+  var derbies = (function () { try { var d = JSON.parse(localStorage.getItem(DKEY)); return Array.isArray(d) ? d : []; } catch (e) { return []; } })();
+  function saveDerbies() { try { localStorage.setItem(DKEY, JSON.stringify(derbies)); } catch (e) { /* storage unavailable */ } }
+  function derbyById(id) { for (var i = 0; i < derbies.length; i++) if (derbies[i].id === id) return derbies[i]; return null; }
+  function derbyTotals(d) {
+    var t = { a: d.prior.a, d: d.prior.d, b: d.prior.b };
+    d.matches.forEach(function (m) { t[m.w]++; });
+    t.n = t.a + t.d + t.b;
+    return t;
+  }
+  function derbyTally(d) { var t = derbyTotals(d); return esc(d.a) + ' <b>' + t.a + ' – ' + t.d + ' – ' + t.b + '</b> ' + esc(d.b); }
+  function derbyWho(d, w) { return w === 'd' ? 'Hoà' : (w === 'a' ? d.a : d.b); }
+  // the run the latest matches make: "Nam thắng 3 trận liền" (none: '')
+  function derbyStreak(d) {
+    var m = d.matches, n = 0, w = m.length ? m[m.length - 1].w : '';
+    for (var i = m.length - 1; i >= 0 && m[i].w === w; i--) n++;
+    if (n < 2) return '';
+    return w === 'd' ? '🤝 ' + n + ' trận hoà liền' : '🔥 ' + derbyWho(d, w) + ' thắng ' + n + ' trận liền';
+  }
+  // the 5 biggest wins of one of them (side 'a' / 'b'): the widest margin first, then the most scored, then the newest
+  function derbyTop(d, side) {
+    var k = side === 'a' ? 0 : 1;
+    return d.matches.filter(function (m) { return m.w === side; }).sort(function (x, y) {
+      return (y.s[k] - y.s[1 - k]) - (x.s[k] - x.s[1 - k]) || y.s[k] - x.s[k] || y.date - x.date;
+    }).slice(0, 5);
+  }
+  function derbyScore(d, m, side) {
+    var k = side === 'b' ? 1 : 0; // (the winner's score first)
+    return m.s[k] + ' – ' + m.s[1 - k];
+  }
+  // a finished 2-player match of the derby picked in the setup goes into it (a match stopped half way never gets here)
+  function derbyAdd(rec, winner, draw) {
+    var c = G.cfg && G.cfg.derby, d = c && G.mode === '2p' ? derbyById(c.id) : null;
+    if (!d) return null;
+    var a = c.aLeft ? 0 : 1, s = [G.score[a], G.score[1 - a]];
+    var m = { id: rec.id, date: rec.date, s: s, w: draw ? 'd' : (winner === a ? 'a' : 'b'), aLeft: !!c.aLeft, fmt: rec.fmt, maps: rec.maps.slice(),
+      icons: rec.maps.map(function (id) { return mapInfo(id, rec.mapInfo && rec.mapInfo[id]).icon; }).join('') };
+    d.matches.push(m); saveDerbies();
+    rec.derby = { id: d.id, name: d.name, w: m.w };
+    return d;
+  }
+  // the form to make a derby or change one (d: the one to change); resolves to the derby, or null
+  function derbyForm(d, draft) {
+    var v = draft || (d ? { name: d.name, a: d.a, b: d.b, pa: d.prior.a, pd: d.prior.d, pb: d.prior.b } : { name: '', a: '', b: '', pa: 0, pd: 0, pb: 0 });
+    var body = el('div', 'dform'), inp = {};
+    function field(k, label, type, max) {
+      var lab = el('label', 'dfield'), sp = el('span', '', label), x = el('input', type === 'number' ? 'num' : 'name');
+      x.type = type; x.value = v[k];
+      if (type === 'number') { x.min = 0; x.max = 999; x.step = 1; x.inputMode = 'numeric'; } else { x.maxLength = max; x.autocomplete = 'off'; }
+      lab.appendChild(sp); lab.appendChild(x); inp[k] = x;
+      return lab;
+    }
+    body.appendChild(field('name', 'Tên derby', 'text', 30));
+    var two = el('div', 'dtwo');
+    two.appendChild(field('a', 'Người chơi A', 'text', 16)); two.appendChild(el('b', 'dvs', 'vs')); two.appendChild(field('b', 'Người chơi B', 'text', 16));
+    body.appendChild(two);
+    body.appendChild(el('p', 'hint', 'Thành tích trước derby (số trận):'));
+    var pr = el('div', 'dprior');
+    var fa = field('pa', 'A thắng', 'number'), fd = field('pd', 'Hoà', 'number'), fb = field('pb', 'B thắng', 'number');
+    pr.appendChild(fa); pr.appendChild(fd); pr.appendChild(fb);
+    body.appendChild(pr);
+    function names() {
+      fa.firstChild.textContent = (inp.a.value.trim() || 'A') + ' thắng';
+      fb.firstChild.textContent = (inp.b.value.trim() || 'B') + ' thắng';
+      inp.name.placeholder = (inp.a.value.trim() || 'A') + ' vs ' + (inp.b.value.trim() || 'B');
+    }
+    inp.a.addEventListener('input', names); inp.b.addEventListener('input', names); names();
+    return dialog(d ? '✏️ Sửa derby' : '🏆 Tạo derby mới', body, [['Huỷ', false], ['✔ Lưu', true, 'green']], false).then(function (ok) {
+      if (!ok) return null;
+      var num = function (x) { return clampNum(parseFloat(x.value) || 0, 0, 999, 1); };
+      var nv = { name: inp.name.value.trim(), a: inp.a.value.trim(), b: inp.b.value.trim(), pa: num(inp.pa), pd: num(inp.pd), pb: num(inp.pb) };
+      if (!nv.a || !nv.b || nv.a.toLowerCase() === nv.b.toLowerCase()) {
+        toast('⚠️ Cần tên của 2 người chơi (khác nhau)');
+        return derbyForm(d, nv);
+      }
+      var x = d || { id: 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), matches: [], created: Date.now() };
+      x.name = (nv.name || nv.a + ' vs ' + nv.b).replace(/[<>]/g, ''); x.a = nv.a.replace(/[<>]/g, ''); x.b = nv.b.replace(/[<>]/g, '');
+      x.prior = { a: nv.pa, d: nv.pd, b: nv.pb };
+      if (!d) derbies.push(x);
+      saveDerbies();
+      return x;
+    });
+  }
+  // the derbies screen: each one with its tally; open, its matches and the 5 biggest wins of each of them
+  var dOpen = {};
+  function buildDerbies() {
+    var box = $('dList');
+    box.innerHTML = '';
+    if (!derbies.length) box.appendChild(el('div', 'empty', 'Chưa có derby nào. Tạo một derby cho 2 người hay đấu với nhau, rồi chọn nó khi thiết lập trận 👥 2 người.'));
+    derbies.slice().reverse().forEach(function (d) { box.appendChild(derbyCard(d)); });
+  }
+  function derbyCard(d) {
+    var card = el('div', 'hcard dcard'), main = el('div', 'hmain'), t = derbyTotals(d);
+    main.appendChild(el('div', 'dname', '🏆 ' + d.name));
+    var tl = el('div', 'hscore'); tl.innerHTML = derbyTally(d); main.appendChild(tl);
+    var last = d.matches.slice(-5).map(function (m) { return derbyWho(d, m.w); });
+    main.appendChild(el('div', 'hmeta', t.n + ' trận (thắng – hoà – thắng)' + (t.n !== d.matches.length ? ' · gồm ' + (t.n - d.matches.length) + ' trận trước derby' : '') +
+      (last.length ? ' · gần nhất: ' + last.join(', ') : '') + (derbyStreak(d) ? ' · ' + derbyStreak(d) : '')));
+    if (dOpen[d.id]) {
+      ['a', 'b'].forEach(function (side) {
+        var top = derbyTop(d, side), sec = el('div', 'dsec');
+        sec.appendChild(el('div', 'dsub', '💥 Top 5 trận thắng đậm nhất của ' + (side === 'a' ? d.a : d.b)));
+        if (!top.length) sec.appendChild(el('div', 'hmeta', 'Chưa có trận thắng nào trong derby.'));
+        top.forEach(function (m, i) { sec.appendChild(el('div', 'dline', (i + 1) + '. ' + derbyScore(d, m, side) + '   ' + (m.icons || '') + '   ' + fmtDate(m.date))); });
+        main.appendChild(sec);
+      });
+      var all = el('div', 'dsec');
+      all.appendChild(el('div', 'dsub', '📋 Các trận của derby'));
+      if (!d.matches.length) all.appendChild(el('div', 'hmeta', 'Chưa đá trận nào.'));
+      d.matches.slice().reverse().forEach(function (m) {
+        all.appendChild(el('div', 'dline', fmtDate(m.date) + '   ' + d.a + ' ' + m.s[0] + ' – ' + m.s[1] + ' ' + d.b + '   ' + (m.icons || '') +
+          '   ' + (m.w === 'd' ? '🤝' : '🏆 ' + derbyWho(d, m.w)) + '   ' + (m.aLeft ? '(' + d.a + ' bên trái)' : '(' + d.b + ' bên trái)')));
+      });
+      main.appendChild(all);
+    }
+    main.addEventListener('click', function () { if (dOpen[d.id]) delete dOpen[d.id]; else dOpen[d.id] = true; Snd.click(); buildDerbies(); });
+    card.appendChild(main);
+    var acts = el('div', 'hacts');
+    [['▶ Đá derby', function () { openSetup('2p'); G.setupFrom = 'derby'; pickDerby(d); }],
+      ['✏️ Sửa', function () { derbyForm(d).then(function () { buildDerbies(); show('derby'); }); }],
+      ['🗑️ Xoá', function () {
+        dialog('🗑️ Xoá derby "' + d.name + '"?', 'Thành tích của derby sẽ mất. Các trận vẫn còn trong lịch sử trận đấu.', [['Huỷ', false], ['🗑️ Xoá', true, 'red']], false).then(function (ok) {
+          if (!ok) return;
+          derbies.splice(derbies.indexOf(d), 1); saveDerbies();
+          if (setupDerby && setupDerby.id === d.id) setupDerby = null;
+          buildDerbies(); toast('Đã xoá derby');
+        });
+      }]].forEach(function (a) {
+      var b = el('button', 'chip', a[0]);
+      b.addEventListener('click', function (e) { e.stopPropagation(); Snd.click(); a[1](); });
+      acts.appendChild(b);
+    });
+    card.appendChild(acts);
+    return card;
+  }
+  $('dNew').addEventListener('click', function () { derbyForm(null).then(function (d) { if (d) { dOpen[d.id] = true; toast('🏆 Đã tạo derby ' + d.name); } buildDerbies(); show('derby'); }); });
+  // the match setup (2 players): which derby the match is in, and who of the two plays on the left
+  function pickDerby(d) {
+    if (!d) { setupDerby = null; refreshSetup(); return; }
+    var body = el('div'), p = el('p', '', d.a + ' vs ' + d.b + ' — ai chơi bên trái (P1)?');
+    body.appendChild(p);
+    dialog('🏆 ' + d.name, body, [['◀ ' + d.a, 'a', 'green'], ['◀ ' + d.b, 'b', 'green'], ['Huỷ', null]], null).then(function (v) {
+      if (v) setupDerby = { id: d.id, aLeft: v === 'a' };
+      show('setup'); refreshSetup();
+    });
+  }
+  function refreshDerbyRow() {
+    var row = $('rowDerby'), seg = $('derbySeg'), info = $('derbyInfo');
+    row.classList.toggle('hidden', setupMode !== '2p');
+    info.classList.toggle('hidden', setupMode !== '2p');
+    if (setupMode !== '2p') return;
+    if (setupDerby && !derbyById(setupDerby.id)) setupDerby = null;
+    seg.innerHTML = '';
+    var none = el('button', setupDerby ? '' : 'on', 'Không có');
+    none.addEventListener('click', function () { Snd.click(); pickDerby(null); });
+    seg.appendChild(none);
+    derbies.forEach(function (d) {
+      var b = el('button', setupDerby && setupDerby.id === d.id ? 'on' : '', '🏆 ' + d.name);
+      b.addEventListener('click', function () { Snd.click(); pickDerby(d); });
+      seg.appendChild(b);
+    });
+    var add = el('button', '', '➕ Tạo derby');
+    add.addEventListener('click', function () { Snd.click(); derbyForm(null).then(function (d) { show('setup'); if (d) pickDerby(d); else refreshSetup(); }); });
+    seg.appendChild(add);
+    info.innerHTML = '';
+    if (setupDerby) {
+      var d = derbyById(setupDerby.id), L = setupDerby.aLeft ? d.a : d.b, R = setupDerby.aLeft ? d.b : d.a;
+      info.appendChild(el('span', '', '◀ ' + L + ' (bên trái)  vs  ' + R + ' (bên phải) ▶ · '));
+      var sw = el('button', 'chip', '⇄ Đổi bên');
+      sw.addEventListener('click', function () { Snd.click(); setupDerby.aLeft = !setupDerby.aLeft; refreshSetup(); });
+      info.appendChild(sw);
+      var t = el('span'); t.innerHTML = ' · ' + derbyTally(d);
+      info.appendChild(t);
+    }
+  }
+  // the names of the two sides in a derby match (or null)
+  function derbyNamesFor(c) {
+    var d = c && c.derby ? derbyById(c.derby.id) : null;
+    return d ? (c.derby.aLeft ? [d.a, d.b] : [d.b, d.a]) : null;
+  }
+  function setupCfg(mode) {
+    return { mode: mode, derby: mode === '2p' && setupDerby && derbyById(setupDerby.id) ? { id: setupDerby.id, aLeft: setupDerby.aLeft } : null };
+  }
+  // ---------- (v4.5) favourite matches ----------
+  function favLabel(r) { return r.fav ? '⭐ Trận yêu thích' : '☆ Thêm vào yêu thích'; }
+  function policyKeep() { return prefs.hlMode === 'none' ? 0 : (prefs.hlMode === 'last' ? prefs.hlKeep : Infinity); }
+  // r: a match of the history (or the one just played); hl: its highlight still in memory (the end of the match), so it
+  // can be kept even when highlights are not kept; done: called when it changed
+  function toggleFav(r, hl, done) {
+    done = done || function () {};
+    if (r.fav) {
+      var pinned = r.hl && r.hl.pin && !r.hl.gone;
+      (pinned ? dialog('Bỏ khỏi trận yêu thích?', 'Highlight của trận này sẽ được giữ như các trận khác (theo ⚙️ Cài đặt) và có thể bị xoá.',
+        [['Huỷ', false], ['☆ Bỏ yêu thích', true, 'red']], false) : Promise.resolve(true)).then(function (ok) {
+        if (!ok) return;
+        HL.setFav(r, false);
+        HL.enforce(policyKeep()).then(done);
+        done(); toast('Đã bỏ khỏi trận yêu thích');
+      });
+      return;
+    }
+    HL.setFav(r, true); done();
+    var can = hasHL(r) || !!(hl && hl.clips && hl.clips.length);
+    if (!can) { toast('⭐ Đã thêm vào trận yêu thích' + (r.hl ? ' (trận này không còn highlight)' : '')); return; }
+    dialog('⭐ Đã thêm vào trận yêu thích', 'Lưu luôn highlight của trận này? Highlight trận yêu thích được giữ lại, không bị xoá tự động.',
+      [['Không', false], ['💾 Lưu highlight', true, 'green']], false).then(function (ok) {
+      if (!ok) return;
+      HL.keepHL(r, hl).then(function () { toast('💾 Đã lưu highlight trận yêu thích'); done(); }, function () { toast('⚠️ Không lưu được highlight (bộ nhớ đầy?)'); });
+    });
+  }
   function openHL(r, video) {
     HL.load(r.id).then(function (hl) {
       if (G.screen !== 'history') return;
@@ -8831,7 +9583,7 @@
   (function () {
     var sp = $('hfSport');
     fillSportFilter();
-    [['hfMode', 'mode'], ['hfLevel', 'level'], ['hfResult', 'result']].forEach(function (o) {
+    [['hTab', 'tab'], ['hfMode', 'mode'], ['hfLevel', 'level'], ['hfResult', 'result']].forEach(function (o) {
       $(o[0]).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; hf[o[1]] = b.dataset.v; Snd.click(); buildHistory(); });
     });
     sp.addEventListener('change', function () { hf.sport = sp.value; buildHistory(); });
@@ -8952,7 +9704,7 @@
   }
   // The video's own canvas, view and copy of everything the highlight player draws from. To draw a frame the game's
   // state is swapped for the video's, the frame is drawn, and the game's state comes back (all within one go).
-  var SCENE_KEYS = ['state', 'hlp', 'world', 'parts', 'flash', 'trails', 'rwxv', 'looks', 'demo', 'fade', 'fadeDir', 'fadeBlack',
+  var SCENE_KEYS = ['state', 'hlp', 'world', 'parts', 'skinFx', 'flash', 'trails', 'rwxv', 'looks', 'demo', 'fade', 'fadeDir', 'fadeBlack',
     'shake', 'excite', 'noteT', 'note', 'armT', 'screenFlash', 'silent', 'audioLog', 'audioClock'];
   function VideoScene(w, h) {
     this.canvas = document.createElement('canvas'); this.canvas.width = w; this.canvas.height = h;
@@ -8960,7 +9712,7 @@
     var s = Math.min(w / W, h / E.H);
     this.view = { s: s, ox: (w - W * s) / 2, oy: (h - E.H * s) / 2, cw: w, ch: h, dpr: 1 };
     this.clock = 0;
-    this.g = { state: 'done', hlp: null, world: null, parts: [], flash: null, trails: [[], []], rwxv: null, looks: null, demo: false, fade: 0,
+    this.g = { state: 'done', hlp: null, world: null, parts: [], skinFx: null, flash: null, trails: [[], []], rwxv: null, looks: null, demo: false, fade: 0,
       fadeDir: 0, fadeBlack: false, shake: 0, excite: 0, noteT: 0, note: '', armT: [0, 0, 0, 0], screenFlash: 0, silent: true, audioLog: [], audioClock: 0 };
   }
   VideoScene.prototype.run = function (fn) {
@@ -9181,6 +9933,7 @@
     if (G.noteT > 0) G.noteT -= dt;
     if (G.state === 'play' || G.state === 'scored' || playback()) weatherFrame(dt);
     updateParticles(dt);
+    skinFxTick(dt);
     if (G.net) netTick();
     if (netGuest()) { netGuestUpdate(dt); return; }
     switch (G.state) {
@@ -9244,9 +9997,130 @@
     }
   }
 
+  // ---------- (v4.5) the score effects of the ball skins (⚙️ Cài đặt, on by default) ----------
+  // A point scored with a skinned ball (in the sports with a football, where the skin shows) sets off the skin's own
+  // effect, live and again when the highlight is played (not in the quick replay): things raining down or floating up,
+  // and the side that conceded blown up, charred, gilded, turned into snowmen...
+  // G.skinFx = { kind, t, x, y: where the ball went in, pl: what each player has become ('' | 'gone' | 'char' | 'gold' |
+  //   'snow' | 'googly'), plT: since when, rain: how long things rain down, acc, boom }
+  var FX_RAIN = { tennis: [2.2, 26], donut: [2.2, 20], snow: [3, 55], planet: [2.6, 14] };
+  var BALLOON_COLS = ['#ffd23f', '#ffd23f', '#ffd23f', '#ff8fb1', '#7fd3ff', '#9be37b', '#ffb02e'];
+  var RAINBOW = ['#ff4d4d', '#ff9f1c', '#ffe14f', '#5ad65a', '#4fb3ff', '#7d5cff', '#e45cff'];
+  var FX_BOUNCY = { tennis: 0.62, donut: 0.35, ball8: 0.55, seed: 0.25, chunk: 0.2, coin: 0.4 };
+  function ballSkin(w) {
+    var m = w && w.arena.map;
+    if (!m || m.ball !== 'soccer') return '';
+    var sk = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
+    return sk && sk !== 'classic' ? sk : '';
+  }
+  // the players of the side that conceded (4 players each on his own: everybody but the scorer)
+  function losersOf(w, team, credit) {
+    var out = [];
+    for (var i = 0; i < 4; i++) { var p = w.players[i]; if (p.active && (G.mode === 'ffa' ? i !== credit : p.team !== team)) out.push(i); }
+    return out;
+  }
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  // one player bursts into pieces of a kind ('seed': watermelon, 'drop': orange juice, 'coin': gold)
+  function burstPlayer(p, kind) {
+    var x = p.x, y = p.y - 20 * p.sc, i, a, sp;
+    G.skinFx.pl[p.id] = 'gone';
+    var n = kind === 'seed' ? 34 : (kind === 'drop' ? 46 : 30);
+    for (i = 0; i < n; i++) {
+      a = rnd(-Math.PI, 0) + rnd(-0.4, 0.4); sp = rnd(250, 950);
+      var col = kind === 'drop' ? pick(['#ffa31a', '#ffb733', '#ffc94d', '#ff9100']) : (kind === 'coin' ? '#f4c430' : '#1b1b1b');
+      addPart(x + rnd(-14, 14), y + rnd(-40, 40), Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.6, 2.6), col, kind === 'drop' ? rnd(6, 12) : rnd(7, 11), 1500, kind);
+    }
+    if (kind === 'seed') for (i = 0; i < 10; i++) { a = rnd(-Math.PI, 0); sp = rnd(200, 700); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.4, 2.2), pick(['#ff4f5e', '#ff6b78', '#e8384a']), rnd(10, 16), 1500, 'chunk'); }
+    if (kind === 'drop') addPart(x, GROUND - 2, 0, 0, 2.6, 'rgba(255,163,26,0.75)', 80 * p.sc, 0, 'puddle');
+    if (kind === 'coin') for (i = 0; i < 16; i++) { a = rnd(0, TAU); sp = rnd(80, 400); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.5, 1), '#fff3a0', rnd(10, 18), 0, 'shine'); }
+    for (i = 0; i < 12; i++) { a = rnd(0, TAU); addPart(x, y, Math.cos(a) * rnd(60, 220), Math.sin(a) * rnd(60, 220), rnd(0.5, 0.9), 'rgba(255,255,255,0.7)', rnd(10, 18), 0, 'smoke'); }
+    sfx('explode');
+  }
+  function skinFxStart(w, b, team, credit) {
+    G.skinFx = null;
+    if (prefs.skinFx === false || G.demo || !w || !b) return;
+    var kind = ballSkin(w); if (!kind) return;
+    var fx = G.skinFx = { kind: kind, t: 0, x: Math.max(40, Math.min(W - 40, b.x)), y: Math.min(b.y, GROUND - 20), pl: ['', '', '', ''], plT: [0, 0, 0, 0],
+      rain: FX_RAIN[kind] ? FX_RAIN[kind][0] : 0, acc: 0, boom: false };
+    var los = losersOf(w, team, credit), i, a;
+    switch (kind) {
+      case 'smiley':
+        for (i = 0; i < 28; i++) addPart(rnd(40, W - 40), GROUND + rnd(30, 330), rnd(-25, 25), -rnd(150, 260), rnd(3.2, 4.4), pick(BALLOON_COLS), rnd(22, 32), -25, 'balloon');
+        break;
+      case 'watermelon': los.forEach(function (i) { burstPlayer(w.players[i], 'seed'); }); break;
+      case 'orange': los.forEach(function (i) { burstPlayer(w.players[i], 'drop'); }); break;
+      case 'rainbow':
+        for (i = 0; i < 46; i++) { a = rnd(0, TAU); var sp = rnd(60, 420); addPart(fx.x, fx.y, Math.cos(a) * sp, Math.sin(a) * sp - 60, rnd(0.8, 1.7), RAINBOW[i % 7], rnd(10, 22), 120, 'shine'); }
+        for (i = 0; i < 7; i++) addPart(fx.x, fx.y, 0, 0, 0.5 + i * 0.12, RAINBOW[i], 12 + i * 5, 0, 'ring');
+        sfx('star', 1);
+        break;
+      case 'eight': // the break shot: the 15 balls fly out from where the ball went in
+        for (i = 1; i <= 15; i++) { a = -Math.PI / 2 + rnd(-1.2, 1.2); addPart(fx.x, fx.y - 10, Math.cos(a) * rnd(300, 900), Math.sin(a) * rnd(300, 900), rnd(2.2, 3), '#fff', 15, 1400, 'ball8'); G.parts[G.parts.length - 1].n = i; }
+        sfx('post');
+        break;
+      case 'snow':
+        los.slice(0, Math.random() < 0.5 ? 1 : 2).forEach(function (i) {
+          fx.pl[i] = 'snow';
+          var p = w.players[i];
+          for (var k = 0; k < 16; k++) { var q = rnd(0, TAU); addPart(p.x, GROUND - 90 * p.sc, Math.cos(q) * rnd(60, 260), Math.sin(q) * rnd(60, 260), rnd(0.5, 1), '#ffffff', rnd(12, 22), 0, 'smoke'); }
+        });
+        sfx('freeze');
+        break;
+      case 'fire':
+        los.forEach(function (i) {
+          fx.pl[i] = 'char';
+          var p = w.players[i];
+          for (var k = 0; k < 14; k++) addPart(p.x + rnd(-20, 20), p.y + rnd(-60, 20), rnd(-40, 40), -rnd(80, 220), rnd(0.6, 1.3), pick(['#ff7a1a', '#ffb02e', '#e8463c']), rnd(6, 11), -200, 'spark');
+        });
+        sfx('explode');
+        break;
+      case 'eye':
+        los.forEach(function (i) { fx.pl[i] = 'googly'; });
+        sfx('boing', 900);
+        break;
+      case 'gold':
+        los.forEach(function (i) { fx.pl[i] = 'gold'; });
+        sfx('coin');
+        break;
+      case 'disco': G.excite = Math.max(G.excite, 1.6); sfx('cheer'); break;
+    }
+  }
+  // each frame: things raining down, the gilded players bursting, the disco crowd kept going
+  function skinFxTick(dt) {
+    var fx = G.skinFx, w = G.world;
+    if (!fx) return;
+    fx.t += dt;
+    if (fx.rain > fx.t && FX_RAIN[fx.kind]) {
+      fx.acc += dt * FX_RAIN[fx.kind][1];
+      while (fx.acc >= 1) {
+        fx.acc--;
+        if (fx.kind === 'tennis') addPart(rnd(0, W), -rnd(20, 120), rnd(-80, 80), rnd(100, 400), 3, '#d7f238', rnd(11, 15), 1300, 'tennis');
+        else if (fx.kind === 'donut') addPart(rnd(0, W), -rnd(20, 120), rnd(-60, 60), rnd(80, 300), 3, pick(['#ff8fc7', '#f6e7d8', '#6b3e26', '#ffb3d9']), rnd(16, 22), 1200, 'donut');
+        else if (fx.kind === 'snow') addPart(rnd(-100, W + 100), -rnd(10, 60), rnd(-30, 30), rnd(110, 210), 5, '#fff', rnd(5, 11), 0, 'flake');
+        else if (fx.kind === 'planet') { var v = rnd(700, 1000); addPart(rnd(300, W + 500), -rnd(0, 250), -v * 0.75, v * 0.55, 1.6, '#fff', rnd(5.5, 8.5), 0, 'streak'); }
+      }
+    }
+    if (fx.kind === 'gold' && !fx.boom && fx.t > 0.85 && w) {
+      fx.boom = true;
+      for (var i = 0; i < 4; i++) if (fx.pl[i] === 'gold') burstPlayer(w.players[i], 'coin');
+      sfx('coin');
+    }
+    if (fx.kind === 'disco' && fx.t < 3.2) G.excite = Math.max(G.excite, 1.4);
+    if (fx.t > 8) G.skinFx = null;
+  }
+  // behind the players: the disco lights, the eyes in the sky
+  function skinFxBack(c, x0, x1, w) {
+    var fx = G.skinFx;
+    if (!fx) return;
+    var k = Math.min(1, fx.t * 3) * Math.max(0, Math.min(1, (4.5 - fx.t) * 1.5));
+    if (k <= 0) return;
+    if (fx.kind === 'disco') D.disco(c, x0, x1, clock, k, !!w.arena.map.crowd);
+    else if (fx.kind === 'eye') { var b = w.balls[0]; D.skyEyes(c, x0, x1, clock, b ? b.x : fx.x, b ? b.y : fx.y, k); }
+    else if (fx.kind === 'planet') D.night(c, x0, x1, k);
+  }
   // ---------- particles & events ----------
   function addPart(x, y, vx, vy, life, col, size, g, kind) {
-    if (G.parts.length > 320) return;
+    if (G.parts.length > 560) return;
     G.parts.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, col: col, size: size, g: g, kind: kind, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 14 });
   }
   function confetti(x, y, team, col) {
@@ -9282,6 +10156,12 @@
       if (p.life <= 0) { ps.splice(i, 1); continue; }
       p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
       if (p.kind === 'conf') { p.vx *= 1 - 1.5 * dt; if (p.vy > 220) p.vy = 220; }
+      // (v4.5: the things of the score effects) bouncing on the ground, landing, floating
+      var bo = FX_BOUNCY[p.kind];
+      if (bo !== undefined && p.y + p.size * 0.8 > GROUND && p.vy > 0) { p.y = GROUND - p.size * 0.8; p.vy = p.vy > 120 ? -p.vy * bo : 0; p.vx *= 0.75; p.vr *= 0.6; if (!p.vy) p.g = 0; }
+      if (p.kind === 'drop' && p.y > GROUND - 2) p.life = 0;
+      if (p.kind === 'flake') p.x += Math.sin(p.rot * 0.8) * 30 * dt;
+      if (p.kind === 'balloon') p.vx += Math.sin(p.rot * 0.5) * 20 * dt;
       if (p.y > GROUND + 40) p.y = GROUND + 40;
     }
   }
@@ -9334,7 +10214,7 @@
   // a bot is named by its level ("🤖 Bot Khó")
   // (i: the bot's slot - its side with 2 players - for its own level; none: the bot of a match against the bot)
   function botLabel(i) { var lv = i >= 0 && G.botLv && G.botLv[i] ? G.botLv[i] : G.cfg.level; return '🤖 Bot ' + (LEVEL_LABEL[lv] || ''); }
-  function slotName(i) { return G.bots[i] ? botLabel(i) : nameOf(i); }
+  function slotName(i) { return G.bots[i] && !(G.derbyNames && i < 2) ? botLabel(i) : nameOf(i); }
   function sideNames() {
     if (G.mode === 'ffa') return [0, 1, 2, 3].map(slotName);
     if (G.mode === 'team4') return [[0, 1], [2, 3]].map(function (p) {
@@ -9401,8 +10281,15 @@
     else if (cheer >= 0) face = p.team === cheer ? 'happy' : 'sad';
     else if (Math.abs(p.a) > 1.4 && p.cT < 0.1) face = 'dizzy';
     else if (p.press) face = 'effort';
-    return { col: col, shorts: !burnt && L ? L.shorts : null, hat: prof.hat, hair: prof.hair, shirt: prof.shirt, num: L && G.looks.four ? i + 1 : p.role + 1, face: face, frozen: frozen,
+    var lk = { col: col, shorts: !burnt && L ? L.shorts : null, hat: prof.hat, hair: prof.hair, shirt: prof.shirt, num: L && G.looks.four ? i + 1 : p.role + 1, face: face, frozen: frozen,
       burnt: burnt, hairCol: burnt ? INK : (p.id % 2 ? '#5b3a1f' : INK), armT: G.armT[i], mapId: m.id, gear: m.gear || 'none' };
+    // (v4.5) what the score effect of the ball has made of him
+    var sf = G.skinFx ? G.skinFx.pl[i] : '';
+    if (sf === 'char') { lk.burnt = true; lk.face = 'dizzy'; lk.col = { main: '#2b2b2b', dark: '#161616' }; lk.shorts = null; lk.hairCol = INK; }
+    else if (sf === 'gold') { lk.gold = true; lk.goldT = G.skinFx.t; lk.shorts = null; lk.face = 'dizzy'; }
+    else if (sf === 'snow') { lk.snowman = true; lk.snowT = G.skinFx.t; }
+    else if (sf === 'googly') lk.googly = clock;
+    return lk;
   }
   // replay or highlight: recorded frames are being shown
   function playback() { return G.state === 'replay' || G.state === 'highlight'; }
@@ -9422,7 +10309,7 @@
     var floorY = GROUND;
     for (i = 0; i < 4; i++) {
       p = w.players[i];
-      if (!p.active) continue;
+      if (!p.active || (G.skinFx && G.skinFx.pl[i] === 'gone')) continue;
       var hgt = Math.max(0, floorY - (p.y + COM_H * p.sc)), sk = Math.max(0.3, 1 - hgt / 500) * p.sc;
       c.beginPath(); c.ellipse(p.x, floorY + 3, 32 * sk, 7 * sk, 0, 0, TAU); c.fill();
     }
@@ -9434,7 +10321,7 @@
     }
     D.item(c, w.item, clock);
     D.magnet(c, w); // (magnet: faint pull lines from the ball to its holder)
-    for (i = 0; i < 4; i++) if (w.players[i].active) D.player(c, w.players[i], lookFor(i, w.players[i], w));
+    for (i = 0; i < 4; i++) if (w.players[i].active && !(G.skinFx && G.skinFx.pl[i] === 'gone')) D.player(c, w.players[i], lookFor(i, w.players[i], w));
     for (i = 0; i < w.balls.length; i++) {
       if (wv.bombGone) break;
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
@@ -9737,6 +10624,7 @@
     c.setTransform(v.dpr * v.s, 0, 0, v.dpr * v.s, v.dpr * (v.ox + shx), v.dpr * (v.oy + shy));
     var x0 = -v.ox / v.s - 30, x1 = (v.cw - v.ox) / v.s + 30, bottom = (v.ch - v.oy) / v.s + 30;
     D.background(c, m, x0, x1, bottom, clock, G.excite);
+    if (w && G.skinFx) skinFxBack(c, x0, x1, w);
     if (isDark()) { var top = -v.oy / v.s - 30; c.fillStyle = 'rgba(6, 12, 32, 0.38)'; c.fillRect(x0, top, x1 - x0, bottom - top); }
     if (w) {
       drawWorld(c, w, dt);
@@ -9747,7 +10635,8 @@
         if (q.kind === 'ring') { c.strokeStyle = q.col; c.lineWidth = 3 + 7 * k; D.circle(c, q.x, q.y, q.size + (1 - k) * 110); c.stroke(); }
         else if (q.kind === 'conf') { c.save(); c.translate(q.x, q.y); c.rotate(q.rot); c.fillRect(-q.size / 2, -q.size / 4, q.size, q.size / 2); c.restore(); }
         else if (q.kind === 'smoke') { D.circle(c, q.x, q.y, q.size * (1.8 - k)); c.fill(); }
-        else { D.circle(c, q.x, q.y, q.size * (q.kind === 'spark' ? k : 1)); c.fill(); }
+        else if (q.kind === 'spark' || q.kind === 'dust') { D.circle(c, q.x, q.y, q.size * (q.kind === 'spark' ? k : 1)); c.fill(); }
+        else D.fxPart(c, q, k, clock); // (v4.5: the score effects)
       }
       c.globalAlpha = 1;
       if (G.flash && playback()) G.flash.t += dt; // its word is written in the bottom bar, the rings stay around the ball
@@ -9792,6 +10681,7 @@
   window.__api = { startMatch: startMatch, startTutorial: startTutorial, toMenu: toMenu, endMatch: endMatch, onScore: onScore,
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
     render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
+    derbyTop: function (d, side) { return derbyTop(d, side); }, // (for the tests: a derby's top 5 wins of one player)
     // the score and the time / target the highlight shows right now
     hlInfo: function () { var h = G.hlp; return h ? { score: hlScoreAt(h.c, h.k / HL.RATE), info: hlInfoAt(h.c, h.k / HL.RATE), t: h.k / HL.RATE } : null; },
     weather: { trigger: triggerWeather, start: startPhenomenon, strike: doStrike } };

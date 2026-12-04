@@ -634,7 +634,10 @@
   // look: { col:{main,dark}, hat, hair, shirt, num, face, frozen, armT, mapId, hairCol }
   function player(c, p, look) {
     var col = look.col, at = look.armT || 0, mid = look.mapId;
-    skin = look.burnt ? BURNT_SKIN : SKIN;
+    // (v4.5) the score effects of the ball skins: a player turned into a snowman, or gilded
+    if (look.snowman) { snowman(c, p, look); return; }
+    if (look.gold) col = GOLD_COL;
+    skin = look.gold ? GOLD_SKIN : (look.burnt ? BURNT_SKIN : SKIN);
     c.save();
     c.translate(p.x, p.y); c.rotate(p.a); c.scale(p.f * p.sc, p.sc);
     // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
@@ -674,6 +677,11 @@
       if (h) hat(c, h, hx, hy, r, col);
     }
     face(c, look.face, hx, hy);
+    if (look.googly !== undefined) googly(c, hx, hy, look.googly);
+    if (look.gold) { // a shine across the gilded body
+      var gs = (look.goldT || 0) * 140 % 220 - 110;
+      c.save(); c.globalAlpha = 0.55; c.strokeStyle = '#fffbe0'; c.lineWidth = 7; line(c, gs - 20, HEAD_Y - 30, gs + 20, COM_H); c.restore();
+    }
     if (gk === 'space') {
       circle(c, hx, hy, r + 9); c.fillStyle = 'rgba(190,225,255,0.28)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
       c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.beginPath(); c.arc(hx, hy, r + 3, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
@@ -686,6 +694,165 @@
     }
     c.restore();
     skin = SKIN;
+  }
+
+  // ---------- (v4.5) the score effects of the ball skins ----------
+  var GOLD_COL = { main: '#f4c430', dark: '#b8860b' }, GOLD_SKIN = '#f7d354';
+  // big googly eyes over the face (t: their wobble)
+  function googly(c, hx, hy, t) {
+    for (var k = 0; k < 2; k++) {
+      var ex = hx + 2 + k * 13, ey = hy - 4 - k, r = 8.5 - k * 1.5;
+      circle(c, ex, ey, r); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+      var a = t * (9 + k * 3) + k * 2, d = r * 0.45;
+      circle(c, ex + Math.cos(a) * d, ey + Math.abs(Math.sin(a)) * d, r * 0.48); c.fillStyle = INK; c.fill();
+    }
+  }
+  // a snowman where the player stands (his shirt colour as the scarf, his number's colour as the hat)
+  function snowman(c, p, look) {
+    var sc = p.sc, x = p.x, y = GROUND, col = look.col, k = Math.min(1, (look.snowT || 1) * 2.5);
+    c.save(); c.translate(x, y); c.scale(sc * k, sc * k);
+    c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = 3.5;
+    circle(c, 0, -34, 36); c.fill(); c.stroke();
+    circle(c, 0, -94, 27); c.fill(); c.stroke();
+    circle(c, 0, -139, 20); c.fill(); c.stroke();
+    c.fillStyle = INK; circle(c, 0, -100, 3.5); c.fill(); circle(c, 0, -84, 3.5); c.fill(); circle(c, 0, -40, 3.5); c.fill();
+    var f = p.f;
+    circle(c, -6 * f + 5 * f, -144, 2.6); c.fill(); circle(c, 6 * f + 5 * f, -144, 2.6); c.fill();
+    c.fillStyle = '#f28c28'; c.beginPath(); c.moveTo(4 * f, -138); c.lineTo(24 * f, -135); c.lineTo(4 * f, -132); c.closePath(); c.fill();
+    c.fillStyle = col.main; rrect(c, -22, -122, 44, 9, 4); c.fill(); c.lineWidth = 2.5; c.stroke();
+    rrect(c, 6 * f - 4, -122, 9, 26, 3); c.fill(); c.stroke();
+    c.fillStyle = INK; rrect(c, -17, -158, 34, 6, 2); c.fill(); rrect(c, -11, -182, 22, 26, 3); c.fill();
+    c.strokeStyle = '#6b4a2b'; c.lineWidth = 4; line(c, -25, -98, -48, -116); line(c, 25, -98, 48, -112);
+    c.restore();
+  }
+  // the particles of the score effects (q: { kind, x, y, size, rot, col, n }, k: life left 0..1, t: clock)
+  function fxPart(c, q, k, t) {
+    var r = q.size, x = q.x, y = q.y, i;
+    switch (q.kind) {
+      case 'balloon': // a smiley balloon on its string
+        c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + r * 1.15);
+        c.quadraticCurveTo(x + Math.sin(t * 3 + q.rot) * 8, y + r * 1.9, x, y + r * 2.6); c.stroke();
+        c.fillStyle = q.col; c.beginPath(); c.ellipse(x, y, r, r * 1.15, 0, 0, TAU); c.fill(); c.lineWidth = 2.5; c.stroke();
+        c.beginPath(); c.moveTo(x - 4, y + r * 1.12); c.lineTo(x + 4, y + r * 1.12); c.lineTo(x, y + r * 1.25); c.closePath(); c.fillStyle = q.col; c.fill(); c.stroke();
+        c.fillStyle = INK; circle(c, x - r * 0.33, y - r * 0.2, r * 0.11); c.fill(); circle(c, x + r * 0.33, y - r * 0.2, r * 0.11); c.fill();
+        c.lineWidth = 2.2; c.beginPath(); c.arc(x, y + r * 0.05, r * 0.5, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(x - r * 0.45, y - r * 0.55, r * 0.16, r * 0.26, -0.5, 0, TAU); c.fill();
+        break;
+      case 'tennis':
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        circle(c, 0, 0, r); c.fillStyle = '#d7f238'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        c.strokeStyle = '#ffffff'; c.lineWidth = r * 0.16;
+        c.beginPath(); c.arc(-r * 1.15, 0, r * 0.85, -0.9, 0.9); c.stroke(); c.beginPath(); c.arc(r * 1.15, 0, r * 0.85, Math.PI - 0.9, Math.PI + 0.9); c.stroke();
+        c.restore(); break;
+      case 'donut':
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        circle(c, 0, 0, r); c.fillStyle = '#d99a54'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        c.beginPath(); for (i = 0; i <= 12; i++) { var a = i / 12 * TAU, rr = r * (0.86 + 0.08 * Math.sin(i * 2.3)); c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+        c.closePath(); c.fillStyle = q.col; c.fill();
+        circle(c, 0, 0, r * 0.32); c.fillStyle = '#d99a54'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        var sp = ['#ffffff', '#5bc0eb', '#f9e04b', '#9bc53d'];
+        c.lineWidth = 2.2; for (i = 0; i < 7; i++) { var b = i * 0.9 + 0.4, d = r * (0.5 + (i % 3) * 0.12); c.strokeStyle = sp[i % 4]; line(c, Math.cos(b) * d, Math.sin(b) * d, Math.cos(b) * d + 3, Math.sin(b) * d + 1.5); }
+        c.restore(); break;
+      case 'seed': // a black watermelon seed
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.fillStyle = '#1b1b1b'; c.beginPath(); c.moveTo(0, -r); c.quadraticCurveTo(r * 0.75, 0, 0, r * 0.75); c.quadraticCurveTo(-r * 0.75, 0, 0, -r); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.ellipse(-r * 0.15, -r * 0.2, r * 0.1, r * 0.28, 0.2, 0, TAU); c.fill();
+        c.restore(); break;
+      case 'chunk': // a piece of melon rind / flesh
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.fillStyle = q.col; c.beginPath(); c.moveTo(-r, r * 0.5); c.lineTo(r, r * 0.5); c.lineTo(0, -r); c.closePath(); c.fill();
+        c.fillStyle = '#3d9a3f'; c.fillRect(-r, r * 0.5, 2 * r, r * 0.35);
+        c.restore(); break;
+      case 'drop': // juice
+        c.fillStyle = q.col; c.beginPath(); c.ellipse(x, y, r * 0.8, r * (q.vy > 0 ? 1.25 : 0.95), 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.45)'; circle(c, x - r * 0.25, y - r * 0.35, r * 0.22); c.fill();
+        break;
+      case 'puddle':
+        c.fillStyle = q.col; c.beginPath(); c.ellipse(x, y, r * Math.min(1, (1 - k) * 4 + 0.2), r * 0.2, 0, 0, TAU); c.fill();
+        break;
+      case 'flake': // (a pale blue edge: it shows on a light sky too)
+        c.save(); c.translate(x, y); c.rotate(q.rot); c.lineCap = 'round';
+        for (var pass = 0; pass < 2; pass++) {
+          c.strokeStyle = pass ? '#ffffff' : 'rgba(120,160,190,0.8)'; c.lineWidth = Math.max(1.5, r * 0.2) + (pass ? 0 : 2.5);
+          for (i = 0; i < 3; i++) { c.rotate(Math.PI / 3); line(c, -r, 0, r, 0); line(c, r * 0.55, 0, r * 0.8, r * 0.25); line(c, r * 0.55, 0, r * 0.8, -r * 0.25); line(c, -r * 0.55, 0, -r * 0.8, r * 0.25); line(c, -r * 0.55, 0, -r * 0.8, -r * 0.25); }
+        }
+        c.restore(); break;
+      case 'shine': // a sparkle (a four-pointed star) in its own colour
+        c.save(); c.translate(x, y); c.rotate(q.rot); var s2 = r * (0.4 + 0.6 * Math.sin(k * Math.PI));
+        c.fillStyle = q.col; c.beginPath(); c.moveTo(0, -s2); c.quadraticCurveTo(0, 0, s2, 0); c.quadraticCurveTo(0, 0, 0, s2); c.quadraticCurveTo(0, 0, -s2, 0); c.quadraticCurveTo(0, 0, 0, -s2); c.fill();
+        c.restore(); break;
+      case 'star':
+        star(c, x, y, r); c.fillStyle = q.col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,0.8)'; c.stroke();
+        break;
+      case 'streak': // a falling star with its tail
+        var vl = Math.sqrt(q.vx * q.vx + q.vy * q.vy) || 1, tx = -q.vx / vl * r * 14, ty = -q.vy / vl * r * 14;
+        var g = c.createLinearGradient(x, y, x + tx, y + ty); g.addColorStop(0, 'rgba(255,250,210,0.95)'); g.addColorStop(1, 'rgba(255,250,210,0)');
+        c.strokeStyle = g; c.lineWidth = r * 0.9; c.lineCap = 'round'; line(c, x, y, x + tx, y + ty);
+        star(c, x, y, r * 1.5); c.fillStyle = '#fff6b0'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#e0a800'; c.stroke();
+        break;
+      case 'ball8': // a numbered pool ball
+        var stripe = q.n > 8, bc = POOL_COLS[(q.n - 1) % 8];
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        circle(c, 0, 0, r); c.fillStyle = stripe ? '#ffffff' : bc; c.fill();
+        if (stripe) { c.save(); circle(c, 0, 0, r); c.clip(); c.fillStyle = bc; c.fillRect(-r, -r * 0.5, 2 * r, r); c.restore(); }
+        c.lineWidth = 2; c.strokeStyle = INK; circle(c, 0, 0, r); c.stroke();
+        circle(c, 0, 0, r * 0.45); c.fillStyle = '#ffffff'; c.fill();
+        c.fillStyle = INK; c.font = '900 ' + Math.round(r * 0.62) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(q.n), 0, r * 0.04);
+        c.restore(); break;
+      case 'coin':
+        c.save(); c.translate(x, y); c.scale(Math.abs(Math.cos(q.rot)) * 0.85 + 0.15, 1);
+        circle(c, 0, 0, r); c.fillStyle = '#f4c430'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#a77a06'; c.stroke();
+        circle(c, 0, 0, r * 0.62); c.stroke();
+        c.restore(); break;
+      case 'eye': // a small eye floating out of a player
+        c.save(); c.translate(x, y);
+        circle(c, 0, 0, r); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+        circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.45); c.fillStyle = '#3f7fd9'; c.fill();
+        circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.2); c.fillStyle = INK; c.fill();
+        c.restore(); break;
+    }
+  }
+  var POOL_COLS = ['#f2c200', '#1d5fd1', '#d62f2f', '#6a2ea8', '#f2711c', '#1f9a4a', '#8a2b1d', '#1d1d1f'];
+  // 🪩 disco: a mirror ball over the pitch, coloured beams sweeping over the stands (k: how strong, 0..1)
+  function disco(c, x0, x1, t, k, crowd) {
+    var cx = (x0 + x1) / 2, top = -40, by = 90, cols = ['#ff4fd8', '#4fd8ff', '#ffe14f', '#6dff6a', '#ff7a3d'];
+    c.save(); c.globalAlpha = 0.33 * k;
+    for (var i = 0; i < 5; i++) {
+      var a = Math.PI / 2 + Math.sin(t * (1.3 + i * 0.27) + i * 1.7) * 1.1, len = 1100, wd = 0.11;
+      c.fillStyle = cols[i];
+      c.beginPath(); c.moveTo(cx, by); c.lineTo(cx + Math.cos(a - wd) * len, by + Math.sin(a - wd) * len); c.lineTo(cx + Math.cos(a + wd) * len, by + Math.sin(a + wd) * len); c.closePath(); c.fill();
+    }
+    if (crowd) { c.globalAlpha = 0.22 * k; for (i = 0; i < 9; i++) { var sx = x0 + ((i * 197 + t * 260 * (i % 2 ? 1 : -1)) % (x1 - x0) + (x1 - x0)) % (x1 - x0); circle(c, sx, GROUND - 120 + (i % 3) * 30, 60); c.fillStyle = cols[i % 5]; c.fill(); } }
+    c.globalAlpha = Math.min(1, k * 1.5);
+    c.strokeStyle = '#9aa0a6'; c.lineWidth = 3; line(c, cx, top, cx, by - 34);
+    circle(c, cx, by, 34); c.fillStyle = '#c7cdd3'; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.save(); circle(c, cx, by, 33); c.clip();
+    for (var gx = -34; gx < 34; gx += 9) for (var gy = -34; gy < 34; gy += 9) {
+      var h = hash(Math.round(gx * 7 + gy * 13 + Math.floor(t * 6) * 31));
+      c.fillStyle = h > 0.8 ? '#ffffff' : (h > 0.55 ? cols[Math.floor(h * 50) % 5] : '#9aa3ad'); c.fillRect(cx + gx + 0.5, by + gy + 0.5, 8, 8);
+    }
+    c.restore(); c.restore();
+  }
+  // 🪐 the starfall's night: the sky darkened over the pitch (k: how dark, 0..1)
+  function night(c, x0, x1, k) {
+    var g = c.createLinearGradient(0, -200, 0, GROUND);
+    g.addColorStop(0, 'rgba(10,16,52,' + (0.75 * k) + ')'); g.addColorStop(1, 'rgba(30,24,70,' + (0.35 * k) + ')');
+    c.fillStyle = g; c.fillRect(x0, -400, x1 - x0, GROUND + 400);
+  }
+  // 👁️ eyes in the sky that follow the ball and blink (k: how open, 0..1)
+  function skyEyes(c, x0, x1, t, bx, by, k) {
+    var n = 4;
+    for (var i = 0; i < n; i++) {
+      var ex = x0 + (x1 - x0) * (i + 0.5) / n + Math.sin(t * 0.7 + i) * 30, ey = 120 + (i % 2) * 70, r = 46 - (i % 2) * 8;
+      var blink = Math.max(0, Math.sin(t * 2.2 + i * 2.1)) > 0.985 ? 0.1 : 1, open = k * blink;
+      c.save(); c.translate(ex, ey); c.scale(1, Math.max(0.06, open));
+      c.beginPath(); c.ellipse(0, 0, r * 1.35, r, 0, 0, TAU); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      var dx = bx - ex, dy = by - ey, dl = Math.sqrt(dx * dx + dy * dy) || 1, px = dx / dl * r * 0.5, py = dy / dl * r * 0.45;
+      circle(c, px, py, r * 0.5); c.fillStyle = '#4a8f3c'; c.fill();
+      circle(c, px, py, r * 0.24); c.fillStyle = INK; c.fill();
+      circle(c, px - r * 0.12, py - r * 0.14, r * 0.08); c.fillStyle = '#ffffff'; c.fill();
+      c.restore();
+    }
   }
 
   // ---------- balls ----------
@@ -1005,6 +1172,7 @@
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
     background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
-    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog
+    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog,
+    fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL
   };
 })();
