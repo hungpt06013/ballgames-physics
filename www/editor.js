@@ -329,7 +329,7 @@
         { k: 'postX', t: 'range', label: 'Cột cách mép sân', min: 60, max: 320, step: 5, fmt: px, hint: 'Cầu thủ không đi ra sau cột được.' }
       ] : t === 'volley' ? [
         { k: 'netH', t: 'range', label: 'Chiều cao lưới', min: 60, max: 450, step: 5, fmt: px, hint: 'Lưới ở giữa sân; mỗi bên chỉ ở nửa sân của mình.' },
-        { k: 'serveY', t: 'range', label: 'Độ cao lúc giao bóng', min: GROUND - 300, max: GROUND - 20, step: 5, get: function (v) { return GROUND - v; }, set: function (v) { return GROUND - v; }, fmt: px,
+        { k: 'serveY', t: 'range', label: 'Độ cao lúc giao bóng', min: GROUND - 560, max: GROUND - 20, step: 5, get: function (v) { return GROUND - v; }, set: function (v) { return GROUND - v; }, fmt: px,
           hint: 'Bóng giao từ trên cao rơi xuống: càng cao càng có nhiều thời gian chạy tới đỡ.' }
       ] : [
         { t: 'info', text: '💣 Bom đếm ngược rồi nổ: nổ bên sân ai thì người đó thua ván. Số giây trước khi nổ chỉnh ở màn tạo trận (💣 Bom nổ sau…). Vạch giữa sân không ai qua được.' }

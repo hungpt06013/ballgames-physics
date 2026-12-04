@@ -91,7 +91,7 @@
       sky: ['#93def9', '#fff0c4'], ground: '#ecc97d', ground2: '#f2d390', deco: 'sand',
       g: 2000, gBall: 300, jump: 1050, legSpd: 14, mu: 0.8,
       ballR: 30, ballM: 0.6, ballE: 0.7, ballDrag: 0.55, ballRoll: 2.5, kickE: 0.7, lift: 1.0,
-      netH: 230, serveY: 45, gear: 'cap' },
+      netH: 230, serveY: 380, gear: 'cap' },
     { id: 'moon', name: 'Bóng đá Mặt Trăng', icon: '🌙', type: 'goal', ball: 'soccer',
       sky: ['#070b24', '#1d2a5c'], ground: '#9ba1ae', ground2: '#8a909d', deco: 'moon', dark: true,
       g: 850, gBall: 650, jump: 690, legSpd: 15, mu: 0.85,
@@ -135,13 +135,13 @@
   var BALL_SHAPES = ['round', 'square', 'triangle', 'pentagon', 'hexagon', 'star'], SHAPE_N = { square: 4, triangle: 3, pentagon: 5, hexagon: 6, star: 5 };
   // the things of each way of scoring a sport takes from its base when the base scores another way
   var TYPE_DIMS = { goal: { goalH: 330, goalD: 165 }, hoop: { rimH: 300, boardX: 150, rimFront: 320 }, posts: { barH: 175, postX: 125 },
-    volley: { netH: 230, serveY: 45 }, bomb: {} };
+    volley: { netH: 230, serveY: 380 }, bomb: {} };
   // [smallest, biggest] of every number of a definition
   var LIMITS = {
     g: [300, 3500], gBall: [100, 3500], jump: [400, 1800], legSpd: [6, 30], mu: [0.02, 1.2],
     ballR: [10, 90], ballM: [0.2, 3], ballE: [0, 0.95], ballDrag: [0, 1.5], ballRoll: [0, 3], kickE: [0.3, 0.98], lift: [0.08, 1.3],
     goalH: [150, GROUND - 70], goalD: [80, 400], rimH: [150, 520], boardX: [60, 260], rimFront: [200, 520], barH: [80, 480], postX: [60, 320],
-    netH: [60, 450], serveY: [20, 300], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
+    netH: [60, 450], serveY: [20, 560], pScale: [0.6, 1.5], itemEvery: [0.3, 3], itemDur: [0.3, 3]
   };
   var OBJ_LIMITS = { x: [0, W], y: [40, GROUND], len: [20, 900], r: [4, 120], ang: [-180, 180], e: [0, 1.6], amp: [0, 400], spd: [0.1, 3], pe: [0, 1.5] };
   // (v4.3.1) an object that bounces players (pb, how much: pe): only a real hit bounces (faster than P_BOUNCE_MIN px/s
@@ -312,7 +312,16 @@
   var DEFAULT_SETTINGS = { jump: 1, gravity: 1, bounce: 1, kick: 1, ballSize: 1, speed: 1,
     jumpDelay: 0.06, tapLen: 0.08, beginner: false, powerups: true, modifiers: true, bombTime: BOMB_TIME };
 
-  function seg(x1, y1, x2, y2, r) { return { x1: x1, y1: y1, x2: x2, y2: y2, r: r }; }
+  function seg(x1, y1, x2, y2, r) { return boxSeg({ x1: x1, y1: y1, x2: x2, y2: y2, r: r }); }
+  // (v4.5) the box round a segment with its thickness (and a pixel more): whatever is further than that from the box
+  // on one side can't touch it, so it is skipped at a glance (a custom sport's many objects made the bots slow)
+  function boxSeg(s) {
+    var r = s.r + 1, a = s.x1 < s.x2;
+    s.bx0 = (a ? s.x1 : s.x2) - r; s.bx1 = (a ? s.x2 : s.x1) + r;
+    a = s.y1 < s.y2;
+    s.by0 = (a ? s.y1 : s.y2) - r; s.by1 = (a ? s.y2 : s.y1) + r;
+    return s;
+  }
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
 
   // mapId: a sport's id, or a sport itself (normMap(def).map: a highlight or an online round of a custom sport)
@@ -436,6 +445,25 @@
       else if (o.mv === 'spin') { ang += dir * om * t; w = dir * om; }
       var hl = o.k === 'bar' ? Math.max(0, o.len / 2 - o.r) : 0, ux = Math.cos(ang) * hl, uy = -Math.sin(ang) * hl;
       s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy; s.vx = vx; s.vy = vy; s.w = -w;
+      q.hl = hl; q.ux = ux; q.uy = uy; // (kept for moveObjs: a bar that doesn't turn keeps these)
+      boxSeg(s);
+    }
+  }
+  // (v4.5) the same, each step of the physics: only the moving objects (the others stay where buildArena / placeObjs
+  // put them), each with the very same sums as placeObjs, and the sine and cosine of the time worked out once for an
+  // object and its mirror image
+  function moveObjs(A, t) {
+    var o0 = null, om = 0, sn = 0, cs = 0;
+    for (var i = 0; i < A.objs.length; i++) {
+      var q = A.objs[i], o = q.o, s = q.s;
+      if (o.mv === 'none') continue;
+      var dir = q.side ? -1 : 1, cx = q.side ? W - o.x : o.x, cy = o.y, ux = q.ux, uy = q.uy;
+      if (o !== o0) { o0 = o; om = o.spd * 2 * Math.PI / 3; if (o.mv !== 'spin') { sn = Math.sin(om * t); cs = Math.cos(om * t); } }
+      if (o.mv === 'updown') { cy -= o.amp * sn; s.vy = -o.amp * om * cs; }
+      else if (o.mv === 'leftright') { cx += dir * o.amp * sn; s.vx = dir * o.amp * om * cs; }
+      else { var ang = (q.side ? 180 - o.ang : o.ang) * Math.PI / 180 + dir * om * t; ux = Math.cos(ang) * q.hl; uy = -Math.sin(ang) * q.hl; }
+      s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy;
+      boxSeg(s);
     }
   }
 
@@ -512,6 +540,10 @@
     else if (A.type === 'bomb') pos = [250, 560];
     else pos = [Math.max(215, (A.goalD || 0) + 55), 560]; // the back player stands just in front of a deep goal
     if (A.solo) pos = [Math.round((pos[0] + pos[1]) / 2), pos[1]]; // (1 a side: half way)
+    // (v4.5) the right side is the mirror image of the left one: the same sway, the other way round (half a sway
+    // period later: leaning back when the mate on the left leans forward...), so that with nobody pressing, or both
+    // sides pressing at the same moment, both get to the ball together
+    var sway = [rand(w) * 0.6, rand(w) * 0.6];
     for (i = 0; i < 4; i++) {
       p = pl[i];
       setScale(p, p.baseSc);
@@ -522,18 +554,18 @@
       p.leg = p.arm ? ARM_REST : LEG_REST; p.legW = 0; p.prev = p.press = false;
       p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
       p.holdT = 0;
-      p.phase = (p.role === 0 ? 0 : 1.9) + (p.team === 0 ? 0 : 0.8) + rand(w) * 0.6;
+      p.phase = (p.role === 0 ? 0 : 1.9) + sway[p.role] + (p.team === 0 ? 0 : Math.PI);
       if (!p.active) { p.x = -2000 - i * 300; p.y = GROUND - COM_H; }
       shapes(p);
     }
     var b0 = w.balls[0];
     if (A.type === 'volley') {
       var sx = serveTeam === 1 ? W - 560 : (serveTeam === 0 ? 560 : (rand(w) < 0.5 ? 560 : W - 560));
-      // volleyball-like serves start high so the receiving side has time to react
-      placeBall(b0, sx, A.map.serveY || 45);
+      // volleyball-like serves start above the server's head (v4.5: lower than before - 400 px above the sand, not 735 -
+      // so a round gets going sooner)
+      placeBall(b0, sx, A.map.serveY || 380);
     } else {
-      placeBall(b0, W / 2, A.type === 'bomb' ? 150 : 200);
-      b0.vx = (rand(w) - 0.5) * 60;
+      placeBall(b0, W / 2, A.type === 'bomb' ? 150 : 200); // (v4.5: straight down - it drifted to one side before)
     }
     if (w.balls.length > 1) {
       var b1 = w.balls[1], gap = twoBallGap(A);
@@ -773,14 +805,17 @@
   }
   var tmp2 = [0, 0];
 
-  var near = [];
+  // (v4.5) the segments near the player, in order: only these are looked at for each of his parts
+  var nearK = [];
   var tmpG = [0, 0];
   function playerStatic(A, p, craters) {
-    var P = A.P, mu = P.mu, segs = A.segs, j, k, reach = 115 * p.sc;
+    var P = A.P, mu = P.mu, segs = A.segs, j, k, q, s, reach = 115 * p.sc, nn = 0, px = p.x, py = p.y;
     for (k = 0; k < segs.length; k++) {
-      closest(segs[k], p.x, p.y, tmp2);
-      var ddx = p.x - tmp2[0], ddy = p.y - tmp2[1], lim = reach + segs[k].r;
-      near[k] = ddx * ddx + ddy * ddy < lim * lim;
+      s = segs[k];
+      if (s.pl === false || px < s.bx0 - reach || px > s.bx1 + reach || py < s.by0 - reach || py > s.by1 + reach) continue;
+      closest(s, px, py, tmp2);
+      var ddx = px - tmp2[0], ddy = py - tmp2[1], lim = reach + s.r;
+      if (ddx * ddx + ddy * ddy < lim * lim) nearK[nn++] = k;
     }
     // net games: each side stays in its own half
     var half = A.split ? W / 2 - 8 : -1;
@@ -807,10 +842,11 @@
       if (p.sx[j] - r < wl) hitStatic(p, j, 1, 0, wl - (p.sx[j] - r), 0, 0.3, 0);
       else if (p.sx[j] + r > wr) hitStatic(p, j, -1, 0, p.sx[j] + r - wr, 0, 0.3, 0);
       if (A.type === 'goal') offRoof(A, p, j, r);
-      for (k = 0; k < segs.length; k++) {
-        var s = segs[k];
-        if (!near[k] || s.pl === false) continue;
-        closest(s, p.sx[j], p.sy[j], tmp2);
+      for (q = 0; q < nn; q++) {
+        s = segs[nearK[q]];
+        x = p.sx[j]; y = p.sy[j];
+        if (x < s.bx0 - r || x > s.bx1 + r || y < s.by0 - r || y > s.by1 + r) continue;
+        closest(s, x, y, tmp2);
         var dx = p.sx[j] - tmp2[0], dy = p.sy[j] - tmp2[1], rr = r + s.r;
         var d2 = dx * dx + dy * dy;
         if (d2 < rr * rr && d2 > 1e-9) {
@@ -1015,7 +1051,7 @@
     var s0 = w && w.fx.shield[0] > 0 ? A.shield[0] : null, s1 = w && w.fx.shield[1] > 0 ? A.shield[1] : null;
     for (var k = 0; k < n + 2; k++) {
       var s = k < n ? segs[k] : (k === n ? s0 : s1);
-      if (!s) continue;
+      if (!s || b.x < s.bx0 - rc || b.x > s.bx1 + rc || b.y < s.by0 - rc || b.y > s.by1 + rc) continue;
       closest(s, b.x, b.y, tmp2);
       var dx = b.x - tmp2[0], dy = b.y - tmp2[1], d2 = dx * dx + dy * dy, rmax = rc + s.r;
       if (d2 >= rmax * rmax || d2 < 1e-9) continue;
@@ -1077,7 +1113,7 @@
     var s0 = w && w.fx.shield[0] > 0 ? A.shield[0] : null, s1 = w && w.fx.shield[1] > 0 ? A.shield[1] : null;
     for (var k = 0; k < n + 2; k++) {
       var s = k < n ? segs[k] : (k === n ? s0 : s1);
-      if (!s) continue;
+      if (!s || b.x < s.bx0 - R || b.x > s.bx1 + R || b.y < s.by0 - R || b.y > s.by1 + R) continue;
       closest(s, b.x, b.y, tmp2);
       var dx = b.x - tmp2[0], dy = b.y - tmp2[1], rr = R + s.r;
       var d2 = dx * dx + dy * dy;
@@ -1109,6 +1145,13 @@
   }
 
   // the last touch: who, with what, in which posture (airborne = no contact with the ground or anyone for a moment)
+  // (v4.5) volleyball: the first touch of a ball that comes over from the other side, on the player's own half, sends it
+  // up a bit higher (BUMP_UP times as fast upwards) so a team-mate has time to get under it and play it on
+  var BUMP_UP = 1.2;
+  function volleyBump(w, b, p) {
+    if (w.arena.type !== 'volley' || b.lastTeam !== 1 - p.team || b.vy >= 0 || (b.x < W / 2) !== (p.team === 0)) return;
+    b.vy *= BUMP_UP;
+  }
   function touched(w, b, p, kind) {
     b.lastTeam = p.team; b.lastBy[p.team] = p.id; b.lastPid = p.id; b.touchT[p.team] = w.time; b.stillT = 0;
     b.lastKind = kind; b.lastAng = p.a; b.lastX = b.x; b.lastY = b.y;
@@ -1168,6 +1211,7 @@
         var vt = -rvx * ny + rvy * nx;
         b.spin += vt / R * 0.3;
         var kind = j >= NB ? (p.arm ? 'hand' : 'kick') : (j === HEAD ? 'head' : 'body');
+        volleyBump(w, b, p);
         touched(w, b, p, kind);
         if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
       }
@@ -1211,6 +1255,7 @@
     p.vx -= jn * nx * p.invM * 0.6; p.vy -= jn * ny * p.invM * 0.6; p.w -= rn * jn * p.invI * 0.6;
     b.spin += p.f * 8;
     var kind = p.arm ? 'hand' : 'kick';
+    volleyBump(w, b, p);
     touched(w, b, p, kind);
     if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
   }
@@ -1358,8 +1403,9 @@
       var top = GROUND - movingGoalH(A, w.time);
       A.goalTop = top;
       A.segs[0].y1 = A.segs[1].y1 = top - 20; A.segs[0].y2 = A.segs[1].y2 = top;
+      boxSeg(A.segs[0]); boxSeg(A.segs[1]);
     }
-    if (A.objs.length) placeObjs(A, w.time);
+    if (A.objs.length) moveObjs(A, w.time);
     // the body parts come from the state alone (so a copied or received world steps exactly like the original)
     for (i = 0; i < 4; i++) if (pl[i].active) shapes(pl[i]);
     for (i = 0; i < 4; i++) {
@@ -1849,7 +1895,7 @@
     HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
-    normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
+    normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, boxSeg: boxSeg, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
     startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,

@@ -146,7 +146,7 @@ const N = require('../www/net.js');
     for (let i = 0; i < 600; i++) E.stepPlayers(w, [i % 50 < 9, i % 70 < 12, i % 40 < 8, i % 90 < 10]);
     w.scorePts = 2; w.balls[0].lastKind = 'hand'; w.balls[0].lastY = 123.25;
     const d = E.createWorld('basket', S, 4, {}); N.decode(d, N.encode(w));
-    check('the state sent online keeps the 2 points, the hand and where it was touched', N.VERSION === 7 && d.scorePts === 2 && d.balls[0].lastKind === 'hand' && d.balls[0].lastY === 123.25 &&
+    check('the state sent online keeps the 2 points, the hand and where it was touched', N.VERSION >= 7 && d.scorePts === 2 && d.balls[0].lastKind === 'hand' && d.balls[0].lastY === 123.25 &&
       d.players.every((p, i) => p.leg === w.players[i].leg && p.arm));
   }
 

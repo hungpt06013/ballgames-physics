@@ -3,6 +3,7 @@ package com.ballgames.physics;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -15,6 +16,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -32,7 +34,13 @@ import java.io.OutputStream;
 /** Full-screen WebView that runs the game bundled in assets/www. */
 public class MainActivity extends Activity implements ValueCallback<String> {
     private static final int REQ_STORAGE = 7;
+    private static final int REQ_MIC = 8;
+    private static final int REQ_FILE = 9;
     private WebView web;
+    /** "Your sounds" (settings): the page's wish to record from the microphone, waiting for Android's answer. */
+    private PermissionRequest micRequest;
+    /** "Your sounds": the page's file chooser (uploading a sound), waiting for the picked file. */
+    private ValueCallback<Uri[]> fileCallback;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -56,7 +64,7 @@ public class MainActivity extends Activity implements ValueCallback<String> {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportZoom(false);
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new Chrome());
         web.addJavascriptInterface(new Bridge(), "BGNative");
         setContentView(web);
         hideSystemUi();
@@ -115,12 +123,81 @@ public class MainActivity extends Activity implements ValueCallback<String> {
         if (!"1".equals(value)) finish();
     }
 
-    /** Answer to the storage permission asked before saving a highlight video (Android 6 to 9). */
+    /** Answer to the storage permission asked before saving a highlight video (Android 6 to 9), or to the
+     *  microphone asked before recording one of "your sounds". */
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        if (code != REQ_STORAGE) return;
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == REQ_MIC) {
+            answerMic(ok);
+            return;
+        }
+        if (code != REQ_STORAGE) return;
         web.evaluateJavascript("window.__perm && window.__perm(" + ok + ")", null);
+    }
+
+    private void answerMic(boolean ok) {
+        PermissionRequest r = micRequest;
+        micRequest = null;
+        if (r == null) return;
+        if (ok) r.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        else r.deny();
+    }
+
+    /** The file picked for "your sounds" (or none: the chooser was closed). */
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code != REQ_FILE) {
+            super.onActivityResult(code, result, data);
+            return;
+        }
+        ValueCallback<Uri[]> cb = fileCallback;
+        fileCallback = null;
+        if (cb != null) cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+    }
+
+    /** The page's own sounds (settings, "Your sounds"): recorded from the microphone or picked from the files. */
+    private class Chrome extends WebChromeClient {
+        @Override
+        public void onPermissionRequest(final PermissionRequest request) {
+            boolean audio = false;
+            for (String r : request.getResources()) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
+            }
+            if (!audio) {
+                request.deny();
+                return;
+            }
+            if (micRequest != null) micRequest.deny();
+            micRequest = request;
+            if (Build.VERSION.SDK_INT < 23
+                    || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                answerMic(true);
+            } else {
+                requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_MIC);
+            }
+        }
+
+        @Override
+        public void onPermissionRequestCanceled(PermissionRequest request) {
+            if (micRequest == request) micRequest = null;
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (fileCallback != null) fileCallback.onReceiveValue(null);
+            fileCallback = callback;
+            try {
+                Intent pick = params.createIntent();
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                startActivityForResult(pick, REQ_FILE);
+            } catch (Exception e) {
+                fileCallback = null;
+                callback.onReceiveValue(null);
+                return false;
+            }
+            return true;
+        }
     }
 
     private static byte[] readAll(File f) throws IOException {

@@ -29,8 +29,9 @@
   // together online (the guest is told to update). 2: v4.2 (the giant ball's smaller goal, bots' bicycle kicks);
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
   // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
-  // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds)
-  var VERSION = 7;
+  // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds);
+  // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric)
+  var VERSION = 8;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -101,7 +102,7 @@
     for (i = 0; i < nc; i++) { hz.craters.push({ x: a[o], r: a[o + 1], d: a[o + 2], t: a[o + 3] }); o += 4; }
     for (i = 0; i < 6; i++) { w.stick[i] = a[o++]; w.side[i] = a[o++]; }
     var A = w.arena;
-    if (A.moveGoal) { A.goalTop = a[o]; A.segs[0].y1 = a[o + 1]; A.segs[0].y2 = a[o + 2]; A.segs[1].y1 = a[o + 3]; A.segs[1].y2 = a[o + 4]; }
+    if (A.moveGoal) { A.goalTop = a[o]; A.segs[0].y1 = a[o + 1]; A.segs[0].y2 = a[o + 2]; A.segs[1].y1 = a[o + 3]; A.segs[1].y2 = a[o + 4]; E.boxSeg(A.segs[0]); E.boxSeg(A.segs[1]); }
     o += 5;
     for (i = 0; i < 4; i++) if (w.players[i].active) E.shapes(w.players[i]);
     return w;

@@ -160,36 +160,70 @@
   function withHL() { return history.filter(function (r) { return r.hl && !r.hl.gone; }); }
   function usage() { var b = 0, n = 0; withHL().forEach(function (r) { b += r.hl.bytes; n++; }); return { bytes: b, count: n }; }
   function dropHL(rec) { if (!rec || !rec.hl || rec.hl.gone) return Promise.resolve(); rec.hl.gone = true; saveHistory(); return store.del(rec.id); }
-  // keep the newest `keep` highlights (keep = Infinity: all, 0: none)
+  // (v4.5) favourite matches (rec.fav) never leave the history when it is full; the highlight of a favourite can be
+  // pinned (rec.hl.pin): kept whatever the choice of how many to keep, and never dropped to make room on the device.
+  // loose(): the kept highlights that the choice applies to (not pinned), newest first
+  function loose() { return withHL().filter(function (r) { return !r.hl.pin; }); }
+  // the history is full: the oldest matches that are not favourites go (and their highlights with them)
+  function trim() {
+    for (var i = history.length - 1; i >= 0 && history.length > MAX_HISTORY; i--) {
+      if (history[i].fav) continue;
+      var r = history.splice(i, 1)[0];
+      if (r.hl && !r.hl.gone) store.del(r.id);
+    }
+  }
+  // keep the newest `keep` highlights (keep = Infinity: all, 0: none) - pinned ones aside
   function enforce(keep) {
-    var list = withHL(), jobs = [];
+    var list = loose(), jobs = [];
     for (var i = keep; i < list.length; i++) jobs.push(dropHL(list[i]));
     return Promise.all(jobs);
+  }
+  // store a match's highlight (packed: bytes); the device is full: room is made by dropping the oldest highlights that
+  // are not pinned, then it is tried again
+  function putHL(rec, bytes, n, pin) {
+    var attempt = function (left) {
+      return store.put(rec.id, bytes).then(function () {
+        // (a pin put on while this was being stored stays)
+        rec.hl = { bytes: bytes.length, clips: n }; if (pin || rec.pinWanted) rec.hl.pin = true;
+        delete rec.pinWanted; saveHistory();
+      }, function (e) {
+        var list = loose().filter(function (r) { return r !== rec; });
+        if (!left || !list.length) throw e;
+        return dropHL(list[list.length - 1]).then(function () { return attempt(left - 1); });
+      });
+    };
+    return attempt(20);
   }
   // store a finished match; `hl` = { match, clips } or null; policy = { mode: 'all'|'last'|'none', keep }
   function addMatch(rec, hl, policy) {
     history.unshift(rec);
-    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    trim();
     saveHistory();
-    if (!hl || !hl.clips.length || policy.mode === 'none') return Promise.resolve(rec);
+    if (!hl || !hl.clips.length || policy.mode === 'none' || (rec.hl && !rec.hl.gone)) return Promise.resolve(rec);
     return pack(hl).then(function (bytes) {
-      var attempt = function (left) {
-        return store.put(rec.id, bytes).then(function () {
-          rec.hl = { bytes: bytes.length, clips: hl.clips.length }; saveHistory();
-          return enforce(policy.mode === 'last' ? policy.keep : Infinity);
-        }, function (e) {
-          // the device is full: make room by dropping the oldest highlights, then try again
-          var list = withHL();
-          if (!left || !list.length) throw e;
-          return dropHL(list[list.length - 1]).then(function () { return attempt(left - 1); });
-        });
-      };
-      return attempt(20);
+      return putHL(rec, bytes, hl.clips.length, false).then(function () { return enforce(policy.mode === 'last' ? policy.keep : Infinity); });
     }).then(function () { return rec; }, function () { return rec; });
   }
-  function clearAll(alsoHistory) {
-    var jobs = history.filter(function (r) { return r.hl && !r.hl.gone; }).map(function (r) { return store.del(r.id); });
-    if (alsoHistory) history.length = 0; else history.forEach(function (r) { if (r.hl) r.hl.gone = true; });
+  // a favourite or not (off: its highlight, if pinned, goes back to following the choice)
+  function setFav(rec, on) {
+    if (on) rec.fav = true; else { delete rec.fav; delete rec.pinWanted; if (rec.hl) delete rec.hl.pin; }
+    saveHistory();
+  }
+  // keep a favourite's highlight for good: the one already kept is pinned, or (hl: the highlight still in memory, at the
+  // end of the match) it is stored now. Resolves when done; fails when it can't be stored
+  function keepHL(rec, hl) {
+    if (rec.hl && !rec.hl.gone) { rec.hl.pin = true; saveHistory(); return Promise.resolve(); }
+    if (!hl || !hl.clips.length) return Promise.reject(new Error('no highlight'));
+    rec.pinWanted = true; // (the match's own storing may be under way: it pins it too)
+    return pack(hl).then(function (bytes) { return putHL(rec, bytes, hl.clips.length, true); })
+      .catch(function (e) { delete rec.pinWanted; throw e; });
+  }
+  // alsoHistory: the matches go too; keepFav: favourites (and their highlights) stay
+  function clearAll(alsoHistory, keepFav) {
+    var gone = history.filter(function (r) { return r.hl && !r.hl.gone && !(keepFav && r.fav); });
+    var jobs = gone.map(function (r) { return store.del(r.id); });
+    gone.forEach(function (r) { r.hl.gone = true; });
+    if (alsoHistory) for (var i = history.length - 1; i >= 0; i--) if (!(keepFav && history[i].fav)) history.splice(i, 1);
     saveHistory();
     return Promise.all(jobs);
   }
@@ -198,7 +232,8 @@
   window.BGHL = {
     FS: FS, STEP: STEP, RATE: RATE, encode: encode, frameAt: frameAt, pack: pack, unpack: unpack,
     history: function () { return history; }, byId: byId, usage: usage, addMatch: addMatch, load: load,
-    dropHL: dropHL, enforce: enforce, clearAll: clearAll, withHL: withHL, isApp: !!native, toB64: toB64,
+    dropHL: dropHL, enforce: enforce, clearAll: clearAll, withHL: withHL, loose: loose, setFav: setFav, keepHL: keepHL,
+    favs: function () { return history.filter(function (r) { return r.fav; }); }, save: saveHistory, isApp: !!native, toB64: toB64,
     _store: store
   };
 })();

@@ -40,6 +40,7 @@ const path = require('path');
         p.x = M ? WW - x : x; p.y = E.GROUND - E.COM_H * p.sc; p.vx = p.vy = p.a = p.w = 0; E.shapes(p);
       }
       if (o.knock) { const p = P[mb(o.knock[0])]; p.y -= 30; p.vy = o.knock[1]; E.shapes(p); }
+      if (o.phase0 !== undefined) P[mb(0)].phase = o.phase0; // (where body 0 is in its standing sway)
       const bs = (new Function('return ' + o.ball))()(g);
       if (M) { bs.x = WW - bs.x; bs.vx = -bs.vx; }
       const b2 = w.balls[o.ballIndex || 0];
@@ -162,8 +163,11 @@ const path = require('path');
   check('own team-mate\'s miskick toward his goal, stopped by the keeper', r.found && r.saves[0] === 1, short(r));
   // 8. basketball: a ball dropping into the ring blocked by a jumping player
   // (v4.4: with the arms - the jump carries him forward, away from the ring - he gets to it from right under the board)
-  r = await find({ map: 'basket', ball: 'g => ({ x: g.boardX + 90, y: g.rimY - 330, vx: -40, vy: 150 })', touch: { team: 1, pid: 2, ago: 0.8 } },
-    grid([170, 200, 230, 260, 290], [0, 0.05, 0.1, 0.15, 0.2, 0.25], (x, at) => ({ pl: [x], press: [[0, at, 0.3]] })),
+  // (v4.5: watched for 2 s only - the ball blocked out behind the board is thrown in to the other side, whose players,
+  // parked under their own ring, could put it in later on: that is a new attack, not this shot; and the blocker's
+  // standing sway, random at each round's start, is searched too: from some points of it the jump can't get there)
+  r = await find({ map: 'basket', secs: 2, ball: 'g => ({ x: g.boardX + 90, y: g.rimY - 330, vx: -40, vy: 150 })', touch: { team: 1, pid: 2, ago: 0.8 } },
+    [undefined, 0, 0.3, 0.6].reduce((a, ph) => a.concat(grid([170, 200, 230, 260, 290], [0, 0.05, 0.1, 0.15, 0.2, 0.25], (x, at) => ({ pl: [x], press: [[0, at, 0.3]], phase0: ph }))), []),
     x => x.touched0 && x.score === '0-0');
   check('basketball: shot dropping into the ring blocked by a jump', r.found && r.saves[0] === 1, short(r));
   // 8b. basketball: a soft ball dropping into the ring (hardly moving), pushed away from under the ring by a jump (v3.8)
