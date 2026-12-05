@@ -280,6 +280,7 @@
   .own .oname small { display: block; font-weight: 700; color: var(--muted); font-size: calc(2.7 * var(--u)); }
   .own .chip { font-size: calc(3 * var(--u)); }
   .own .chip.rec { background: #e8463c; color: #fff; }
+  .own select.chip { max-width: calc(46 * var(--u)); }
   /* (v4.5) derbies */
   .dname { font-weight: 900; font-size: calc(3.6 * var(--u)); }
   .dsec { margin-top: calc(1.2 * var(--u)); }
@@ -541,6 +542,8 @@
       <button id="tgAskDress" class="chip">👤 Hỏi đổi tên / trang phục trước trận</button>
       <button id="tgSkinFx" class="chip">✨ Hiệu ứng ghi bàn theo quả bóng</button>
     </div></div>
+    <div class="sub">🎵 Nhạc nền <small class="hint">· mỗi môn một bản nhạc · nhạc của bạn: tối đa 3 phút, 15 MB, phát lặp lại · chỉ trên máy này</small></div>
+    <div id="musicList"></div>
     <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· ghi âm hoặc tải lên tiếng của mình thay cho tiếng trong game · chỉ trên máy này</small></div>
     <div id="ownSounds"></div>
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
@@ -687,7 +690,7 @@
 </div>
 
 <button id="hlClose" class="hidden" aria-label="Đóng highlight">✖</button>
-<div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
+<div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlAgainBtn" class="hidden" aria-label="Xem lại pha này">↺ Xem lại</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
 <div id="exportBar" class="hidden"><span>⬇️ Đang tạo video <span id="exportPct">0%</span></span><button class="chip" id="exportCancel" aria-label="Huỷ tạo video">✖</button></div>
 
 <div id="dialog" class="overlay dim hidden">
@@ -734,6 +737,16 @@
   // (elbow, hand), from the shoulder (ARM_H up from the feet): held ready in front at rest (a ball coming at him meets
   // the hands first), up over the head pressed; a held press keeps them up (a block) and the player upright in the air
   var ARM_H = 132, ARM = [[28, 9], [56, 12]], ARM_REST = 1.0, ARM_UP = 2.75;
+  // (v4.6) a ball low on the floor (its centre lower than LOW_BALL_H) just in front of him (up to LOW_BALL_X ahead, a
+  // little behind): the arms hang down to ARM_LOW, ready to scoop it - a press swings them up from there, under it
+  var ARM_LOW = 0.15, LOW_BALL_H = 75, LOW_BALL_X = 140;
+  function armRest(w, p) {
+    for (var i = 0; i < w.balls.length; i++) {
+      var b = w.balls[i], ax = (b.x - p.x) * p.f;
+      if (b.y > GROUND - LOW_BALL_H * p.sc && ax > -25 * p.sc && ax < LOW_BALL_X * p.sc) return ARM_LOW;
+    }
+    return ARM_REST;
+  }
   // a swinging arm throws forward: past the top of the swing the hand moves back, but the ball still leaves with at
   // least ARM_FWD of its direction forward (a throw toward the other basket, never back over the head into his own)
   var ARM_FWD = 0.4, ARM_FWD_UP = Math.sqrt(1 - ARM_FWD * ARM_FWD);
@@ -747,6 +760,13 @@
   // and only a little by moving the bodies (at most PP_STEP px per pass), so nobody jumps from one frame to the next
   var PP_SLOP = 1.5, PP_SEP_K = 20, PP_SEP_V = 400, PP_POS_K = 0.2, PP_STEP = 0.5, PP_E = 0.2;
   var POP_TIME = 0.16, POP_REACH = 6, POP_SIN = Math.sin(1.3), POP_COS = Math.cos(1.3);
+  // (v4.6) soccer (a sport with tire: true): a player whose button has not been down for IDLE_T s tires - he sinks
+  // onto bent knees over IDLE_SINK s, at most CROUCH_D px lower (about a quarter of his height: high shots go over
+  // him). His lean and sway, and so his jump, stay as ever; a press stands him straight up again at once (the drawing
+  // shows him springing up), so what follows - the kick, the jump, a save - is exactly what it would have been
+  var IDLE_T = 12, IDLE_SINK = 3, CROUCH_D = 44;
+  // (v4.6) with the arms (basketball) the feet reach a ball on the floor farther at take-off: POP_REACH_ARM
+  var POP_REACH_ARM = 42;
   var GETUP_DELAY = 0.3, RISE_TIME = 2;
   // every press jumps: a press the player can't jump on yet (a moment before landing, just after a jump) is kept
   // JUMP_KEEP s and jumps as soon as he can; a player who left the ground less than JUMP_GRACE s ago (a little
@@ -762,11 +782,11 @@
   var HOLD_TIRE = 1, HOLD_MAX = 5, LEG_SHAKE = 0.06;
   var BICYCLE_ANG = 2.0; // about 115°: the head is clearly below the hips
   var BOMB_TIME = 12, BIG_SCALE = 1.4, OUT_TIME = 3, OUT_BOUNCE = 0.25;
-  // (v4.4) basketball: a ball out of play behind a backboard for INBOUND_T s goes to the side that did not touch it last
-  // (dropped in front of its player nearest to that end, INBOUND_UP px above the floor); a basket from a last touch
-  // farther than the sport's farX from the end wall (the far line) is worth 2 points; a dunk: a hand's touch at most
-  // DUNK_T s before the ball drops in, with the ball over the rim and no farther than DUNK_X in front of it
-  var INBOUND_T = 1, INBOUND_UP = 430, DUNK_T = 0.8, DUNK_X = 70;
+  // (v4.4) basketball: a basket from a last touch farther than the sport's farX from the end wall (the far line) is
+  // worth 2 points; a dunk: a hand's touch at most DUNK_T s before the ball drops in, with the ball over the rim and no
+  // farther than DUNK_X in front of it. (v4.6: a ball out behind a backboard is dropped at the centre after OUT_TIME s
+  // again, as before v4.4 - no more inbounds)
+  var DUNK_T = 0.8, DUNK_X = 70;
   // a ball lying still for STILL_TIME seconds with nobody touching it is dropped again in the middle (not the bomb)
   var STILL_TIME = 15, STILL_SPEED = 30;
   // the tallest a goal can be (beginner mode, a moving crossbar, a custom sport): its crossbar stays on the screen
@@ -783,7 +803,7 @@
       sky: ['#b9ecfb', '#e3f8fe'], ground: '#3f9a3b', ground2: '#48a843', deco: 'grass', crowd: true,
       g: 2000, gBall: 1700, jump: 1000, legSpd: 16, mu: 0.9,
       ballR: 24, ballM: 1, ballE: 0.62, ballDrag: 0.05, ballRoll: 0.7, kickE: 0.8, lift: 0.5,
-      goalH: 330, goalD: 165 },
+      goalH: 330, goalD: 165, tire: true },
     { id: 'basket', name: 'Bóng rổ', icon: '🏀', type: 'hoop', ball: 'basket',
       sky: ['#c4f3fb', '#e9fcff'], ground: '#9c6a3d', ground2: '#a5734a', deco: 'wood', crowd: true,
       g: 1900, gBall: 1500, jump: 1080, legSpd: 15, mu: 0.95,
@@ -1180,6 +1200,7 @@
       id: id, team: team, role: role, f: team === 0 ? 1 : -1, active: true,
       x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1, arm: false,
       phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, upHop: false, air: false, slide: 0,
+      idleT: 0, crouch: 0,
       holdT: 0, blk: 0,
       sc: 1, baseSc: 1, invM: 0, invI: 0, rad: new Float64Array(NS),
       sx: new Float64Array(NS), sy: new Float64Array(NS),
@@ -1205,7 +1226,7 @@
   function makeItem() { return { on: false, x: 0, y: 0, type: '', life: 0, landed: false }; }
   function makeFx() { return { kick: [0, 0], shield: [0, 0], freeze: [0, 0], big: [0, 0, 0, 0], magnetT: 0, magnetId: -1 }; }
   // hazards: earthquake / tornado timers, lightning craters in the ground, players stunned (burnt) by lightning
-  function makeHz() { return { quakeT: 0, quakeDur: 0, torT: 0, torDur: 0, torX0: 0, torX: 0, craters: [], stun: [0, 0, 0, 0] }; }
+  function makeHz() { return { quakeT: 0, quakeDur: 0, rainT: 0, rainDur: 0, torT: 0, torDur: 0, torX0: 0, torX: 0, craters: [], stun: [0, 0, 0, 0] }; }
 
   function createWorld(mapId, settings, seed, mods) {
     var A = buildArena(mapId, settings, mods);
@@ -1260,6 +1281,7 @@
       p.vx = p.vy = 0; p.a = 0; p.w = 0;
       p.leg = p.arm ? ARM_REST : LEG_REST; p.legW = 0; p.prev = p.press = false;
       p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
+      p.idleT = 0; p.crouch = 0;
       p.holdT = 0;
       p.phase = (p.role === 0 ? 0 : 1.9) + sway[p.role] + (p.team === 0 ? 0 : Math.PI);
       if (!p.active) { p.x = -2000 - i * 300; p.y = GROUND - COM_H; }
@@ -1285,7 +1307,7 @@
     fx.big[0] = fx.big[1] = fx.big[2] = fx.big[3] = 0; fx.magnetT = 0; fx.magnetId = -1;
     w.bombT = A.bombTime; w.credit = -1; w.scoreBall = 0;
     if (w.stick) for (i = 0; i < 6; i++) { w.stick[i] = 0; w.side[i] = 0; }
-    var hz = w.hz; hz.quakeT = hz.torT = 0; hz.craters.length = 0; hz.stun[0] = hz.stun[1] = hz.stun[2] = hz.stun[3] = 0;
+    var hz = w.hz; hz.quakeT = hz.torT = hz.rainT = 0; hz.craters.length = 0; hz.stun[0] = hz.stun[1] = hz.stun[2] = hz.stun[3] = 0;
   }
 
   function wrap(a) {
@@ -1296,8 +1318,10 @@
 
   function shapes(p) {
     var ca = Math.cos(p.a), sa = Math.sin(p.a), f = p.f, sc = p.sc, j, lx, ly;
+    var cd = p.crouch > 0 ? p.crouch * CROUCH_D : 0; // (v4.6: tired - on bent knees, the foot where it was)
     for (j = 0; j < NB; j++) {
       lx = BODY[j][0] * f * sc; ly = (BODY[j][1] - COM_H) * sc;
+      if (cd > 0 && j > 0) { if (j === 1) { ly -= cd * 0.55 * sc; lx += f * cd * 0.4 * sc; } else ly -= cd * sc; }
       p.sx[j] = p.x + ca * lx + sa * ly;
       p.sy[j] = p.y + sa * lx - ca * ly;
       p.ex[j] = 0; p.ey[j] = 0;
@@ -1311,6 +1335,16 @@
       var s = L[j][0] * sc;
       p.sx[NB + j] = hx + dx * s; p.sy[NB + j] = hy + dy * s;
       p.ex[NB + j] = p.legW * s * tx; p.ey[NB + j] = p.legW * s * ty;
+    }
+    // (v4.6) tired: the leg folds like the other one - its knee by the bent knee, its foot by the planted foot
+    // (nothing new touches the ground, so the lean and the sway are the same as standing); a press unfolds it
+    if (cd > 0 && !p.arm) {
+      var c = p.crouch, k = 1 - c;
+      for (j = 0; j < L.length; j++) {
+        lx = (j === 0 ? 4 + 0.45 * cd : BODY[0][0]) * f * sc; ly = ((j === 0 ? 44 - 0.55 * cd : L[j][1] + 2) - COM_H) * sc;
+        p.sx[NB + j] = p.sx[NB + j] * k + (p.x + ca * lx + sa * ly) * c; p.sy[NB + j] = p.sy[NB + j] * k + (p.y + sa * lx - ca * ly) * c;
+        p.ex[NB + j] *= k; p.ey[NB + j] *= k;
+      }
     }
   }
 
@@ -1343,6 +1377,16 @@
     if (!(hz.quakeT > 0)) return 0;
     return Math.max(0, Math.min(1, (hz.quakeDur - hz.quakeT) / 0.6, hz.quakeT / 1.0));
   }
+  // (v4.6) rain 0..1 (1 s to set in, 1.5 s to stop): the ground is wet - players slide when they land (like on ice,
+  // a little less long) and lying bodies slide on, and a ball on the ground rolls on much longer
+  var RAIN_MU = 0.6, RAIN_ROLL = 0.7, RAIN_SLIDE_DECAY = 2.2;
+  function rainLevel(hz) {
+    if (!(hz.rainT > 0)) return 0;
+    return Math.max(0, Math.min(1, (hz.rainDur - hz.rainT) / 1.0, hz.rainT / 1.5));
+  }
+  var rainK = 0; // the rain level of the world being stepped (set by stepPlayers)
+  function wetMu(P) { return rainK > 0 ? P.mu * (1 - RAIN_MU * rainK) : P.mu; }
+  function wetRoll(P) { return rainK > 0 ? P.ballRoll * (1 - RAIN_ROLL * rainK) : P.ballRoll; }
   // how strongly the tornado grabs something at (x, y): 0..1
   function torPull(hz, x, y) {
     if (!(hz.torT > 0) || y < TOR_TOP - 260) return 0;
@@ -1363,6 +1407,7 @@
     return out;
   }
   function startQuake(w, dur) { w.hz.quakeT = w.hz.quakeDur = dur; }
+  function startRain(w, dur) { w.hz.rainT = w.hz.rainDur = dur; }
   function startTornado(w, x, dur) { var hz = w.hz; hz.torT = hz.torDur = dur; hz.torX0 = hz.torX = x; }
   // a lightning bolt coming down at x hits the highest thing in its path: a ball, a player or the ground
   function strike(w, x) {
@@ -1393,6 +1438,12 @@
     return hit;
   }
 
+  // (v4.6) tiring standing still: how long the button has been up, how far down he is (0-1 of CROUCH_D)
+  function idleTire(p, press, dt) {
+    p.idleT = press ? 0 : p.idleT + dt;
+    var k = Math.max(0, Math.min(1, (p.idleT - IDLE_T) / IDLE_SINK));
+    p.crouch = k * k * (3 - 2 * k); // (a press: 0 at once)
+  }
   // press: the button is down
   function control(w, p, press, P, dt) {
     var f = p.f;
@@ -1401,17 +1452,18 @@
     if (p.popT > 0) p.popT -= dt;
     if (p.riseT > 0) p.riseT -= dt;
     p.holdT = press ? p.holdT + dt : 0;
+    if (w.arena.map.tire === true) idleTire(p, press, dt);
     var edge = press && !p.prev;
     var act = press && p.holdT < HOLD_MAX; // the press counts (kick, jump, turning in the air)
     // every press jumps: at once if he can (on something, or off it less than JUMP_GRACE s), else as soon as he can
-    // within JUMP_KEEP s (pressed a moment before landing, or just after a jump)
-    if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0) p.jumpKeep -= dt;
+    // within JUMP_KEEP s (pressed a moment before landing, or just after a jump). (v4.6: never in the air - a press
+    // during the little hop of a fallen player getting up by himself waits for him to land, however long that takes,
+    // and jumps then; it used to jump at once, in mid-air)
+    if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0 && !(p.upHop && !touching)) p.jumpKeep -= dt;
     if (touching) p.upHop = false;
     // the leg swings first and the hop follows a moment later, so the foot can
     // sweep a ball lying at the player's feet before the body leaves the ground
-    // (v4.3: also during the little hop of a fallen player getting up by himself - it is no jump of his: a press then
-    // jumps, it used to do nothing but turn him over)
-    if (p.jumpKeep > 0 && (p.cT < JUMP_GRACE || p.upHop) && p.jumpCd <= 0 && p.jumpT <= 0) {
+    if (p.jumpKeep > 0 && p.cT < JUMP_GRACE && p.jumpCd <= 0 && p.jumpT <= 0) {
       p.jumpKeep = 0;
       if (P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
     }
@@ -1423,7 +1475,7 @@
     p.prev = press; p.press = act;
     // a held leg tires after HOLD_TIRE s: it trembles and sinks, and is back down at HOLD_MAX s
     var tire = act && p.holdT > HOLD_TIRE ? Math.min(1, (p.holdT - HOLD_TIRE) / (HOLD_MAX - HOLD_TIRE)) : 0;
-    var rest = p.arm ? ARM_REST : LEG_REST, up = p.arm ? ARM_UP : LEG_KICK;
+    var rest = p.arm ? armRest(w, p) : LEG_REST, up = p.arm ? ARM_UP : LEG_KICK;
     var tgt = act ? up - (up - rest) * tire * tire * (3 - 2 * tire) + LEG_SHAKE * tire * Math.sin(w.time * 45) : rest;
     var lw = (tgt - p.leg) * 30, ls = P.legSpd;
     if (lw > ls) lw = ls; else if (lw < -ls) lw = -ls;
@@ -1441,10 +1493,12 @@
       var rfx = p.sx[0] - p.x, rfy = p.sy[0] + p.rad[0] - p.y;
       p.w += dw; p.vx += dw * rfy; p.vy -= dw * rfx;
       // the planted foot grips the ground; on slippery maps it keeps the speed it landed with
-      if (p.air) { p.slide = P.mu < 0.5 ? p.vx : 0; p.air = false; }
+      // (v4.6: in the rain too, for a shorter while)
+      var wmu = wetMu(P);
+      if (p.air) { p.slide = wmu < 0.5 ? p.vx : 0; p.air = false; }
       var vfx = p.vx - p.w * rfy - p.slide;
       p.vx -= vfx * Math.min(1, 25 * dt * Math.max(P.mu, 0.6));
-      p.slide -= p.slide * 0.9 * dt;
+      p.slide -= p.slide * (P.mu < 0.5 ? 0.9 : RAIN_SLIDE_DECAY) * dt;
       p.downT = 0;
       if (Math.abs(p.a) < 0.35) p.riseT = 0; // back on the feet (a foot dragging during the hop doesn't count)
     } else if (touching) {
@@ -1516,7 +1570,7 @@
   var nearK = [];
   var tmpG = [0, 0];
   function playerStatic(A, p, craters) {
-    var P = A.P, mu = P.mu, segs = A.segs, j, k, q, s, reach = 115 * p.sc, nn = 0, px = p.x, py = p.y;
+    var P = A.P, mu = wetMu(P), segs = A.segs, j, k, q, s, reach = 115 * p.sc, nn = 0, px = p.x, py = p.y;
     for (k = 0; k < segs.length; k++) {
       s = segs[k];
       if (s.pl === false || px < s.bx0 - reach || px > s.bx1 + reach || py < s.by0 - reach || py > s.by1 + reach) continue;
@@ -1661,7 +1715,9 @@
           A.vx -= jn * cnx * A.invM; A.vy -= jn * cny * A.invM; A.w -= rna * jn * A.invI;
           B.vx += jn * cnx * B.invM; B.vy += jn * cny * B.invM; B.w += rnb * jn * B.invI;
         }
-        if (onA) A.cT = 0; else if (onB) B.cT = 0;
+        // standing on another player: something to jump off - (v4.6) only if that one stands on the ground himself
+        // (two players in the air, one landing on the other, used to give the one on top a jump in mid-air)
+        if (onA) { if (B.gT < 0.07) A.cT = 0; } else if (onB) { if (A.gT < 0.07) B.cT = 0; }
       }
       var over = deepest - PP_SLOP;
       if (over > 0) {
@@ -1738,7 +1794,7 @@
       if (ev && -vn > 120) ev.push({ t: 'bounce', x: b.x + rx, y: gy, v: -vn });
       b.touchGround = true;
       if (first) {
-        b.vx -= b.vx * P.ballRoll * DT; b.spin -= b.spin * Math.min(1, SHAPE_SETTLE * DT);
+        b.vx -= b.vx * wetRoll(P) * DT; b.spin -= b.spin * Math.min(1, SHAPE_SETTLE * DT);
         // nearly still on the ground: it comes to lie flat on a side (no endless little rocking)
         if (Math.abs(b.spin) < 1.5 && Math.abs(b.vx) < 40 && Math.abs(b.vy) < 40) {
           var st = 2 * Math.PI / P.shapeN, off = b.ang - Math.round(b.ang / st) * st;
@@ -1796,7 +1852,7 @@
           b.vx -= (1 + e) * vn * gnx; b.vy -= (1 + e) * vn * gny;
         }
         b.touchGround = true;
-        if (first) { b.vx -= b.vx * P.ballRoll * DT; if (!P.oval) b.spin = b.vx / R; }
+        if (first) { b.vx -= b.vx * wetRoll(P) * DT; if (!P.oval) b.spin = b.vx / R; }
       }
     } else if (b.y + R > GROUND) {
       b.y = GROUND - R;
@@ -1809,7 +1865,7 @@
       }
       b.touchGround = true;
       if (first) {
-        b.vx -= b.vx * P.ballRoll * DT;
+        b.vx -= b.vx * wetRoll(P) * DT;
         if (!P.oval) b.spin = b.vx / R;
       }
     }
@@ -1881,7 +1937,7 @@
       // a swinging leg (or the feet of a player taking off) gets a slightly bigger reach
       // so balls lying near the feet are caught
       var lower = j < 2 || (j >= NB && !p.arm);
-      var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? POP_REACH : 0);
+      var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? (p.arm && b.y > GROUND - LOW_BALL_H * p.sc ? POP_REACH_ARM : POP_REACH) : 0);
       var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = Rm + p.rad[j] + reach;
       var d2 = nx * nx + ny * ny;
       if (d2 >= rr * rr || d2 < 1e-9) continue;
@@ -2102,6 +2158,8 @@
     var balls = w.balls, nb = balls.length, hz = w.hz;
     w.time += dt;
     if (hz.quakeT > 0) hz.quakeT -= dt;
+    if (hz.rainT > 0) hz.rainT -= dt;
+    rainK = rainLevel(hz);
     if (hz.torT > 0) { hz.torT -= dt; hz.torX = hz.torX0 + 90 * Math.sin((hz.torDur - hz.torT) * 1.1); }
     for (i = hz.craters.length - 1; i >= 0; i--) { hz.craters[i].t -= dt; if (hz.craters[i].t <= 0) hz.craters.splice(i, 1); }
     var qk = quakeLevel(hz);
@@ -2181,8 +2239,7 @@
       if (qk > 0 && b.touchGround && rand(w) < qk * 0.03) b.vy -= 120 + 220 * rand(w); // the shaking ground makes the ball hop
       if (outOfPlay(A, b)) b.outT += dt; else b.outT = 0;
       if (A.type !== 'bomb' && b.vx * b.vx + b.vy * b.vy < STILL_SPEED * STILL_SPEED) b.stillT += dt; else b.stillT = 0;
-      if (A.type === 'hoop' && b.outT > INBOUND_T) inbound(w, b);
-      else if (b.outT > OUT_TIME || b.stillT > STILL_TIME || !(Math.abs(b.x) < 1e6 && Math.abs(b.y) < 1e6)) {
+      if (b.outT > OUT_TIME || b.stillT > STILL_TIME || !(Math.abs(b.x) < 1e6 && Math.abs(b.y) < 1e6)) {
         var rx = W / 2 + (nb > 1 ? (bi === 0 ? -1 : 1) * twoBallGap(A) : 0);
         placeBall(b, rx, 150);
         if (w.events) w.events.push({ t: 'respawn', x: rx, y: 150 });
@@ -2208,19 +2265,6 @@
     else if (A.type === 'posts') edge = A.postX;
     else return false;
     return b.x < edge || b.x > W - edge;
-  }
-  // (v4.4) basketball: the ball went out behind a backboard - the side that did not touch it last (nobody: the side
-  // defending that end) gets it, dropped just in front of its player nearest to that end
-  function inbound(w, b) {
-    var A = w.arena, left = b.x < W / 2, team = b.lastTeam >= 0 ? 1 - b.lastTeam : (left ? 0 : 1), best = null, bd = Infinity, i;
-    for (i = 0; i < 4; i++) {
-      var p = w.players[i], d = Math.abs(p.x - (left ? 0 : W));
-      if (p.active && p.team === team && d < bd) { bd = d; best = p; }
-    }
-    var lo = A.boardX + 60 + A.P.ballR, hi = W - lo, x = best ? best.x + best.f * 45 : (left ? lo + 200 : hi - 200);
-    x = Math.max(lo, Math.min(hi, x));
-    placeBall(b, x, GROUND - INBOUND_UP);
-    if (w.events) w.events.push({ t: 'inbound', x: x, y: GROUND - INBOUND_UP, team: team, id: best ? best.id : -1 });
   }
   // a basket from beyond the far line (the scoring side touched the ball last, out there): 2 points
   function farShot(A, b, team) {
@@ -2265,7 +2309,7 @@
     d.x = s.x; d.y = s.y; d.vx = s.vx; d.vy = s.vy; d.a = s.a; d.w = s.w;
     d.leg = s.leg; d.legW = s.legW; d.phase = s.phase; d.prev = s.prev; d.press = s.press;
     d.gT = s.gT; d.cT = s.cT; d.jumpCd = s.jumpCd; d.jumpT = s.jumpT; d.jumpKeep = s.jumpKeep; d.popT = s.popT; d.downT = s.downT; d.riseT = s.riseT; d.upHop = s.upHop; d.air = s.air; d.slide = s.slide;
-    d.holdT = s.holdT;
+    d.holdT = s.holdT; d.idleT = s.idleT; d.crouch = s.crouch;
     d.active = s.active; d.role = s.role; d.baseSc = s.baseSc;
     if (d.sc !== s.sc || d.arm !== s.arm) { d.arm = s.arm; setScale(d, s.sc); }
   }
@@ -2292,7 +2336,7 @@
     d.itemT = s.itemT; d.bombT = s.bombT;
     for (i = 0; i < 6; i++) { d.stick[i] = s.stick ? s.stick[i] : 0; d.side[i] = s.side ? s.side[i] : 0; }
     var h = d.hz, k = s.hz;
-    h.quakeT = k.quakeT; h.quakeDur = k.quakeDur; h.torT = k.torT; h.torDur = k.torDur; h.torX0 = k.torX0; h.torX = k.torX;
+    h.quakeT = k.quakeT; h.quakeDur = k.quakeDur; h.rainT = k.rainT || 0; h.rainDur = k.rainDur || 0; h.torT = k.torT; h.torDur = k.torDur; h.torX0 = k.torX0; h.torX = k.torX;
     for (i = 0; i < 4; i++) h.stun[i] = k.stun[i];
     h.craters.length = 0;
     for (i = 0; i < k.craters.length; i++) { var c0 = k.craters[i]; h.craters.push({ x: c0.x, r: c0.r, d: c0.d, t: c0.t }); }
@@ -2514,7 +2558,9 @@
     for (var i = 0; i < 4; i++) {
       if (this.mine(i)) pr[i] = pressAt(cand, t);
       else if (pl[i].team === this.team) pr[i] = t < 0.1 && this.prevs[i];
-      else pr[i] = oppModel === 0 ? (t < 0.1 && this.prevs[i]) : (t >= 0.12 && t < 0.35);
+      // (v4.6: an opponent down on bent knees from standing still is taken to stay still - shots over his head are worth
+      // trying; once he presses he is up again and is expected to react as ever)
+      else pr[i] = oppModel === 0 || pl[i].crouch > 0.5 ? (t < 0.1 && this.prevs[i]) : (t >= 0.12 && t < 0.35);
     }
     return pr;
   };
@@ -2599,14 +2645,14 @@
   return {
     W: W, H: H, GROUND: GROUND, DT: DT, GOAL_MAX: GOAL_MAX, COM_H: COM_H, HIP_H: HIP_H, SHOULDER_H: SHOULDER_H,
     BODY: BODY, LEG: LEG, NB: NB, NS: NS, RAD: RAD, LEG_REST: LEG_REST, LEG_KICK: LEG_KICK, BOMB_TIME: BOMB_TIME,
-    HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
+    HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX, IDLE_T: IDLE_T, IDLE_SINK: IDLE_SINK, CROUCH_D: CROUCH_D,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
     normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, boxSeg: boxSeg, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
-    startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
-    groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle, isDunk: isDunk, farShot: farShot, INBOUND_T: INBOUND_T,
+    startQuake: startQuake, startRain: startRain, rainLevel: rainLevel, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
+    groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle, isDunk: isDunk, farShot: farShot,
     ARM_H: ARM_H, ARM: ARM, ARM_REST: ARM_REST, ARM_UP: ARM_UP,
     buildArena: buildArena, twoBallGap: twoBallGap, createWorld: createWorld, resetRound: resetRound, step: step, stepPlayers: stepPlayers,
     shapes: shapes, setScale: setScale, copyWorld: copyWorld, emptyWorld: emptyWorld, ballFuture: ballFuture, ballNear: ballNear, scoreGap: scoreGap,
@@ -2731,6 +2777,26 @@
         setTimeout(function () { try { c.s.stop(); } catch (e) { /* already stopped */ } }, 800);
       }
     },
+    // (v4.6) the hiss of the rain, as loud as the rain is heavy (0-1; 0 stops it)
+    setRain: function (k) {
+      if (!this.ac) return;
+      var want = k > 0.01 && this.sfxOn && !this.quiet ? k : 0;
+      if (want && !this.rain) {
+        var ac = this.ac, s = ac.createBufferSource(); s.buffer = this.noiseBuf(); s.loop = true;
+        var fl = ac.createBiquadFilter(); fl.type = 'highpass'; fl.frequency.value = 2200;
+        var g = ac.createGain(); g.gain.value = 0.0001;
+        s.connect(fl); fl.connect(g); g.connect(this.sfx); s.start();
+        this.rain = { s: s, g: g, k: 0 };
+      }
+      if (!this.rain) return;
+      if (Math.abs(want - this.rain.k) > 0.02 || (!want && this.rain.k)) {
+        this.rain.k = want; this.rain.g.gain.setTargetAtTime(Math.max(0.0001, 0.07 * want), this.ac.currentTime, 0.25);
+      }
+      if (!want) {
+        var r = this.rain; this.rain = null;
+        setTimeout(function () { try { r.s.stop(); } catch (e) { /* already stopped */ } }, 1200);
+      }
+    },
     // ---- soundtrack of a highlight video ----
     // log: [{ t, fn, args }] (sound effect fn played at t seconds) and [{ t, crowd: true / false }] (crowd noise on /
     // off); played into an offline context of `seconds`, whatever the sound settings. Resolves to an AudioBuffer
@@ -2784,6 +2850,7 @@
     setMusic: function (on) {
       this.musicOn = on;
       if (this.mus) this.mus.gain.setTargetAtTime(this.musLevel(), this.ac.currentTime, 0.1);
+      this.ownSync();
     },
     // The music on hold (v4.3.2), whatever the music setting says: holds[why] - 'pause' (the match paused), 'hidden'
     // (the page out of sight: another tab or app, the home screen, the screen turned off, the window minimised),
@@ -2800,6 +2867,7 @@
       // into a hold: silent at once (the notes already lined up for the next moment too - without a click); out of
       // it: a short fade in
       g.cancelScheduledValues(t); g.setTargetAtTime(v, t, on ? 0.012 : 0.08);
+      this.ownSync();
     },
     away: function () { return !!(this.holds.hidden || this.holds.app); },
     // The page / the app out of sight (why: 'hidden' or 'app'): the music held, and the whole audio context put to
@@ -2815,10 +2883,16 @@
       if (p && p.catch) p.catch(function () { /* resumed on the next touch / key instead (init) */ });
     },
     styles: STYLES, style: 'menu', step: 0, nextT: 0, bar: 0, hype: false,
-    setStyle: function (mapId) {
-      var st = mapId === 'menu' ? 'menu' : (STYLE_FOR_MAP[mapId] || 'sport');
+    // x: 'menu', a sport's id (the music of its kind), or (v4.6) a choice of the settings: 'style:<one of STYLES>',
+    // 'own:<track id>' (music of one's own, see below) or 'off'
+    setStyle: function (x) {
+      var st = x === 'menu' || x === 'off' ? x : (/^style:/.test(x) && STYLES[x.slice(6)] ? x.slice(6) :
+        (/^own:/.test(x) ? (this.tracks[x.slice(4)] ? x : 'sport') : (STYLE_FOR_MAP[x] || 'sport')));
       if (st !== this.style) { this.style = st; this.step = 0; this.bar = 0; this.mel = null; }
+      this.ownSync();
     },
+    // the game's music a sport (or a custom sport's music setting) has when nothing else was chosen for it
+    defaultStyle: function (mapId) { return STYLE_FOR_MAP[mapId] || 'sport'; },
     // the end of a timed match (or a golden goal): busier drums, the lead an octave up
     setHype: function (on) { this.hype = !!on; },
     melody: function (st) {
@@ -2845,7 +2919,8 @@
     },
     tick: function () {
       var ac = this.ac;
-      if (!ac || !this.musicOn || this.held() || ac.state !== 'running') { if (ac) this.nextT = ac.currentTime + 0.05; return; }
+      this.ownSync();
+      if (!ac || !this.musicOn || this.held() || ac.state !== 'running' || !STYLES[this.style]) { if (ac) this.nextT = ac.currentTime + 0.05; return; }
       var st = STYLES[this.style], spb = 60 / st.bpm / 4;
       if (!this.mel) this.mel = this.melody(st);
       if (this.nextT < ac.currentTime) this.nextT = ac.currentTime + 0.05;
@@ -3030,6 +3105,7 @@
     var self = this;
     return sreq('readonly', function (st) { return st.getAll(); }).then(function (list) {
       (list || []).forEach(function (x) {
+        if (x && x.name === 'music' && x.id && x.bytes) { self.tracks[x.id] = { title: x.title, dur: x.dur, type: x.type, bytes: x.bytes }; return; }
         if (!x || !OWN[x.name] || !x.pcm) return;
         var pcm = new Int16Array(x.pcm), data = new Float32Array(pcm.length);
         for (var i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32767;
@@ -3037,6 +3113,77 @@
       });
       return self.custom;
     }, function () { return self.custom; });
+  };
+  // ---- (v4.6) background music of one's own: a file uploaded in the settings (at most MUSIC_MAX_S seconds and
+  // MUSIC_MAX_MB MB), kept as it is (not decoded: a 3-minute song would take tens of MB), played over and over by an
+  // <audio> element through the music's own volume, in the sports it was chosen for ----
+  S.MUSIC_MAX_S = 180; S.MUSIC_MAX_MB = 15;
+  S.tracks = {}; // id -> { title, dur, type, bytes (ArrayBuffer), url }
+  var ownEl = null, ownGain = null, ownId = null, ownTry = 0;
+  S.ownSync = function () {
+    var ac = this.ac, st = this.style, id = /^own:/.test(st) ? st.slice(4) : null, tr = id && this.tracks[id];
+    var want = !!tr && this.musicOn && !this.held() && !!ac && ac.state === 'running';
+    if (want && !ownEl) {
+      ownEl = new Audio(); ownEl.loop = true; ownEl.preload = 'auto';
+      try { var src = ac.createMediaElementSource(ownEl); ownGain = ac.createGain(); ownGain.gain.value = 0.6; src.connect(ownGain); ownGain.connect(this.master); }
+      catch (e) { ownGain = null; ownEl.volume = 0.6; } // (straight out where it can't go through the context)
+    }
+    if (!ownEl) return;
+    if (want && ownId !== id) {
+      if (!tr.url) tr.url = URL.createObjectURL(new Blob([tr.bytes], { type: tr.type || 'audio/mpeg' }));
+      ownEl.src = tr.url; ownId = id; ownTry = 0;
+    }
+    if (want && ownEl.paused) {
+      var now = Date.now();
+      if (now - ownTry > 1000) { ownTry = now; var p = ownEl.play(), self = this; if (p && p.catch) p.catch(function (e) { self.ownErr = e && (e.name + ': ' + e.message); /* tried again in a second */ }); }
+    } else if (!want && !ownEl.paused) { ownEl.pause(); ownTry = 0; } // (wanted again: tried at once)
+  };
+  S.ownMusicPlaying = function () { return !!ownEl && !ownEl.paused; }; // (for the tests)
+  // how long a file plays (s), from its metadata; NaN when that can't be told
+  function fileSecs(blob) {
+    return new Promise(function (res) {
+      var a = new Audio(), url = URL.createObjectURL(blob), done = false;
+      function end(v) { if (done) return; done = true; URL.revokeObjectURL(url); a.removeAttribute('src'); res(v); }
+      a.preload = 'metadata';
+      a.onloadedmetadata = function () { end(isFinite(a.duration) ? a.duration : NaN); };
+      a.onerror = function () { end(NaN); };
+      setTimeout(function () { end(NaN); }, 8000);
+      a.src = url;
+    });
+  }
+  // file (a File) -> Promise of the new track's id; rejects with 'big', 'long' or 'bad'
+  S.musicAdd = function (file) {
+    var self = this;
+    if (!file || file.size > this.MUSIC_MAX_MB * 1048576) return Promise.reject(new Error('big'));
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(fr.result); };
+      fr.onerror = function () { rej(new Error('bad')); };
+      fr.readAsArrayBuffer(file);
+    }).then(function (bytes) {
+      var type = file.type || 'audio/mpeg';
+      return fileSecs(new Blob([bytes], { type: type })).then(function (dur) {
+        if (!(dur > 0)) {
+          // no metadata the <audio> element can read: decode it once to tell (and to know it plays at all)
+          return self.decode(bytes.slice(0)).then(function (buf) { return buf.duration; }, function () { throw new Error('bad'); });
+        }
+        return dur;
+      }).then(function (dur) {
+        if (dur > self.MUSIC_MAX_S + 0.5) throw new Error('long');
+        var id = 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+        var title = String(file.name || 'Nhạc của bạn').replace(/\.[^.]*$/, '').slice(0, 40);
+        self.tracks[id] = { title: title, dur: dur, type: type, bytes: bytes };
+        return sreq('readwrite', function (st) { return st.put({ name: 'music', id: id, title: title, dur: dur, type: type, bytes: bytes }, 'music:' + id); })
+          .then(function () { return id; }, function () { return id; }); // (not kept on this device: plays until the game is closed)
+      });
+    });
+  };
+  S.musicDel = function (id) {
+    var tr = this.tracks[id];
+    if (tr && tr.url) URL.revokeObjectURL(tr.url);
+    delete this.tracks[id];
+    if (ownId === id) { ownId = null; if (ownEl) { ownEl.pause(); ownEl.removeAttribute('src'); } }
+    return sreq('readwrite', function (st) { return st.delete('music:' + id); }).catch(function () {});
   };
   S.ownReady = S.ownLoad();
 
@@ -3594,6 +3741,30 @@
     c.fillStyle = INK; c.beginPath(); c.ellipse(5, L + 1, 12.5, 7.5, 0, 0, TAU); c.fill();
     c.restore();
   }
+  // (v4.6) a leg bent at the knee: hip at (x, y), the foot where a straight leg has it - the knee goes forward
+  function bentLeg(c, x, y) {
+    var T = 28, S = 34, ay = HIP_Y + T + S, d = Math.max(4, ay - y);
+    var a = (T * T - S * S + d * d) / (2 * d), h = Math.sqrt(Math.max(0, T * T - a * a)), kx = x + h, ky = y + a;
+    var sx = kx + (x - kx) * 0.45, sy = ky + (ay - ky) * 0.45; // where the sock starts on the shin
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = INK; c.lineWidth = 15; c.beginPath(); c.moveTo(x, y); c.lineTo(kx, ky); c.lineTo(x, ay); c.stroke();
+    c.strokeStyle = skin; c.lineWidth = 9; c.beginPath(); c.moveTo(x, y); c.lineTo(kx, ky); c.lineTo(sx, sy); c.stroke();
+    c.strokeStyle = '#ffffff'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(x, ay - 3); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.ellipse(x + 5, ay + 3, 12.5, 7.5, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  // how far down on bent knees he is drawn (0-1): as the physics has it, but springing back up over CROUCH_UP s
+  // rather than in one frame when the button is pressed
+  var CROUCH_UP = 0.09;
+  function crouchShown(p) {
+    var v = p.crouch > 0 ? p.crouch : 0, was = p._crV || 0;
+    if (v <= 0 && was <= 0) return 0;
+    var now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    var dt = Math.max(0, Math.min(0.1, now - (p._crT || now)));
+    if (v < was) v = Math.max(v, was - dt / CROUCH_UP);
+    p._crV = v; p._crT = now;
+    return v;
+  }
   function arm(c, x, y, ang, col, len) {
     len = len || 44;
     c.save(); c.translate(x, y); c.rotate(-ang);
@@ -3845,9 +4016,19 @@
     // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
     // legs still)
     var hands = !!p.arm;
-    if (hands) bigArm(c, -3, SH_Y + 6, p.leg - 0.22, col.dark); else arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
-    leg(c, -3, HIP_Y, 0.03);
-    leg(c, 3, HIP_Y, hands ? E.LEG_REST : p.leg);
+    // (v4.6) tired from standing still (soccer): down on bent knees - all of him but the feet CROUCH_D px lower
+    var cd = hands ? 0 : crouchShown(p) * E.CROUCH_D;
+    if (cd > 0.5) {
+      bentLeg(c, -3, HIP_Y + cd);
+      if (p.crouch > 0) bentLeg(c, 3, HIP_Y + cd); else leg(c, 3, HIP_Y + cd, p.leg);
+      c.translate(0, cd);
+      arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
+    } else {
+      cd = 0;
+      if (hands) bigArm(c, -3, SH_Y + 6, p.leg - 0.22, col.dark); else arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
+      leg(c, -3, HIP_Y, 0.03);
+      leg(c, 3, HIP_Y, hands ? E.LEG_REST : p.leg);
+    }
     // torso
     var tx = -15, ty = SH_Y - 3, tw = 30, th = HIP_Y - SH_Y + 6;
     rrect(c, tx, ty, tw, th, 11); c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -4370,11 +4551,40 @@
     }
   }
 
+  // (v4.6) rain, k 0..1: a grey sky, slanting streaks over the whole screen (w x h), t: the clock
+  function rain(c, k, w, h, t) {
+    if (!(k > 0)) return;
+    c.fillStyle = 'rgba(40,52,70,' + (0.22 * k) + ')'; c.fillRect(0, 0, w, h);
+    var n = Math.round(150 * k), len = h * 0.06, dx = len * 0.28;
+    c.strokeStyle = 'rgba(215,230,255,' + (0.55 * k) + ')'; c.lineWidth = Math.max(1, h / 420); c.lineCap = 'round';
+    c.beginPath();
+    for (var i = 0; i < n; i++) {
+      var sp = 0.9 + 0.5 * hash(i + 300), x = hash(i + 100) * (w + dx * 4) - dx * 2, y0 = hash(i + 200) * (h + len);
+      var y = ((y0 + t * h * 1.6 * sp) % (h + len)) - len;
+      c.moveTo(x - dx * (y / h), y); c.lineTo(x - dx * (y / h) - dx, y + len);
+    }
+    c.stroke();
+  }
+  // ...and on the ground (world coordinates, x0..x1 seen, ground at y): little splashes, the wet pitch shining
+  function rainSplash(c, k, x0, x1, y, t) {
+    if (!(k > 0)) return;
+    c.fillStyle = 'rgba(200,220,255,' + (0.16 * k) + ')'; c.fillRect(x0, y, x1 - x0, 6);
+    c.strokeStyle = 'rgba(225,238,255,' + (0.7 * k) + ')'; c.lineWidth = 2;
+    var n = Math.round(26 * k);
+    for (var i = 0; i < n; i++) {
+      var per = 0.45 + 0.3 * hash(i + 500), ph = ((t / per + hash(i + 600)) % 1), cyc = Math.floor(t / per + hash(i + 600));
+      var x = x0 + hash(i * 7 + cyc * 13 + 700) * (x1 - x0), r = 4 + 12 * ph;
+      c.globalAlpha = 1 - ph;
+      c.beginPath(); c.ellipse(x, y + 1, r, r * 0.28, 0, Math.PI, Math.PI * 2); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
   window.BGDraw = {
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
     background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
-    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog,
+    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog, rain: rain, rainSplash: rainSplash,
     fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL
   };
 })();
@@ -4809,8 +5019,9 @@
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
   // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
   // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds);
-  // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric)
-  var VERSION = 8;
+  // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric);
+  // 9: v4.6 (no more inbounds, the ball on the floor scooped up, no jumps in mid-air, tiring standing still, rain)
+  var VERSION = 9;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -4821,7 +5032,8 @@
   var ITEM_TYPES = [''].concat(Object.keys(E.ITEMS));
   // player fields (b: true/false)
   var PF = [['x'], ['y'], ['vx'], ['vy'], ['a'], ['w'], ['leg'], ['legW'], ['phase'], ['prev', 1], ['press', 1], ['gT'], ['cT'],
-    ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
+    ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc'],
+    ['idleT'], ['crouch']]; // (v4.6)
   var BF = [['x'], ['y'], ['vx'], ['vy'], ['ang'], ['spin'], ['outT'], ['stillT'], ['over'], ['prevX'], ['prevY'], ['touchGround', 1],
     ['lastTeam'], ['lastAng'], ['lastX'], ['lastY'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
   function n01(v) { return v ? 1 : 0; }
@@ -4844,7 +5056,7 @@
     var fx = w.fx;
     o.push(fx.kick[0], fx.kick[1], fx.shield[0], fx.shield[1], fx.freeze[0], fx.freeze[1], fx.big[0], fx.big[1], fx.big[2], fx.big[3], fx.magnetT, fx.magnetId);
     var hz = w.hz;
-    o.push(hz.quakeT, hz.quakeDur, hz.torT, hz.torDur, hz.torX0, hz.torX, hz.stun[0], hz.stun[1], hz.stun[2], hz.stun[3], hz.craters.length);
+    o.push(hz.quakeT, hz.quakeDur, hz.rainT, hz.rainDur, hz.torT, hz.torDur, hz.torX0, hz.torX, hz.stun[0], hz.stun[1], hz.stun[2], hz.stun[3], hz.craters.length);
     for (k = 0; k < hz.craters.length; k++) { var c = hz.craters[k]; o.push(c.x, c.r, c.d, c.t); }
     for (k = 0; k < 6; k++) o.push(w.stick[k], w.side[k]);
     var A = w.arena; // (the moving crossbars: worked out again every step, sent for the picture)
@@ -4875,7 +5087,7 @@
     fx.kick[0] = a[o++]; fx.kick[1] = a[o++]; fx.shield[0] = a[o++]; fx.shield[1] = a[o++]; fx.freeze[0] = a[o++]; fx.freeze[1] = a[o++];
     fx.big[0] = a[o++]; fx.big[1] = a[o++]; fx.big[2] = a[o++]; fx.big[3] = a[o++]; fx.magnetT = a[o++]; fx.magnetId = a[o++];
     var hz = w.hz;
-    hz.quakeT = a[o++]; hz.quakeDur = a[o++]; hz.torT = a[o++]; hz.torDur = a[o++]; hz.torX0 = a[o++]; hz.torX = a[o++];
+    hz.quakeT = a[o++]; hz.quakeDur = a[o++]; hz.rainT = a[o++]; hz.rainDur = a[o++]; hz.torT = a[o++]; hz.torDur = a[o++]; hz.torX0 = a[o++]; hz.torX = a[o++];
     hz.stun[0] = a[o++]; hz.stun[1] = a[o++]; hz.stun[2] = a[o++]; hz.stun[3] = a[o++];
     var nc = a[o++]; hz.craters.length = 0;
     for (i = 0; i < nc; i++) { hz.craters.push({ x: a[o], r: a[o + 1], d: a[o + 2], t: a[o + 3] }); o += 4; }
@@ -6262,6 +6474,7 @@
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
     fog: { name: 'Sương mù', icon: '🌫️', every: [5, 10], dur: 6 },
+    rain: { name: 'Mưa', icon: '🌧️', every: [8, 15], dur: 12 }, // (v4.6: the pitch gets slippery, the ball rolls on)
     quake: { name: 'Động đất', icon: '🏚️', every: [8, 15], dur: 10 },
     lightning: { name: 'Sấm sét', icon: '⚡', every: [8, 15], dur: 1.4 },
     tornado: { name: 'Lốc xoáy', icon: '🌪️', every: [8, 15], dur: 6 }
@@ -6296,6 +6509,8 @@
   function keepKnown(list, ids) { list = (list || []).filter(function (k) { return ids.indexOf(k) >= 0; }); return list.length ? list : ids.slice(); }
   // (lists saved before v4.3 had no "Bình thường": it is ticked, as the game played then)
   if (!prefs.normalV) { [prefs.modList, prefs.itemList, prefs.wxList].forEach(function (l) { if (Array.isArray(l) && l.indexOf(NORMAL) < 0) l.unshift(NORMAL); }); prefs.normalV = 1; }
+  // (v4.6: rain is new - ticked for everybody once, like the weather they already had)
+  if (!prefs.rainV) { if (Array.isArray(prefs.wxList) && prefs.wxList.indexOf('rain') < 0) prefs.wxList.push('rain'); prefs.rainV = 1; }
   prefs.modList = keepKnown(prefs.modList, [NORMAL].concat(MOD_IDS)); prefs.itemList = keepKnown(prefs.itemList, [NORMAL].concat(ITEM_IDS)); prefs.wxList = keepKnown(prefs.wxList, [NORMAL].concat(WX_IDS));
   // prefs.maps: the sports ticked in the match setup (sports removed in later versions are dropped)
   prefs.maps = (prefs.maps || []).filter(function (id) { return E.MAP_BY_ID[id]; });
@@ -6463,6 +6678,7 @@
       else if (!e.repeat && !G.hlp.exporting) {
         if (e.code === 'ArrowLeft' || e.code === 'PageUp') hlPrev();
         else if (e.code === 'ArrowRight' || e.code === 'PageDown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') hlNext();
+        else if (e.code === 'KeyR') hlAgain(); // (v4.6)
       }
       return;
     }
@@ -6659,6 +6875,7 @@
     $('tgDark').classList.toggle('on', isDark());
     $('tgAskDress').classList.toggle('on', prefs.askDress);
     $('tgSkinFx').classList.toggle('on', prefs.skinFx !== false);
+    buildMusic();
     buildOwnSounds();
     buildHLSettings();
   }
@@ -6746,7 +6963,119 @@
     });
     inp.click();
   }
-  Snd.ownReady.then(function () { if (G.screen === 'settings') buildOwnSounds(); });
+  Snd.ownReady.then(function () { if (G.screen === 'settings') { buildMusic(); buildOwnSounds(); } });
+
+  // ---------- (v4.6) background music (⚙️ Cài đặt): for each sport the game's music of its kind (by default), another of
+  // the game's four, music of one's own (an uploaded file, looped) or none; a change is for that sport only or for all ----------
+  var MUSIC_STYLES = [['sport', '🏟️ Sân vận động'], ['beach', '🏖️ Bãi biển'], ['space', '🚀 Không gian'], ['arena', '⚔️ Đấu trường']];
+  if (!prefs.musicFor || typeof prefs.musicFor !== 'object') prefs.musicFor = {};
+  // what Snd.setStyle gets for a sport: the choice made for it, else the sport itself (the music of its kind)
+  // (def: the sport's definition where this device may not have it - a custom sport of the host of an online match)
+  function musicFor(id, def) {
+    var c = prefs.musicFor[id];
+    if (c && /^own:/.test(c) && !Snd.tracks[c.slice(4)]) c = null; // (its file is gone)
+    if (c) return c;
+    var m = E.MAP_BY_ID[id] || def;
+    return (m && m.music) || id;
+  }
+  function styleName(st) { for (var i = 0; i < MUSIC_STYLES.length; i++) if (MUSIC_STYLES[i][0] === st) return MUSIC_STYLES[i][1]; return st; }
+  function musicLabel(c, id) {
+    if (!c) return styleName(Snd.defaultStyle((E.MAP_BY_ID[id] && E.MAP_BY_ID[id].music) || id)) + ' (mặc định)';
+    if (c === 'off') return '🔇 Tắt nhạc';
+    if (/^style:/.test(c)) return styleName(c.slice(6));
+    var tr = Snd.tracks[c.slice(4)];
+    return tr ? '🎵 ' + tr.title + ' · ' + fmtClock(tr.dur) : styleName('sport');
+  }
+  function buildMusic() {
+    var box = $('musicList');
+    if (!box) return;
+    box.innerHTML = '';
+    var tracks = Object.keys(Snd.tracks);
+    allMapIds().forEach(function (id) {
+      var m = mapInfo(id), c = prefs.musicFor[id] || '', row = el('div', 'own');
+      if (/^own:/.test(c) && !Snd.tracks[c.slice(4)]) c = '';
+      var lab = el('div', 'oname', m.icon + ' ' + m.name);
+      lab.appendChild(el('small', '', musicLabel(c, id)));
+      row.appendChild(lab);
+      var sel = el('select', 'chip');
+      sel.setAttribute('aria-label', 'Nhạc nền ' + m.name);
+      var opt = function (v, txt) { var o = el('option', '', txt); o.value = v; sel.appendChild(o); };
+      opt('', 'Mặc định: ' + styleName(Snd.defaultStyle((E.MAP_BY_ID[id] && E.MAP_BY_ID[id].music) || id)));
+      MUSIC_STYLES.forEach(function (s) { opt('style:' + s[0], s[1]); });
+      tracks.forEach(function (t) { opt('own:' + t, '🎵 ' + Snd.tracks[t].title); });
+      opt('new', '📁 Tải nhạc của bạn lên…');
+      opt('off', '🔇 Tắt nhạc');
+      sel.value = c;
+      sel.addEventListener('change', function () {
+        var v = sel.value;
+        sel.value = c; // (shown again as it is until the change is made)
+        if (v === 'new') musicUpload(id); else musicChoose(id, v);
+      });
+      row.appendChild(sel);
+      var pv = el('button', 'chip', '▶'); pv.setAttribute('aria-label', 'Nghe thử nhạc nền ' + m.name);
+      pv.addEventListener('click', function () { musicPreview(musicFor(id)); });
+      row.appendChild(pv);
+      if (prefs.musicFor[id]) {
+        var rs = el('button', 'chip', '↺ Mặc định');
+        rs.addEventListener('click', function () { Snd.click(); delete prefs.musicFor[id]; musicSaved(); toast('Đã dùng lại nhạc mặc định cho ' + m.name); });
+        row.appendChild(rs);
+      }
+      box.appendChild(row);
+    });
+  }
+  // a choice made for sport `id` (v: '' for the default): for that sport only, or for every sport?
+  function musicChoose(id, v) {
+    var m = mapInfo(id), what = v ? musicLabel(v, id) : 'nhạc mặc định của từng môn';
+    return dialog('🎵 Đổi nhạc nền', 'Dùng ' + what + ' cho:', [['Chỉ môn này (' + m.icon + ' ' + m.name + ')', 'one', 'green'], ['Cho mọi môn', 'all', 'green'], ['Huỷ', null]], null).then(function (k) {
+      if (!k) { buildMusic(); return false; }
+      (k === 'all' ? allMapIds() : [id]).forEach(function (x) { if (v) prefs.musicFor[x] = v; else delete prefs.musicFor[x]; });
+      musicSaved();
+      if (v && v !== 'off') musicPreview(musicFor(id));
+      toast('🎵 Đã đổi nhạc nền ' + (k === 'all' ? 'cho mọi môn' : 'cho ' + m.name));
+      return true;
+    });
+  }
+  // saved; files no sport uses any more are deleted
+  function musicSaved() {
+    savePrefs();
+    var used = {};
+    for (var k in prefs.musicFor) { var c = prefs.musicFor[k]; if (/^own:/.test(c)) used[c.slice(4)] = true; }
+    Object.keys(Snd.tracks).forEach(function (t) { if (!used[t]) Snd.musicDel(t); });
+    if (G.screen === 'settings') buildMusic();
+  }
+  function musicUpload(id) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'audio/*';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > Snd.MUSIC_MAX_MB * 1048576) { toast('⚠️ Tệp quá lớn (tối đa ' + Snd.MUSIC_MAX_MB + ' MB)'); return; }
+      toast('⏳ Đang đọc tệp nhạc…');
+      Snd.musicAdd(f).then(function (t) {
+        return musicChoose(id, 'own:' + t).then(function (ok) { if (!ok) musicSaved(); }); // (not used after all: not kept)
+      }, function (e) {
+        var why = e && e.message;
+        toast(why === 'long' ? '⚠️ Bản nhạc dài quá (tối đa 3 phút)' : (why === 'big' ? '⚠️ Tệp quá lớn (tối đa ' + Snd.MUSIC_MAX_MB + ' MB)' : '⚠️ Không đọc được tệp nhạc này'));
+      });
+    });
+    inp.click();
+  }
+  // ▶: about 10 seconds of a sport's music in the settings (even with the music turned off), then the menu's again
+  var musicPv = null;
+  function musicPreview(x) {
+    Snd.init();
+    musicPreviewEnd();
+    musicPv = { t: setTimeout(musicPreviewEnd, 10000), was: Snd.musicOn };
+    if (!Snd.musicOn) Snd.setMusic(true);
+    Snd.setStyle(x);
+  }
+  function musicPreviewEnd() {
+    if (!musicPv) return;
+    clearTimeout(musicPv.t);
+    var was = musicPv.was; musicPv = null;
+    if (G.state === 'menu') Snd.setStyle('menu');
+    if (!was) Snd.setMusic(false);
+  }
   // --- shop ---
   var shopTab = 'hat', shopSlot = 0;
   function buildShop() {
@@ -7098,6 +7427,7 @@
   }
   function startMatch(cfg) {
     Snd.init();
+    musicPreviewEnd(); // (v4.6: a sport's music being tried out in the settings)
     // (a caller giving one level for all bots and no level per slot: every bot at that level)
     var one = cfg && cfg.level && !cfg.levels && !cfg.levels2 ? [cfg.level, cfg.level, cfg.level, cfg.level] : null;
     if (one) cfg = Object.assign({ levels: one, levels2: one.slice(0, 2) }, cfg);
@@ -7105,7 +7435,7 @@
       items: prefs.items, itemList: prefs.itemList.slice(), weather: prefs.weather, wxList: prefs.wxList.slice(), bombTime: prefs.bombTime,
       beginner: prefs.beginner, slots: prefs.slots.slice(), levels: prefs.slotLv.slice(), slots2: prefs.slots2.slice(), levels2: prefs.slotLv2.slice(),
       side: prefs.side }, cfg);
-    G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.derbyNames = cfg.mode === '2p' ? derbyNamesFor(cfg) : null; // (v4.5: a derby's two names) G.round = 0; G.earned = 0; G.golden = false;
+    G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.derbyNames = cfg.mode === '2p' ? derbyNamesFor(cfg) : null; G.round = 0; G.earned = 0; G.golden = false; // (v4.5: a derby's two names; v4.6: the rest of this line had slipped into that comment - a new match counted its rounds on from the last one)
     G.matchT = 0; G.goalsLog = []; G.playedMaps = []; G.hlm = { clips: [], singles: [], misses: [] }; G.lastHL = null; G.ps = newStats(); G.ts = newTeamStats();
     G.score = is4(cfg.mode) ? [0, 0, 0, 0] : [0, 0];
     G.target = cfg.fmt[0] === 'p' ? +cfg.fmt.slice(1) : 0;
@@ -7151,7 +7481,7 @@
     // a tap's minimum hold is measured in world time, which restarts with every round
     for (var i = 0; i < 4; i++) { G.hold[i] = 0; latch[i] = false; }
     G.rec = new Recorder();
-    Snd.setStyle(E.MAP_BY_ID[id].music || id); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd);
+    Snd.setStyle(musicFor(id)); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd); // (v4.6: the music chosen for it)
     G.view = null;
     if (G.net && G.net.host && G.net.sess) netRound(id, mods);
   }
@@ -7828,7 +8158,7 @@
     G.modName = cleanText(info.modName); G.trails = [[], []]; G.roundT = 0;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
     var mm = n.mirW.arena.map;
-    Snd.setStyle(mm.music || mm.id); Snd.setCrowd(!!mm.crowd);
+    Snd.setStyle(musicFor(mm.id, mm)); Snd.setCrowd(!!mm.crowd);
     G.fade = 1; G.fadeDir = -1;
   }
   function netGuestStatus(m) {
@@ -8018,7 +8348,7 @@
     f[o++] = w.time;
     for (i = 0; i < 4; i++) {
       p = w.players[i];
-      f[o++] = p.x; f[o++] = p.y; f[o++] = p.a; f[o++] = p.leg; f[o++] = p.press ? 1 : 0; f[o++] = p.sc; f[o++] = p.cT; f[o++] = hz.stun[i];
+      f[o++] = p.x; f[o++] = p.y; f[o++] = p.a; f[o++] = p.leg; f[o++] = (p.press ? 1 : 0) + (p.crouch > 0 ? 4 + 2 * Math.round(p.crouch * 20) : 0); f[o++] = p.sc; f[o++] = p.cT; f[o++] = hz.stun[i];
     }
     for (i = 0; i < 2; i++) {
       b = w.balls[i] || w.balls[0];
@@ -8033,7 +8363,8 @@
     f[o++] = hz.quakeT; f[o++] = hz.quakeDur; f[o++] = hz.torT; f[o++] = hz.torDur; f[o++] = hz.torX;
     for (i = 0; i < 3; i++) { var c = hz.craters[i]; f[o++] = c ? c.x : 0; f[o++] = c ? c.r : 0; f[o++] = c ? c.d : 0; f[o++] = c ? c.t : 0; }
     f[o++] = v.fog; f[o++] = v.bolt ? v.bolt.x : 0; f[o++] = v.bolt ? v.bolt.y : 0; f[o++] = v.bolt ? v.bolt.age : -1;
-    f[o++] = v.warn ? v.warn.x : -1; f[o++] = v.zap; f[o++] = v.zapBall === undefined ? -1 : v.zapBall; f[o++] = v.bombGone ? 1 : 0;
+    f[o++] = v.warn ? v.warn.x : -1; f[o++] = v.zap; f[o++] = v.zapBall === undefined ? -1 : v.zapBall;
+    f[o++] = (v.bombGone ? 1 : 0) + 2 * Math.round(E.rainLevel(hz) * 10); // (v4.6: + 2 x tenths of rain)
     f[o++] = w.ball.lastBy[0]; f[o++] = w.ball.lastBy[1];
     this.clk[this.n % RB] = G.clock;
     for (i = 0; i < w.events.length; i++) {
@@ -8053,6 +8384,7 @@
       p = w.players[i];
       p.x = f[o++]; p.y = f[o++]; p.a = f[o++]; p.leg = f[o++];
       var pv = Math.round(f[o++]); p.press = pv % 2 === 1; // (button down: 1; highlights of v3.3-3.5 add 2 for a drowsy player)
+      p.crouch = pv >= 4 ? Math.floor((pv - 4) / 2) / 20 : 0; // (v4.6: 4 + 2 x twentieths down on bent knees)
       var sc = f[o++]; if (p.sc !== sc) E.setScale(p, sc);
       p.cT = f[o++]; hz.stun[i] = f[o++];
       E.shapes(p);
@@ -8076,7 +8408,8 @@
     var bx = f[o++], by = f[o++], ba = f[o++];
     v.bolt = ba >= 0 ? { x: bx, y: by, age: ba } : null;
     var wxX = f[o++]; v.warn = wxX >= 0 ? { x: wxX } : null;
-    v.zap = f[o++]; v.zapBall = f[o++]; v.bombGone = f[o++] > 0;
+    v.zap = f[o++]; v.zapBall = f[o++];
+    var bgv = Math.round(f[o++]); v.bombGone = bgv % 2 === 1; v.rain = Math.floor(bgv / 2) / 10;
     w.ball.lastBy[0] = f[o++]; w.ball.lastBy[1] = f[o++];
   }
   // remember the goal frame and the moment the scoring side last touched the ball (for an own goal that is
@@ -8158,6 +8491,7 @@
     wx.active[id] = WX[id].dur;
     netEdited();
     if (id === 'quake') { E.startQuake(w, WX.quake.dur); Snd.rumble(); wx.rumbleT = 1.4; w.events.push({ t: 'rumble' }); }
+    else if (id === 'rain') E.startRain(w, WX.rain.dur);
     else if (id === 'tornado') { E.startTornado(w, Math.floor(Math.random() * 4) * W / 4 + W / 8, WX.tornado.dur); Snd.whoosh(); w.events.push({ t: 'whoosh' }); }
     else if (id === 'lightning') {
       // aimed at the ball or a player now and then, otherwise anywhere; it hits whatever is there when it comes down
@@ -8583,6 +8917,11 @@
   function wonBack(s) { var b = G.world.balls[s.bi]; return !!b && b.touchT[1 - s.def] > s.t + 1e-6; }
   function finishHighlights() {
     if (G.hlw) {
+      // (v4.6) the match ending while a save / block was still waiting to be sure: one that already stands (someone
+      // else touched the ball since, or the attackers won it back) counts; it used to be lost if the time ran out
+      // in those last 0.25 s
+      G.hlw.cand.forEach(function (c) { if (c.other || wonBack(c)) addSave(c); });
+      G.hlw.cand = [];
       endShots(G.hlw, -1, -1);
       endFlight(G.world, G.hlw, 0); endFlight(G.world, G.hlw, 1);
       G.hlw.miss.forEach(function (m) { fileMiss(m); });
@@ -8749,11 +9088,31 @@
   }
   // 6.0 for an ordinary match. The result and the score margin weigh most (losing 1–6 ends far under 6),
   // then goals, saves, shots on target and touches; own goals cost a lot. Range 3.0–10.0.
-  function rate(st, result, margin) {
-    var d = 0.6 * st.goals + 0.4 * st.saves + 0.15 * (st.blocks || 0) + 0.08 * st.shots + 0.01 * Math.min(st.touches, 40) - 0.45 * st.own +
-      (result > 0 ? 0.6 : (result < 0 ? -1.2 : 0)) + Math.max(-1.8, Math.min(1.8, 0.3 * margin));
-    var r = d >= 0 ? 6 + 4 * Math.tanh(d / 4) : 6 + 3 * Math.tanh(d / 2.5);
+  // (v4.6) the rating no longer adds up what a player did (a long match gave everybody 9-10): it weighs
+  // - what he did per minute of the match (goals, saves, blocks, shots), levelling off for a very busy one;
+  // - his share of the match: of all its goals, and of the goals he could have stopped (saved / saved + let in);
+  // - own goals, per minute and as a share of all the goals;
+  // - the result and how clear it was: the margin against all the goals of the match (17-6 is a heavy defeat).
+  // m: { mins: match length, total: all the goals of the match, against: the goals his side let in, n: players rated }
+  // (ratings already in the history keep the number they were given)
+  function rate(st, result, margin, m) {
+    var mins = Math.max(1, m.mins), T = Math.max(4, m.total), n2 = m.n / 2, b = st.blocks || 0;
+    var per = 0.8 * Math.tanh((st.goals + 0.5 * st.saves + 0.3 * b + 0.05 * st.shots) / mins * n2 / 1.8);
+    var share = 1.5 * (st.goals * n2 - 0.45 * m.total) / T;
+    var stop = st.saves + 0.5 * b, keep = 1.5 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
+    var own = st.own * (0.75 / mins + 2.5 * n2 / T);
+    var res = (result > 0 ? 0.65 : 0) + 2 * Math.max(-1, Math.min(1, margin / T));
+    var d = per + share + keep - own + res - 0.65;
+    var r = d >= 0 ? 6 + 4 * Math.tanh(d / 3.8) : 6 + 3 * Math.tanh(d / 3.8);
     return Math.round(Math.max(3, Math.min(10, r)) * 10) / 10;
+  }
+  // the match as rate() looks at it, for player (slot) i
+  function rateMatch(i) {
+    var s = G.score, tot, against;
+    if (G.mode === 'ffa') { tot = s[0] + s[1] + s[2] + s[3]; against = tot - s[i]; }
+    else if (G.mode === 'team4') { tot = s[0] + s[2]; against = slotTeam(i) === 0 ? s[2] : s[0]; }
+    else { tot = s[0] + s[1]; against = s[1 - i]; }
+    return { mins: (G.matchT || 0) / 60, total: tot, against: against, n: G.ps.length };
   }
   // own (side's) score minus the opponent's; with 4 separate players, minus the best of the others
   function marginOf(i) {
@@ -8767,7 +9126,7 @@
     if (!G.ps) return null;
     var list = G.ps.map(function (st, i) {
       var won = G.mode === 'team4' ? slotTeam(i) === slotTeam(winner) : i === winner;
-      return { n: personName(i), g: st.goals, s: st.saves, b: st.blocks, sh: st.shots, t: st.touches, o: st.own, r: rate(st, draw ? 0 : (won ? 1 : -1), marginOf(i)), win: !draw && won };
+      return { n: personName(i), g: st.goals, s: st.saves, b: st.blocks, sh: st.shots, t: st.touches, o: st.own, r: rate(st, draw ? 0 : (won ? 1 : -1), marginOf(i), rateMatch(i)), win: !draw && won };
     });
     var mvp = 0;
     list.forEach(function (x, i) {
@@ -8879,13 +9238,15 @@
     hlCrowd(!!w.arena.map.crowd);
     hlNavRefresh();
   }
-  // the ⏮ / ⏭ buttons: the first clip goes back to its own start, the last one's ⏭ ends the highlight
+  // the ⏮ / ⏭ buttons: the first clip goes back to its own start, the last one's ⏭ ends the highlight; (v4.6) the
+  // clips in between have a third one, ↺ Xem lại, to watch that clip again
   function hlNavRefresh() {
     var h = G.hlp;
     if (!h || h.bg) return;
     var last = h.ci + 1 >= h.hl.clips.length;
     $('hlPrevBtn').textContent = h.ci > 0 ? '⏮ Pha trước' : '⏮ Xem lại';
     $('hlNextBtn').textContent = last ? 'Kết thúc ⏹' : 'Pha sau ⏭';
+    $('hlAgainBtn').classList.toggle('hidden', !(h.ci > 0 && !last));
   }
   function inSlow(c, t) { for (var i = 0; i < c.slow.length; i++) if (t >= c.slow[i][0] && t <= c.slow[i][1]) return true; return false; }
   // seconds the whole highlight takes to play (for the export's progress)
@@ -8934,6 +9295,8 @@
   function hlNext() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = null; G.fadeDir = 1; } }
   // ⏮: the clip before (the first one starts again)
   function hlPrev() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = Math.max(0, G.hlp.ci - 1); G.fadeDir = 1; } }
+  // ↺ (v4.6): this clip again from its start
+  function hlAgain() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = G.hlp.ci; G.fadeDir = 1; } }
   // called when the screen has faded out
   function hlAdvance() {
     var h = G.hlp, to = h.go != null ? h.go : h.ci + 1;
@@ -8957,20 +9320,7 @@
   function closeHighlight() {
     if (G.hlp && G.hlp.exporting && G.exportJob) G.exportJob.cancel(); else endHighlight();
   }
-  function clipTitle(c) {
-    var icon = mapInfo(c.map, c.def).icon + ' ';
-    if (c.kind === 'save' && c.arm) return '✋ ' + (c.mixed ? 'Chặn bóng cả hai bên ×' + c.n : (c.n > 1 ? 'Chặn bóng liên tiếp ×' + c.n : 'Chặn bóng')) + (c.name ? ' · ' + c.name : '');
-    if (c.kind === 'save') return '🧤 ' + (c.mixed ? 'Cứu thua cả hai bên ×' + c.n : (c.n > 1 ? 'Cứu thua liên tiếp ×' + c.n : 'Cứu thua')) + (c.name ? ' · ' + c.name : '');
-    if (c.kind === 'zap') return icon + '⚡ Không ai được điểm';
-    if (c.kind === 'miss') return '😱 Suýt vào' + (c.name ? ' · ' + c.name : '');
-    return icon + (c.name || '');
-  }
-  // the bottom line of a clip: what it is, with the commentary of a goal
-  function clipLine(c) {
-    if (c.kind === 'goal') return clipTitle(c) + ' · ' + (c.sub || c.word);
-    if (c.kind === 'zap') return (c.word || '⚡') + ' · Không ai được điểm';
-    return clipTitle(c);
-  }
+
   // the score at second t of a clip (the point counts once the ball is in), or null for highlights older than v2.9.4
   function hlScoreAt(c, t) {
     var gm = c.kind === 'goal' ? goalMark(c) : null;
@@ -9027,11 +9377,11 @@
     if (mvp) mw = barText(c, '🏅 MVP: ' + mvp.n + ' · ⭐ ' + fmtRating(mvp.r), right, ty, 3.2 * u, '#ffd23f', 'right');
     var side = Math.max(pad + lw, v.cw - right + mw) + 2 * u;
     drawHlScoreboard(c, u, cx, named ? HL_SCORE * u : ty, cl, h.k / HL.RATE, named ? HL_NAMES * u : 0, v.cw - 2 * side);
-    // bottom bar: slow motion, what the clip is (the moment itself while it flashes), and the ⏮ / ⏭ buttons at its
-    // right end (a video shows the game's name there)
+    // bottom bar: slow motion, the moment itself while it flashes ("CỨU THUA!", "VÀO!" - v4.6: no more line saying
+    // what the clip is under it), and the ⏮ / ↺ / ⏭ buttons at its right end (a video shows the game's name there)
     var nav = $('hlNav'), tw = h.exporting ? barText(c, 'BALLGAMES PHYSICS', v.cw - pad, by, 3.2 * u, '#ffffff', 'right') : (nav.offsetWidth || 40 * u) + u;
     if (h.speed < 0.7) barText(c, SLOW_TXT, pad, by, 3.4 * u, '#ffd23f', 'left');
-    barMiddle(c, u, by, clipLine(cl), v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
+    barMiddle(c, u, by, '', v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
   }
 
   // ---------- time up with the score level: draw, or golden goal? ----------
@@ -9852,6 +10202,7 @@
   $('exportCancel').addEventListener('click', function () { if (G.exportJob) G.exportJob.cancel(); });
   $('hlClose').addEventListener('click', function () { Snd.click(); closeHighlight(); });
   $('hlPrevBtn').addEventListener('click', function () { Snd.click(); hlPrev(); });
+  $('hlAgainBtn').addEventListener('click', function () { Snd.click(); hlAgain(); });
   $('hlNextBtn').addEventListener('click', function () { Snd.click(); hlNext(); });
 
   // ---------- simulation ----------
@@ -10183,7 +10534,7 @@
         if (e.v > 1100) { G.shake = Math.max(G.shake, 0.3); G.excite = Math.max(G.excite, 0.35); }
         break;
       case 'swish': sfx('swish', e.v); break; // the ball through the net
-      case 'inbound': sfx('whistle'); sparks(e.x, e.y, 8); break; // out behind a backboard: the other side's ball
+      case 'inbound': sfx('whistle'); sparks(e.x, e.y, 8); break; // (v4.4-v4.5 only: highlights kept from then still play it)
       case 'body': sfx('bounce', e.v * 0.6); break;
       case 'bounce': sfx('bounce', e.v); if (e.v > 380) dust(e.x, e.y, 4); break;
       case 'wall': sfx('bounce', e.v * 0.8); break;
@@ -10427,9 +10778,8 @@
     if (!w || G.demo || G.mode === 'tutorial' || G.state !== 'play') return out;
     for (var i = 0; i < w.balls.length; i++) {
       var b = w.balls[i], left = Infinity;
-      // a ball just flying over a goal for a moment is no warning; in basketball (v4.4) a ball out is thrown in from the
-      // side after a second, not dropped at the centre
-      if (b.outT > 0.25 && w.arena.type !== 'hoop') left = Math.min(left, E.OUT_TIME - b.outT);
+      // a ball just flying over a goal for a moment is no warning (v4.6: basketball too again - no more inbounds)
+      if (b.outT > 0.25) left = Math.min(left, E.OUT_TIME - b.outT);
       if (b.stillT > 0) left = Math.min(left, E.STILL_TIME - b.stillT);
       if (left <= REDROP_WARN && left > 0) out.push({ left: left, x: W / 2 + (w.balls.length > 1 ? (i === 0 ? -1 : 1) * E.twoBallGap(w.arena) : 0) });
     }
@@ -10597,7 +10947,7 @@
   function barMiddle(c, u, y, text, room) {
     var fl = G.flash;
     if (fl && fl.t < 1.7) barText(c, fl.txt, view.cw / 2, y, 4.4 * u * (0.7 + 0.3 * easeBack(Math.min(1, fl.t / 0.25))), onBlack(fl.col), 'center', room);
-    else barText(c, text, view.cw / 2, y, 4 * u, '#ffffff', 'center', room);
+    else if (text) barText(c, text, view.cw / 2, y, 4 * u, '#ffffff', 'center', room);
   }
   function drawReplayHUD(c, u, cx) {
     var v = view, pad = 3 * u;
@@ -10626,8 +10976,12 @@
     D.background(c, m, x0, x1, bottom, clock, G.excite);
     if (w && G.skinFx) skinFxBack(c, x0, x1, w);
     if (isDark()) { var top = -v.oy / v.s - 30; c.fillStyle = 'rgba(6, 12, 32, 0.38)'; c.fillRect(x0, top, x1 - x0, bottom - top); }
+    // (v4.6) rain: live from the world, in a replay or highlight from its frames
+    var rk = !w || G.demo ? 0 : (playback() ? (G.rwxv && G.rwxv.rain) || 0 : E.rainLevel(w.hz));
+    Snd.setRain(G.state === 'play' || G.state === 'scored' || G.state === 'intro' || playback() ? rk : 0);
     if (w) {
       drawWorld(c, w, dt);
+      if (rk > 0) D.rainSplash(c, rk, x0, x1, GROUND, clock);
       for (var i = 0; i < G.parts.length; i++) {
         var q = G.parts[i], k = q.life / q.max;
         c.globalAlpha = Math.min(1, k * 2);
@@ -10644,6 +10998,7 @@
     c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     if (w && !G.demo) {
       var wv = wxView();
+      D.rain(c, rk, v.cw, v.ch, clock);
       D.fog(c, wv.fog, v.cw, v.ch, clock);
       var sf = playback() ? (wv.bolt ? 0.6 * Math.max(0, 1 - wv.bolt.age / 0.35) : 0) : G.screenFlash;
       if (sf > 0) { c.fillStyle = 'rgba(255,255,240,' + Math.min(0.85, sf) + ')'; c.fillRect(0, 0, v.cw, v.ch); }
@@ -10682,6 +11037,7 @@
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
     render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
     derbyTop: function (d, side) { return derbyTop(d, side); }, // (for the tests: a derby's top 5 wins of one player)
+    rate: function (st, result, margin, m) { return rate(st, result, margin, m); }, // (for the tests: v4.6 ratings)
     // the score and the time / target the highlight shows right now
     hlInfo: function () { var h = G.hlp; return h ? { score: hlScoreAt(h.c, h.k / HL.RATE), info: hlInfoAt(h.c, h.k / HL.RATE), t: h.k / HL.RATE } : null; },
     weather: { trigger: triggerWeather, start: startPhenomenon, strike: doStrike } };

@@ -27,6 +27,16 @@
   // (elbow, hand), from the shoulder (ARM_H up from the feet): held ready in front at rest (a ball coming at him meets
   // the hands first), up over the head pressed; a held press keeps them up (a block) and the player upright in the air
   var ARM_H = 132, ARM = [[28, 9], [56, 12]], ARM_REST = 1.0, ARM_UP = 2.75;
+  // (v4.6) a ball low on the floor (its centre lower than LOW_BALL_H) just in front of him (up to LOW_BALL_X ahead, a
+  // little behind): the arms hang down to ARM_LOW, ready to scoop it - a press swings them up from there, under it
+  var ARM_LOW = 0.15, LOW_BALL_H = 75, LOW_BALL_X = 140;
+  function armRest(w, p) {
+    for (var i = 0; i < w.balls.length; i++) {
+      var b = w.balls[i], ax = (b.x - p.x) * p.f;
+      if (b.y > GROUND - LOW_BALL_H * p.sc && ax > -25 * p.sc && ax < LOW_BALL_X * p.sc) return ARM_LOW;
+    }
+    return ARM_REST;
+  }
   // a swinging arm throws forward: past the top of the swing the hand moves back, but the ball still leaves with at
   // least ARM_FWD of its direction forward (a throw toward the other basket, never back over the head into his own)
   var ARM_FWD = 0.4, ARM_FWD_UP = Math.sqrt(1 - ARM_FWD * ARM_FWD);
@@ -40,6 +50,13 @@
   // and only a little by moving the bodies (at most PP_STEP px per pass), so nobody jumps from one frame to the next
   var PP_SLOP = 1.5, PP_SEP_K = 20, PP_SEP_V = 400, PP_POS_K = 0.2, PP_STEP = 0.5, PP_E = 0.2;
   var POP_TIME = 0.16, POP_REACH = 6, POP_SIN = Math.sin(1.3), POP_COS = Math.cos(1.3);
+  // (v4.6) soccer (a sport with tire: true): a player whose button has not been down for IDLE_T s tires - he sinks
+  // onto bent knees over IDLE_SINK s, at most CROUCH_D px lower (about a quarter of his height: high shots go over
+  // him). His lean and sway, and so his jump, stay as ever; a press stands him straight up again at once (the drawing
+  // shows him springing up), so what follows - the kick, the jump, a save - is exactly what it would have been
+  var IDLE_T = 12, IDLE_SINK = 3, CROUCH_D = 44;
+  // (v4.6) with the arms (basketball) the feet reach a ball on the floor farther at take-off: POP_REACH_ARM
+  var POP_REACH_ARM = 42;
   var GETUP_DELAY = 0.3, RISE_TIME = 2;
   // every press jumps: a press the player can't jump on yet (a moment before landing, just after a jump) is kept
   // JUMP_KEEP s and jumps as soon as he can; a player who left the ground less than JUMP_GRACE s ago (a little
@@ -55,11 +72,11 @@
   var HOLD_TIRE = 1, HOLD_MAX = 5, LEG_SHAKE = 0.06;
   var BICYCLE_ANG = 2.0; // about 115°: the head is clearly below the hips
   var BOMB_TIME = 12, BIG_SCALE = 1.4, OUT_TIME = 3, OUT_BOUNCE = 0.25;
-  // (v4.4) basketball: a ball out of play behind a backboard for INBOUND_T s goes to the side that did not touch it last
-  // (dropped in front of its player nearest to that end, INBOUND_UP px above the floor); a basket from a last touch
-  // farther than the sport's farX from the end wall (the far line) is worth 2 points; a dunk: a hand's touch at most
-  // DUNK_T s before the ball drops in, with the ball over the rim and no farther than DUNK_X in front of it
-  var INBOUND_T = 1, INBOUND_UP = 430, DUNK_T = 0.8, DUNK_X = 70;
+  // (v4.4) basketball: a basket from a last touch farther than the sport's farX from the end wall (the far line) is
+  // worth 2 points; a dunk: a hand's touch at most DUNK_T s before the ball drops in, with the ball over the rim and no
+  // farther than DUNK_X in front of it. (v4.6: a ball out behind a backboard is dropped at the centre after OUT_TIME s
+  // again, as before v4.4 - no more inbounds)
+  var DUNK_T = 0.8, DUNK_X = 70;
   // a ball lying still for STILL_TIME seconds with nobody touching it is dropped again in the middle (not the bomb)
   var STILL_TIME = 15, STILL_SPEED = 30;
   // the tallest a goal can be (beginner mode, a moving crossbar, a custom sport): its crossbar stays on the screen
@@ -76,7 +93,7 @@
       sky: ['#b9ecfb', '#e3f8fe'], ground: '#3f9a3b', ground2: '#48a843', deco: 'grass', crowd: true,
       g: 2000, gBall: 1700, jump: 1000, legSpd: 16, mu: 0.9,
       ballR: 24, ballM: 1, ballE: 0.62, ballDrag: 0.05, ballRoll: 0.7, kickE: 0.8, lift: 0.5,
-      goalH: 330, goalD: 165 },
+      goalH: 330, goalD: 165, tire: true },
     { id: 'basket', name: 'Bóng rổ', icon: '🏀', type: 'hoop', ball: 'basket',
       sky: ['#c4f3fb', '#e9fcff'], ground: '#9c6a3d', ground2: '#a5734a', deco: 'wood', crowd: true,
       g: 1900, gBall: 1500, jump: 1080, legSpd: 15, mu: 0.95,
@@ -473,6 +490,7 @@
       id: id, team: team, role: role, f: team === 0 ? 1 : -1, active: true,
       x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1, arm: false,
       phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, upHop: false, air: false, slide: 0,
+      idleT: 0, crouch: 0,
       holdT: 0, blk: 0,
       sc: 1, baseSc: 1, invM: 0, invI: 0, rad: new Float64Array(NS),
       sx: new Float64Array(NS), sy: new Float64Array(NS),
@@ -498,7 +516,7 @@
   function makeItem() { return { on: false, x: 0, y: 0, type: '', life: 0, landed: false }; }
   function makeFx() { return { kick: [0, 0], shield: [0, 0], freeze: [0, 0], big: [0, 0, 0, 0], magnetT: 0, magnetId: -1 }; }
   // hazards: earthquake / tornado timers, lightning craters in the ground, players stunned (burnt) by lightning
-  function makeHz() { return { quakeT: 0, quakeDur: 0, torT: 0, torDur: 0, torX0: 0, torX: 0, craters: [], stun: [0, 0, 0, 0] }; }
+  function makeHz() { return { quakeT: 0, quakeDur: 0, rainT: 0, rainDur: 0, torT: 0, torDur: 0, torX0: 0, torX: 0, craters: [], stun: [0, 0, 0, 0] }; }
 
   function createWorld(mapId, settings, seed, mods) {
     var A = buildArena(mapId, settings, mods);
@@ -553,6 +571,7 @@
       p.vx = p.vy = 0; p.a = 0; p.w = 0;
       p.leg = p.arm ? ARM_REST : LEG_REST; p.legW = 0; p.prev = p.press = false;
       p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
+      p.idleT = 0; p.crouch = 0;
       p.holdT = 0;
       p.phase = (p.role === 0 ? 0 : 1.9) + sway[p.role] + (p.team === 0 ? 0 : Math.PI);
       if (!p.active) { p.x = -2000 - i * 300; p.y = GROUND - COM_H; }
@@ -578,7 +597,7 @@
     fx.big[0] = fx.big[1] = fx.big[2] = fx.big[3] = 0; fx.magnetT = 0; fx.magnetId = -1;
     w.bombT = A.bombTime; w.credit = -1; w.scoreBall = 0;
     if (w.stick) for (i = 0; i < 6; i++) { w.stick[i] = 0; w.side[i] = 0; }
-    var hz = w.hz; hz.quakeT = hz.torT = 0; hz.craters.length = 0; hz.stun[0] = hz.stun[1] = hz.stun[2] = hz.stun[3] = 0;
+    var hz = w.hz; hz.quakeT = hz.torT = hz.rainT = 0; hz.craters.length = 0; hz.stun[0] = hz.stun[1] = hz.stun[2] = hz.stun[3] = 0;
   }
 
   function wrap(a) {
@@ -589,8 +608,10 @@
 
   function shapes(p) {
     var ca = Math.cos(p.a), sa = Math.sin(p.a), f = p.f, sc = p.sc, j, lx, ly;
+    var cd = p.crouch > 0 ? p.crouch * CROUCH_D : 0; // (v4.6: tired - on bent knees, the foot where it was)
     for (j = 0; j < NB; j++) {
       lx = BODY[j][0] * f * sc; ly = (BODY[j][1] - COM_H) * sc;
+      if (cd > 0 && j > 0) { if (j === 1) { ly -= cd * 0.55 * sc; lx += f * cd * 0.4 * sc; } else ly -= cd * sc; }
       p.sx[j] = p.x + ca * lx + sa * ly;
       p.sy[j] = p.y + sa * lx - ca * ly;
       p.ex[j] = 0; p.ey[j] = 0;
@@ -604,6 +625,16 @@
       var s = L[j][0] * sc;
       p.sx[NB + j] = hx + dx * s; p.sy[NB + j] = hy + dy * s;
       p.ex[NB + j] = p.legW * s * tx; p.ey[NB + j] = p.legW * s * ty;
+    }
+    // (v4.6) tired: the leg folds like the other one - its knee by the bent knee, its foot by the planted foot
+    // (nothing new touches the ground, so the lean and the sway are the same as standing); a press unfolds it
+    if (cd > 0 && !p.arm) {
+      var c = p.crouch, k = 1 - c;
+      for (j = 0; j < L.length; j++) {
+        lx = (j === 0 ? 4 + 0.45 * cd : BODY[0][0]) * f * sc; ly = ((j === 0 ? 44 - 0.55 * cd : L[j][1] + 2) - COM_H) * sc;
+        p.sx[NB + j] = p.sx[NB + j] * k + (p.x + ca * lx + sa * ly) * c; p.sy[NB + j] = p.sy[NB + j] * k + (p.y + sa * lx - ca * ly) * c;
+        p.ex[NB + j] *= k; p.ey[NB + j] *= k;
+      }
     }
   }
 
@@ -636,6 +667,16 @@
     if (!(hz.quakeT > 0)) return 0;
     return Math.max(0, Math.min(1, (hz.quakeDur - hz.quakeT) / 0.6, hz.quakeT / 1.0));
   }
+  // (v4.6) rain 0..1 (1 s to set in, 1.5 s to stop): the ground is wet - players slide when they land (like on ice,
+  // a little less long) and lying bodies slide on, and a ball on the ground rolls on much longer
+  var RAIN_MU = 0.6, RAIN_ROLL = 0.7, RAIN_SLIDE_DECAY = 2.2;
+  function rainLevel(hz) {
+    if (!(hz.rainT > 0)) return 0;
+    return Math.max(0, Math.min(1, (hz.rainDur - hz.rainT) / 1.0, hz.rainT / 1.5));
+  }
+  var rainK = 0; // the rain level of the world being stepped (set by stepPlayers)
+  function wetMu(P) { return rainK > 0 ? P.mu * (1 - RAIN_MU * rainK) : P.mu; }
+  function wetRoll(P) { return rainK > 0 ? P.ballRoll * (1 - RAIN_ROLL * rainK) : P.ballRoll; }
   // how strongly the tornado grabs something at (x, y): 0..1
   function torPull(hz, x, y) {
     if (!(hz.torT > 0) || y < TOR_TOP - 260) return 0;
@@ -656,6 +697,7 @@
     return out;
   }
   function startQuake(w, dur) { w.hz.quakeT = w.hz.quakeDur = dur; }
+  function startRain(w, dur) { w.hz.rainT = w.hz.rainDur = dur; }
   function startTornado(w, x, dur) { var hz = w.hz; hz.torT = hz.torDur = dur; hz.torX0 = hz.torX = x; }
   // a lightning bolt coming down at x hits the highest thing in its path: a ball, a player or the ground
   function strike(w, x) {
@@ -686,6 +728,12 @@
     return hit;
   }
 
+  // (v4.6) tiring standing still: how long the button has been up, how far down he is (0-1 of CROUCH_D)
+  function idleTire(p, press, dt) {
+    p.idleT = press ? 0 : p.idleT + dt;
+    var k = Math.max(0, Math.min(1, (p.idleT - IDLE_T) / IDLE_SINK));
+    p.crouch = k * k * (3 - 2 * k); // (a press: 0 at once)
+  }
   // press: the button is down
   function control(w, p, press, P, dt) {
     var f = p.f;
@@ -694,17 +742,18 @@
     if (p.popT > 0) p.popT -= dt;
     if (p.riseT > 0) p.riseT -= dt;
     p.holdT = press ? p.holdT + dt : 0;
+    if (w.arena.map.tire === true) idleTire(p, press, dt);
     var edge = press && !p.prev;
     var act = press && p.holdT < HOLD_MAX; // the press counts (kick, jump, turning in the air)
     // every press jumps: at once if he can (on something, or off it less than JUMP_GRACE s), else as soon as he can
-    // within JUMP_KEEP s (pressed a moment before landing, or just after a jump)
-    if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0) p.jumpKeep -= dt;
+    // within JUMP_KEEP s (pressed a moment before landing, or just after a jump). (v4.6: never in the air - a press
+    // during the little hop of a fallen player getting up by himself waits for him to land, however long that takes,
+    // and jumps then; it used to jump at once, in mid-air)
+    if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0 && !(p.upHop && !touching)) p.jumpKeep -= dt;
     if (touching) p.upHop = false;
     // the leg swings first and the hop follows a moment later, so the foot can
     // sweep a ball lying at the player's feet before the body leaves the ground
-    // (v4.3: also during the little hop of a fallen player getting up by himself - it is no jump of his: a press then
-    // jumps, it used to do nothing but turn him over)
-    if (p.jumpKeep > 0 && (p.cT < JUMP_GRACE || p.upHop) && p.jumpCd <= 0 && p.jumpT <= 0) {
+    if (p.jumpKeep > 0 && p.cT < JUMP_GRACE && p.jumpCd <= 0 && p.jumpT <= 0) {
       p.jumpKeep = 0;
       if (P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
     }
@@ -716,7 +765,7 @@
     p.prev = press; p.press = act;
     // a held leg tires after HOLD_TIRE s: it trembles and sinks, and is back down at HOLD_MAX s
     var tire = act && p.holdT > HOLD_TIRE ? Math.min(1, (p.holdT - HOLD_TIRE) / (HOLD_MAX - HOLD_TIRE)) : 0;
-    var rest = p.arm ? ARM_REST : LEG_REST, up = p.arm ? ARM_UP : LEG_KICK;
+    var rest = p.arm ? armRest(w, p) : LEG_REST, up = p.arm ? ARM_UP : LEG_KICK;
     var tgt = act ? up - (up - rest) * tire * tire * (3 - 2 * tire) + LEG_SHAKE * tire * Math.sin(w.time * 45) : rest;
     var lw = (tgt - p.leg) * 30, ls = P.legSpd;
     if (lw > ls) lw = ls; else if (lw < -ls) lw = -ls;
@@ -734,10 +783,12 @@
       var rfx = p.sx[0] - p.x, rfy = p.sy[0] + p.rad[0] - p.y;
       p.w += dw; p.vx += dw * rfy; p.vy -= dw * rfx;
       // the planted foot grips the ground; on slippery maps it keeps the speed it landed with
-      if (p.air) { p.slide = P.mu < 0.5 ? p.vx : 0; p.air = false; }
+      // (v4.6: in the rain too, for a shorter while)
+      var wmu = wetMu(P);
+      if (p.air) { p.slide = wmu < 0.5 ? p.vx : 0; p.air = false; }
       var vfx = p.vx - p.w * rfy - p.slide;
       p.vx -= vfx * Math.min(1, 25 * dt * Math.max(P.mu, 0.6));
-      p.slide -= p.slide * 0.9 * dt;
+      p.slide -= p.slide * (P.mu < 0.5 ? 0.9 : RAIN_SLIDE_DECAY) * dt;
       p.downT = 0;
       if (Math.abs(p.a) < 0.35) p.riseT = 0; // back on the feet (a foot dragging during the hop doesn't count)
     } else if (touching) {
@@ -809,7 +860,7 @@
   var nearK = [];
   var tmpG = [0, 0];
   function playerStatic(A, p, craters) {
-    var P = A.P, mu = P.mu, segs = A.segs, j, k, q, s, reach = 115 * p.sc, nn = 0, px = p.x, py = p.y;
+    var P = A.P, mu = wetMu(P), segs = A.segs, j, k, q, s, reach = 115 * p.sc, nn = 0, px = p.x, py = p.y;
     for (k = 0; k < segs.length; k++) {
       s = segs[k];
       if (s.pl === false || px < s.bx0 - reach || px > s.bx1 + reach || py < s.by0 - reach || py > s.by1 + reach) continue;
@@ -954,7 +1005,9 @@
           A.vx -= jn * cnx * A.invM; A.vy -= jn * cny * A.invM; A.w -= rna * jn * A.invI;
           B.vx += jn * cnx * B.invM; B.vy += jn * cny * B.invM; B.w += rnb * jn * B.invI;
         }
-        if (onA) A.cT = 0; else if (onB) B.cT = 0;
+        // standing on another player: something to jump off - (v4.6) only if that one stands on the ground himself
+        // (two players in the air, one landing on the other, used to give the one on top a jump in mid-air)
+        if (onA) { if (B.gT < 0.07) A.cT = 0; } else if (onB) { if (A.gT < 0.07) B.cT = 0; }
       }
       var over = deepest - PP_SLOP;
       if (over > 0) {
@@ -1031,7 +1084,7 @@
       if (ev && -vn > 120) ev.push({ t: 'bounce', x: b.x + rx, y: gy, v: -vn });
       b.touchGround = true;
       if (first) {
-        b.vx -= b.vx * P.ballRoll * DT; b.spin -= b.spin * Math.min(1, SHAPE_SETTLE * DT);
+        b.vx -= b.vx * wetRoll(P) * DT; b.spin -= b.spin * Math.min(1, SHAPE_SETTLE * DT);
         // nearly still on the ground: it comes to lie flat on a side (no endless little rocking)
         if (Math.abs(b.spin) < 1.5 && Math.abs(b.vx) < 40 && Math.abs(b.vy) < 40) {
           var st = 2 * Math.PI / P.shapeN, off = b.ang - Math.round(b.ang / st) * st;
@@ -1089,7 +1142,7 @@
           b.vx -= (1 + e) * vn * gnx; b.vy -= (1 + e) * vn * gny;
         }
         b.touchGround = true;
-        if (first) { b.vx -= b.vx * P.ballRoll * DT; if (!P.oval) b.spin = b.vx / R; }
+        if (first) { b.vx -= b.vx * wetRoll(P) * DT; if (!P.oval) b.spin = b.vx / R; }
       }
     } else if (b.y + R > GROUND) {
       b.y = GROUND - R;
@@ -1102,7 +1155,7 @@
       }
       b.touchGround = true;
       if (first) {
-        b.vx -= b.vx * P.ballRoll * DT;
+        b.vx -= b.vx * wetRoll(P) * DT;
         if (!P.oval) b.spin = b.vx / R;
       }
     }
@@ -1174,7 +1227,7 @@
       // a swinging leg (or the feet of a player taking off) gets a slightly bigger reach
       // so balls lying near the feet are caught
       var lower = j < 2 || (j >= NB && !p.arm);
-      var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? POP_REACH : 0);
+      var reach = kicking && j >= NB ? KICK_REACH : (popping && lower ? (p.arm && b.y > GROUND - LOW_BALL_H * p.sc ? POP_REACH_ARM : POP_REACH) : 0);
       var nx = b.x - p.sx[j], ny = b.y - p.sy[j], rr = Rm + p.rad[j] + reach;
       var d2 = nx * nx + ny * ny;
       if (d2 >= rr * rr || d2 < 1e-9) continue;
@@ -1395,6 +1448,8 @@
     var balls = w.balls, nb = balls.length, hz = w.hz;
     w.time += dt;
     if (hz.quakeT > 0) hz.quakeT -= dt;
+    if (hz.rainT > 0) hz.rainT -= dt;
+    rainK = rainLevel(hz);
     if (hz.torT > 0) { hz.torT -= dt; hz.torX = hz.torX0 + 90 * Math.sin((hz.torDur - hz.torT) * 1.1); }
     for (i = hz.craters.length - 1; i >= 0; i--) { hz.craters[i].t -= dt; if (hz.craters[i].t <= 0) hz.craters.splice(i, 1); }
     var qk = quakeLevel(hz);
@@ -1474,8 +1529,7 @@
       if (qk > 0 && b.touchGround && rand(w) < qk * 0.03) b.vy -= 120 + 220 * rand(w); // the shaking ground makes the ball hop
       if (outOfPlay(A, b)) b.outT += dt; else b.outT = 0;
       if (A.type !== 'bomb' && b.vx * b.vx + b.vy * b.vy < STILL_SPEED * STILL_SPEED) b.stillT += dt; else b.stillT = 0;
-      if (A.type === 'hoop' && b.outT > INBOUND_T) inbound(w, b);
-      else if (b.outT > OUT_TIME || b.stillT > STILL_TIME || !(Math.abs(b.x) < 1e6 && Math.abs(b.y) < 1e6)) {
+      if (b.outT > OUT_TIME || b.stillT > STILL_TIME || !(Math.abs(b.x) < 1e6 && Math.abs(b.y) < 1e6)) {
         var rx = W / 2 + (nb > 1 ? (bi === 0 ? -1 : 1) * twoBallGap(A) : 0);
         placeBall(b, rx, 150);
         if (w.events) w.events.push({ t: 'respawn', x: rx, y: 150 });
@@ -1501,19 +1555,6 @@
     else if (A.type === 'posts') edge = A.postX;
     else return false;
     return b.x < edge || b.x > W - edge;
-  }
-  // (v4.4) basketball: the ball went out behind a backboard - the side that did not touch it last (nobody: the side
-  // defending that end) gets it, dropped just in front of its player nearest to that end
-  function inbound(w, b) {
-    var A = w.arena, left = b.x < W / 2, team = b.lastTeam >= 0 ? 1 - b.lastTeam : (left ? 0 : 1), best = null, bd = Infinity, i;
-    for (i = 0; i < 4; i++) {
-      var p = w.players[i], d = Math.abs(p.x - (left ? 0 : W));
-      if (p.active && p.team === team && d < bd) { bd = d; best = p; }
-    }
-    var lo = A.boardX + 60 + A.P.ballR, hi = W - lo, x = best ? best.x + best.f * 45 : (left ? lo + 200 : hi - 200);
-    x = Math.max(lo, Math.min(hi, x));
-    placeBall(b, x, GROUND - INBOUND_UP);
-    if (w.events) w.events.push({ t: 'inbound', x: x, y: GROUND - INBOUND_UP, team: team, id: best ? best.id : -1 });
   }
   // a basket from beyond the far line (the scoring side touched the ball last, out there): 2 points
   function farShot(A, b, team) {
@@ -1558,7 +1599,7 @@
     d.x = s.x; d.y = s.y; d.vx = s.vx; d.vy = s.vy; d.a = s.a; d.w = s.w;
     d.leg = s.leg; d.legW = s.legW; d.phase = s.phase; d.prev = s.prev; d.press = s.press;
     d.gT = s.gT; d.cT = s.cT; d.jumpCd = s.jumpCd; d.jumpT = s.jumpT; d.jumpKeep = s.jumpKeep; d.popT = s.popT; d.downT = s.downT; d.riseT = s.riseT; d.upHop = s.upHop; d.air = s.air; d.slide = s.slide;
-    d.holdT = s.holdT;
+    d.holdT = s.holdT; d.idleT = s.idleT; d.crouch = s.crouch;
     d.active = s.active; d.role = s.role; d.baseSc = s.baseSc;
     if (d.sc !== s.sc || d.arm !== s.arm) { d.arm = s.arm; setScale(d, s.sc); }
   }
@@ -1585,7 +1626,7 @@
     d.itemT = s.itemT; d.bombT = s.bombT;
     for (i = 0; i < 6; i++) { d.stick[i] = s.stick ? s.stick[i] : 0; d.side[i] = s.side ? s.side[i] : 0; }
     var h = d.hz, k = s.hz;
-    h.quakeT = k.quakeT; h.quakeDur = k.quakeDur; h.torT = k.torT; h.torDur = k.torDur; h.torX0 = k.torX0; h.torX = k.torX;
+    h.quakeT = k.quakeT; h.quakeDur = k.quakeDur; h.rainT = k.rainT || 0; h.rainDur = k.rainDur || 0; h.torT = k.torT; h.torDur = k.torDur; h.torX0 = k.torX0; h.torX = k.torX;
     for (i = 0; i < 4; i++) h.stun[i] = k.stun[i];
     h.craters.length = 0;
     for (i = 0; i < k.craters.length; i++) { var c0 = k.craters[i]; h.craters.push({ x: c0.x, r: c0.r, d: c0.d, t: c0.t }); }
@@ -1807,7 +1848,9 @@
     for (var i = 0; i < 4; i++) {
       if (this.mine(i)) pr[i] = pressAt(cand, t);
       else if (pl[i].team === this.team) pr[i] = t < 0.1 && this.prevs[i];
-      else pr[i] = oppModel === 0 ? (t < 0.1 && this.prevs[i]) : (t >= 0.12 && t < 0.35);
+      // (v4.6: an opponent down on bent knees from standing still is taken to stay still - shots over his head are worth
+      // trying; once he presses he is up again and is expected to react as ever)
+      else pr[i] = oppModel === 0 || pl[i].crouch > 0.5 ? (t < 0.1 && this.prevs[i]) : (t >= 0.12 && t < 0.35);
     }
     return pr;
   };
@@ -1892,14 +1935,14 @@
   return {
     W: W, H: H, GROUND: GROUND, DT: DT, GOAL_MAX: GOAL_MAX, COM_H: COM_H, HIP_H: HIP_H, SHOULDER_H: SHOULDER_H,
     BODY: BODY, LEG: LEG, NB: NB, NS: NS, RAD: RAD, LEG_REST: LEG_REST, LEG_KICK: LEG_KICK, BOMB_TIME: BOMB_TIME,
-    HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX,
+    HOLD_TIRE: HOLD_TIRE, HOLD_MAX: HOLD_MAX, IDLE_T: IDLE_T, IDLE_SINK: IDLE_SINK, CROUCH_D: CROUCH_D,
     MAPS: MAPS, MAP_BY_ID: MAP_BY_ID, DEFAULT_SETTINGS: DEFAULT_SETTINGS, LEVELS: LEVELS,
     MODS: MODS, modsFor: modsFor, ITEMS: ITEMS, itemsFor: itemsFor,
     normMap: normMap, registerMap: registerMap, shareCode: shareCode, readCode: readCode, unregisterMap: unregisterMap, placeObjs: placeObjs, boxSeg: boxSeg, LIMITS: LIMITS, OBJ_LIMITS: OBJ_LIMITS,
     CUSTOM_TYPES: CUSTOM_TYPES, BALL_LOOKS: BALL_LOOKS, DECOS: DECOS, SKY_DECOS: SKY_DECOS, GEARS: GEARS, OBJ_KINDS: OBJ_KINDS, OBJ_MOVES: OBJ_MOVES, MAX_OBJS: MAX_OBJS, TYPE_DIMS: TYPE_DIMS,
     TOR_R: TOR_R, TOR_TOP: TOR_TOP, STUN_TIME: STUN_TIME, CRATER_TIME: CRATER_TIME, STILL_TIME: STILL_TIME, OUT_TIME: OUT_TIME,
-    startQuake: startQuake, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
-    groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle, isDunk: isDunk, farShot: farShot, INBOUND_T: INBOUND_T,
+    startQuake: startQuake, startRain: startRain, rainLevel: rainLevel, startTornado: startTornado, strike: strike, quakeLevel: quakeLevel, torPull: torPull,
+    groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle, isDunk: isDunk, farShot: farShot,
     ARM_H: ARM_H, ARM: ARM, ARM_REST: ARM_REST, ARM_UP: ARM_UP,
     buildArena: buildArena, twoBallGap: twoBallGap, createWorld: createWorld, resetRound: resetRound, step: step, stepPlayers: stepPlayers,
     shapes: shapes, setScale: setScale, copyWorld: copyWorld, emptyWorld: emptyWorld, ballFuture: ballFuture, ballNear: ballNear, scoreGap: scoreGap,

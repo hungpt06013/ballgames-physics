@@ -17,6 +17,7 @@
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
     fog: { name: 'Sương mù', icon: '🌫️', every: [5, 10], dur: 6 },
+    rain: { name: 'Mưa', icon: '🌧️', every: [8, 15], dur: 12 }, // (v4.6: the pitch gets slippery, the ball rolls on)
     quake: { name: 'Động đất', icon: '🏚️', every: [8, 15], dur: 10 },
     lightning: { name: 'Sấm sét', icon: '⚡', every: [8, 15], dur: 1.4 },
     tornado: { name: 'Lốc xoáy', icon: '🌪️', every: [8, 15], dur: 6 }
@@ -51,6 +52,8 @@
   function keepKnown(list, ids) { list = (list || []).filter(function (k) { return ids.indexOf(k) >= 0; }); return list.length ? list : ids.slice(); }
   // (lists saved before v4.3 had no "Bình thường": it is ticked, as the game played then)
   if (!prefs.normalV) { [prefs.modList, prefs.itemList, prefs.wxList].forEach(function (l) { if (Array.isArray(l) && l.indexOf(NORMAL) < 0) l.unshift(NORMAL); }); prefs.normalV = 1; }
+  // (v4.6: rain is new - ticked for everybody once, like the weather they already had)
+  if (!prefs.rainV) { if (Array.isArray(prefs.wxList) && prefs.wxList.indexOf('rain') < 0) prefs.wxList.push('rain'); prefs.rainV = 1; }
   prefs.modList = keepKnown(prefs.modList, [NORMAL].concat(MOD_IDS)); prefs.itemList = keepKnown(prefs.itemList, [NORMAL].concat(ITEM_IDS)); prefs.wxList = keepKnown(prefs.wxList, [NORMAL].concat(WX_IDS));
   // prefs.maps: the sports ticked in the match setup (sports removed in later versions are dropped)
   prefs.maps = (prefs.maps || []).filter(function (id) { return E.MAP_BY_ID[id]; });
@@ -218,6 +221,7 @@
       else if (!e.repeat && !G.hlp.exporting) {
         if (e.code === 'ArrowLeft' || e.code === 'PageUp') hlPrev();
         else if (e.code === 'ArrowRight' || e.code === 'PageDown' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') hlNext();
+        else if (e.code === 'KeyR') hlAgain(); // (v4.6)
       }
       return;
     }
@@ -414,6 +418,7 @@
     $('tgDark').classList.toggle('on', isDark());
     $('tgAskDress').classList.toggle('on', prefs.askDress);
     $('tgSkinFx').classList.toggle('on', prefs.skinFx !== false);
+    buildMusic();
     buildOwnSounds();
     buildHLSettings();
   }
@@ -501,7 +506,119 @@
     });
     inp.click();
   }
-  Snd.ownReady.then(function () { if (G.screen === 'settings') buildOwnSounds(); });
+  Snd.ownReady.then(function () { if (G.screen === 'settings') { buildMusic(); buildOwnSounds(); } });
+
+  // ---------- (v4.6) background music (⚙️ Cài đặt): for each sport the game's music of its kind (by default), another of
+  // the game's four, music of one's own (an uploaded file, looped) or none; a change is for that sport only or for all ----------
+  var MUSIC_STYLES = [['sport', '🏟️ Sân vận động'], ['beach', '🏖️ Bãi biển'], ['space', '🚀 Không gian'], ['arena', '⚔️ Đấu trường']];
+  if (!prefs.musicFor || typeof prefs.musicFor !== 'object') prefs.musicFor = {};
+  // what Snd.setStyle gets for a sport: the choice made for it, else the sport itself (the music of its kind)
+  // (def: the sport's definition where this device may not have it - a custom sport of the host of an online match)
+  function musicFor(id, def) {
+    var c = prefs.musicFor[id];
+    if (c && /^own:/.test(c) && !Snd.tracks[c.slice(4)]) c = null; // (its file is gone)
+    if (c) return c;
+    var m = E.MAP_BY_ID[id] || def;
+    return (m && m.music) || id;
+  }
+  function styleName(st) { for (var i = 0; i < MUSIC_STYLES.length; i++) if (MUSIC_STYLES[i][0] === st) return MUSIC_STYLES[i][1]; return st; }
+  function musicLabel(c, id) {
+    if (!c) return styleName(Snd.defaultStyle((E.MAP_BY_ID[id] && E.MAP_BY_ID[id].music) || id)) + ' (mặc định)';
+    if (c === 'off') return '🔇 Tắt nhạc';
+    if (/^style:/.test(c)) return styleName(c.slice(6));
+    var tr = Snd.tracks[c.slice(4)];
+    return tr ? '🎵 ' + tr.title + ' · ' + fmtClock(tr.dur) : styleName('sport');
+  }
+  function buildMusic() {
+    var box = $('musicList');
+    if (!box) return;
+    box.innerHTML = '';
+    var tracks = Object.keys(Snd.tracks);
+    allMapIds().forEach(function (id) {
+      var m = mapInfo(id), c = prefs.musicFor[id] || '', row = el('div', 'own');
+      if (/^own:/.test(c) && !Snd.tracks[c.slice(4)]) c = '';
+      var lab = el('div', 'oname', m.icon + ' ' + m.name);
+      lab.appendChild(el('small', '', musicLabel(c, id)));
+      row.appendChild(lab);
+      var sel = el('select', 'chip');
+      sel.setAttribute('aria-label', 'Nhạc nền ' + m.name);
+      var opt = function (v, txt) { var o = el('option', '', txt); o.value = v; sel.appendChild(o); };
+      opt('', 'Mặc định: ' + styleName(Snd.defaultStyle((E.MAP_BY_ID[id] && E.MAP_BY_ID[id].music) || id)));
+      MUSIC_STYLES.forEach(function (s) { opt('style:' + s[0], s[1]); });
+      tracks.forEach(function (t) { opt('own:' + t, '🎵 ' + Snd.tracks[t].title); });
+      opt('new', '📁 Tải nhạc của bạn lên…');
+      opt('off', '🔇 Tắt nhạc');
+      sel.value = c;
+      sel.addEventListener('change', function () {
+        var v = sel.value;
+        sel.value = c; // (shown again as it is until the change is made)
+        if (v === 'new') musicUpload(id); else musicChoose(id, v);
+      });
+      row.appendChild(sel);
+      var pv = el('button', 'chip', '▶'); pv.setAttribute('aria-label', 'Nghe thử nhạc nền ' + m.name);
+      pv.addEventListener('click', function () { musicPreview(musicFor(id)); });
+      row.appendChild(pv);
+      if (prefs.musicFor[id]) {
+        var rs = el('button', 'chip', '↺ Mặc định');
+        rs.addEventListener('click', function () { Snd.click(); delete prefs.musicFor[id]; musicSaved(); toast('Đã dùng lại nhạc mặc định cho ' + m.name); });
+        row.appendChild(rs);
+      }
+      box.appendChild(row);
+    });
+  }
+  // a choice made for sport `id` (v: '' for the default): for that sport only, or for every sport?
+  function musicChoose(id, v) {
+    var m = mapInfo(id), what = v ? musicLabel(v, id) : 'nhạc mặc định của từng môn';
+    return dialog('🎵 Đổi nhạc nền', 'Dùng ' + what + ' cho:', [['Chỉ môn này (' + m.icon + ' ' + m.name + ')', 'one', 'green'], ['Cho mọi môn', 'all', 'green'], ['Huỷ', null]], null).then(function (k) {
+      if (!k) { buildMusic(); return false; }
+      (k === 'all' ? allMapIds() : [id]).forEach(function (x) { if (v) prefs.musicFor[x] = v; else delete prefs.musicFor[x]; });
+      musicSaved();
+      if (v && v !== 'off') musicPreview(musicFor(id));
+      toast('🎵 Đã đổi nhạc nền ' + (k === 'all' ? 'cho mọi môn' : 'cho ' + m.name));
+      return true;
+    });
+  }
+  // saved; files no sport uses any more are deleted
+  function musicSaved() {
+    savePrefs();
+    var used = {};
+    for (var k in prefs.musicFor) { var c = prefs.musicFor[k]; if (/^own:/.test(c)) used[c.slice(4)] = true; }
+    Object.keys(Snd.tracks).forEach(function (t) { if (!used[t]) Snd.musicDel(t); });
+    if (G.screen === 'settings') buildMusic();
+  }
+  function musicUpload(id) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'audio/*';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (f.size > Snd.MUSIC_MAX_MB * 1048576) { toast('⚠️ Tệp quá lớn (tối đa ' + Snd.MUSIC_MAX_MB + ' MB)'); return; }
+      toast('⏳ Đang đọc tệp nhạc…');
+      Snd.musicAdd(f).then(function (t) {
+        return musicChoose(id, 'own:' + t).then(function (ok) { if (!ok) musicSaved(); }); // (not used after all: not kept)
+      }, function (e) {
+        var why = e && e.message;
+        toast(why === 'long' ? '⚠️ Bản nhạc dài quá (tối đa 3 phút)' : (why === 'big' ? '⚠️ Tệp quá lớn (tối đa ' + Snd.MUSIC_MAX_MB + ' MB)' : '⚠️ Không đọc được tệp nhạc này'));
+      });
+    });
+    inp.click();
+  }
+  // ▶: about 10 seconds of a sport's music in the settings (even with the music turned off), then the menu's again
+  var musicPv = null;
+  function musicPreview(x) {
+    Snd.init();
+    musicPreviewEnd();
+    musicPv = { t: setTimeout(musicPreviewEnd, 10000), was: Snd.musicOn };
+    if (!Snd.musicOn) Snd.setMusic(true);
+    Snd.setStyle(x);
+  }
+  function musicPreviewEnd() {
+    if (!musicPv) return;
+    clearTimeout(musicPv.t);
+    var was = musicPv.was; musicPv = null;
+    if (G.state === 'menu') Snd.setStyle('menu');
+    if (!was) Snd.setMusic(false);
+  }
   // --- shop ---
   var shopTab = 'hat', shopSlot = 0;
   function buildShop() {
@@ -853,6 +970,7 @@
   }
   function startMatch(cfg) {
     Snd.init();
+    musicPreviewEnd(); // (v4.6: a sport's music being tried out in the settings)
     // (a caller giving one level for all bots and no level per slot: every bot at that level)
     var one = cfg && cfg.level && !cfg.levels && !cfg.levels2 ? [cfg.level, cfg.level, cfg.level, cfg.level] : null;
     if (one) cfg = Object.assign({ levels: one, levels2: one.slice(0, 2) }, cfg);
@@ -860,7 +978,7 @@
       items: prefs.items, itemList: prefs.itemList.slice(), weather: prefs.weather, wxList: prefs.wxList.slice(), bombTime: prefs.bombTime,
       beginner: prefs.beginner, slots: prefs.slots.slice(), levels: prefs.slotLv.slice(), slots2: prefs.slots2.slice(), levels2: prefs.slotLv2.slice(),
       side: prefs.side }, cfg);
-    G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.derbyNames = cfg.mode === '2p' ? derbyNamesFor(cfg) : null; // (v4.5: a derby's two names) G.round = 0; G.earned = 0; G.golden = false;
+    G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.derbyNames = cfg.mode === '2p' ? derbyNamesFor(cfg) : null; G.round = 0; G.earned = 0; G.golden = false; // (v4.5: a derby's two names; v4.6: the rest of this line had slipped into that comment - a new match counted its rounds on from the last one)
     G.matchT = 0; G.goalsLog = []; G.playedMaps = []; G.hlm = { clips: [], singles: [], misses: [] }; G.lastHL = null; G.ps = newStats(); G.ts = newTeamStats();
     G.score = is4(cfg.mode) ? [0, 0, 0, 0] : [0, 0];
     G.target = cfg.fmt[0] === 'p' ? +cfg.fmt.slice(1) : 0;
@@ -906,7 +1024,7 @@
     // a tap's minimum hold is measured in world time, which restarts with every round
     for (var i = 0; i < 4; i++) { G.hold[i] = 0; latch[i] = false; }
     G.rec = new Recorder();
-    Snd.setStyle(E.MAP_BY_ID[id].music || id); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd);
+    Snd.setStyle(musicFor(id)); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd); // (v4.6: the music chosen for it)
     G.view = null;
     if (G.net && G.net.host && G.net.sess) netRound(id, mods);
   }
@@ -1583,7 +1701,7 @@
     G.modName = cleanText(info.modName); G.trails = [[], []]; G.roundT = 0;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
     var mm = n.mirW.arena.map;
-    Snd.setStyle(mm.music || mm.id); Snd.setCrowd(!!mm.crowd);
+    Snd.setStyle(musicFor(mm.id, mm)); Snd.setCrowd(!!mm.crowd);
     G.fade = 1; G.fadeDir = -1;
   }
   function netGuestStatus(m) {
@@ -1773,7 +1891,7 @@
     f[o++] = w.time;
     for (i = 0; i < 4; i++) {
       p = w.players[i];
-      f[o++] = p.x; f[o++] = p.y; f[o++] = p.a; f[o++] = p.leg; f[o++] = p.press ? 1 : 0; f[o++] = p.sc; f[o++] = p.cT; f[o++] = hz.stun[i];
+      f[o++] = p.x; f[o++] = p.y; f[o++] = p.a; f[o++] = p.leg; f[o++] = (p.press ? 1 : 0) + (p.crouch > 0 ? 4 + 2 * Math.round(p.crouch * 20) : 0); f[o++] = p.sc; f[o++] = p.cT; f[o++] = hz.stun[i];
     }
     for (i = 0; i < 2; i++) {
       b = w.balls[i] || w.balls[0];
@@ -1788,7 +1906,8 @@
     f[o++] = hz.quakeT; f[o++] = hz.quakeDur; f[o++] = hz.torT; f[o++] = hz.torDur; f[o++] = hz.torX;
     for (i = 0; i < 3; i++) { var c = hz.craters[i]; f[o++] = c ? c.x : 0; f[o++] = c ? c.r : 0; f[o++] = c ? c.d : 0; f[o++] = c ? c.t : 0; }
     f[o++] = v.fog; f[o++] = v.bolt ? v.bolt.x : 0; f[o++] = v.bolt ? v.bolt.y : 0; f[o++] = v.bolt ? v.bolt.age : -1;
-    f[o++] = v.warn ? v.warn.x : -1; f[o++] = v.zap; f[o++] = v.zapBall === undefined ? -1 : v.zapBall; f[o++] = v.bombGone ? 1 : 0;
+    f[o++] = v.warn ? v.warn.x : -1; f[o++] = v.zap; f[o++] = v.zapBall === undefined ? -1 : v.zapBall;
+    f[o++] = (v.bombGone ? 1 : 0) + 2 * Math.round(E.rainLevel(hz) * 10); // (v4.6: + 2 x tenths of rain)
     f[o++] = w.ball.lastBy[0]; f[o++] = w.ball.lastBy[1];
     this.clk[this.n % RB] = G.clock;
     for (i = 0; i < w.events.length; i++) {
@@ -1808,6 +1927,7 @@
       p = w.players[i];
       p.x = f[o++]; p.y = f[o++]; p.a = f[o++]; p.leg = f[o++];
       var pv = Math.round(f[o++]); p.press = pv % 2 === 1; // (button down: 1; highlights of v3.3-3.5 add 2 for a drowsy player)
+      p.crouch = pv >= 4 ? Math.floor((pv - 4) / 2) / 20 : 0; // (v4.6: 4 + 2 x twentieths down on bent knees)
       var sc = f[o++]; if (p.sc !== sc) E.setScale(p, sc);
       p.cT = f[o++]; hz.stun[i] = f[o++];
       E.shapes(p);
@@ -1831,7 +1951,8 @@
     var bx = f[o++], by = f[o++], ba = f[o++];
     v.bolt = ba >= 0 ? { x: bx, y: by, age: ba } : null;
     var wxX = f[o++]; v.warn = wxX >= 0 ? { x: wxX } : null;
-    v.zap = f[o++]; v.zapBall = f[o++]; v.bombGone = f[o++] > 0;
+    v.zap = f[o++]; v.zapBall = f[o++];
+    var bgv = Math.round(f[o++]); v.bombGone = bgv % 2 === 1; v.rain = Math.floor(bgv / 2) / 10;
     w.ball.lastBy[0] = f[o++]; w.ball.lastBy[1] = f[o++];
   }
   // remember the goal frame and the moment the scoring side last touched the ball (for an own goal that is
@@ -1913,6 +2034,7 @@
     wx.active[id] = WX[id].dur;
     netEdited();
     if (id === 'quake') { E.startQuake(w, WX.quake.dur); Snd.rumble(); wx.rumbleT = 1.4; w.events.push({ t: 'rumble' }); }
+    else if (id === 'rain') E.startRain(w, WX.rain.dur);
     else if (id === 'tornado') { E.startTornado(w, Math.floor(Math.random() * 4) * W / 4 + W / 8, WX.tornado.dur); Snd.whoosh(); w.events.push({ t: 'whoosh' }); }
     else if (id === 'lightning') {
       // aimed at the ball or a player now and then, otherwise anywhere; it hits whatever is there when it comes down
@@ -2338,6 +2460,11 @@
   function wonBack(s) { var b = G.world.balls[s.bi]; return !!b && b.touchT[1 - s.def] > s.t + 1e-6; }
   function finishHighlights() {
     if (G.hlw) {
+      // (v4.6) the match ending while a save / block was still waiting to be sure: one that already stands (someone
+      // else touched the ball since, or the attackers won it back) counts; it used to be lost if the time ran out
+      // in those last 0.25 s
+      G.hlw.cand.forEach(function (c) { if (c.other || wonBack(c)) addSave(c); });
+      G.hlw.cand = [];
       endShots(G.hlw, -1, -1);
       endFlight(G.world, G.hlw, 0); endFlight(G.world, G.hlw, 1);
       G.hlw.miss.forEach(function (m) { fileMiss(m); });
@@ -2504,11 +2631,31 @@
   }
   // 6.0 for an ordinary match. The result and the score margin weigh most (losing 1–6 ends far under 6),
   // then goals, saves, shots on target and touches; own goals cost a lot. Range 3.0–10.0.
-  function rate(st, result, margin) {
-    var d = 0.6 * st.goals + 0.4 * st.saves + 0.15 * (st.blocks || 0) + 0.08 * st.shots + 0.01 * Math.min(st.touches, 40) - 0.45 * st.own +
-      (result > 0 ? 0.6 : (result < 0 ? -1.2 : 0)) + Math.max(-1.8, Math.min(1.8, 0.3 * margin));
-    var r = d >= 0 ? 6 + 4 * Math.tanh(d / 4) : 6 + 3 * Math.tanh(d / 2.5);
+  // (v4.6) the rating no longer adds up what a player did (a long match gave everybody 9-10): it weighs
+  // - what he did per minute of the match (goals, saves, blocks, shots), levelling off for a very busy one;
+  // - his share of the match: of all its goals, and of the goals he could have stopped (saved / saved + let in);
+  // - own goals, per minute and as a share of all the goals;
+  // - the result and how clear it was: the margin against all the goals of the match (17-6 is a heavy defeat).
+  // m: { mins: match length, total: all the goals of the match, against: the goals his side let in, n: players rated }
+  // (ratings already in the history keep the number they were given)
+  function rate(st, result, margin, m) {
+    var mins = Math.max(1, m.mins), T = Math.max(4, m.total), n2 = m.n / 2, b = st.blocks || 0;
+    var per = 0.8 * Math.tanh((st.goals + 0.5 * st.saves + 0.3 * b + 0.05 * st.shots) / mins * n2 / 1.8);
+    var share = 1.5 * (st.goals * n2 - 0.45 * m.total) / T;
+    var stop = st.saves + 0.5 * b, keep = 1.5 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
+    var own = st.own * (0.75 / mins + 2.5 * n2 / T);
+    var res = (result > 0 ? 0.65 : 0) + 2 * Math.max(-1, Math.min(1, margin / T));
+    var d = per + share + keep - own + res - 0.65;
+    var r = d >= 0 ? 6 + 4 * Math.tanh(d / 3.8) : 6 + 3 * Math.tanh(d / 3.8);
     return Math.round(Math.max(3, Math.min(10, r)) * 10) / 10;
+  }
+  // the match as rate() looks at it, for player (slot) i
+  function rateMatch(i) {
+    var s = G.score, tot, against;
+    if (G.mode === 'ffa') { tot = s[0] + s[1] + s[2] + s[3]; against = tot - s[i]; }
+    else if (G.mode === 'team4') { tot = s[0] + s[2]; against = slotTeam(i) === 0 ? s[2] : s[0]; }
+    else { tot = s[0] + s[1]; against = s[1 - i]; }
+    return { mins: (G.matchT || 0) / 60, total: tot, against: against, n: G.ps.length };
   }
   // own (side's) score minus the opponent's; with 4 separate players, minus the best of the others
   function marginOf(i) {
@@ -2522,7 +2669,7 @@
     if (!G.ps) return null;
     var list = G.ps.map(function (st, i) {
       var won = G.mode === 'team4' ? slotTeam(i) === slotTeam(winner) : i === winner;
-      return { n: personName(i), g: st.goals, s: st.saves, b: st.blocks, sh: st.shots, t: st.touches, o: st.own, r: rate(st, draw ? 0 : (won ? 1 : -1), marginOf(i)), win: !draw && won };
+      return { n: personName(i), g: st.goals, s: st.saves, b: st.blocks, sh: st.shots, t: st.touches, o: st.own, r: rate(st, draw ? 0 : (won ? 1 : -1), marginOf(i), rateMatch(i)), win: !draw && won };
     });
     var mvp = 0;
     list.forEach(function (x, i) {
@@ -2634,13 +2781,15 @@
     hlCrowd(!!w.arena.map.crowd);
     hlNavRefresh();
   }
-  // the ⏮ / ⏭ buttons: the first clip goes back to its own start, the last one's ⏭ ends the highlight
+  // the ⏮ / ⏭ buttons: the first clip goes back to its own start, the last one's ⏭ ends the highlight; (v4.6) the
+  // clips in between have a third one, ↺ Xem lại, to watch that clip again
   function hlNavRefresh() {
     var h = G.hlp;
     if (!h || h.bg) return;
     var last = h.ci + 1 >= h.hl.clips.length;
     $('hlPrevBtn').textContent = h.ci > 0 ? '⏮ Pha trước' : '⏮ Xem lại';
     $('hlNextBtn').textContent = last ? 'Kết thúc ⏹' : 'Pha sau ⏭';
+    $('hlAgainBtn').classList.toggle('hidden', !(h.ci > 0 && !last));
   }
   function inSlow(c, t) { for (var i = 0; i < c.slow.length; i++) if (t >= c.slow[i][0] && t <= c.slow[i][1]) return true; return false; }
   // seconds the whole highlight takes to play (for the export's progress)
@@ -2689,6 +2838,8 @@
   function hlNext() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = null; G.fadeDir = 1; } }
   // ⏮: the clip before (the first one starts again)
   function hlPrev() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = Math.max(0, G.hlp.ci - 1); G.fadeDir = 1; } }
+  // ↺ (v4.6): this clip again from its start
+  function hlAgain() { if (G.state === 'highlight' && !G.fadeDir) { G.hlp.go = G.hlp.ci; G.fadeDir = 1; } }
   // called when the screen has faded out
   function hlAdvance() {
     var h = G.hlp, to = h.go != null ? h.go : h.ci + 1;
@@ -2712,20 +2863,7 @@
   function closeHighlight() {
     if (G.hlp && G.hlp.exporting && G.exportJob) G.exportJob.cancel(); else endHighlight();
   }
-  function clipTitle(c) {
-    var icon = mapInfo(c.map, c.def).icon + ' ';
-    if (c.kind === 'save' && c.arm) return '✋ ' + (c.mixed ? 'Chặn bóng cả hai bên ×' + c.n : (c.n > 1 ? 'Chặn bóng liên tiếp ×' + c.n : 'Chặn bóng')) + (c.name ? ' · ' + c.name : '');
-    if (c.kind === 'save') return '🧤 ' + (c.mixed ? 'Cứu thua cả hai bên ×' + c.n : (c.n > 1 ? 'Cứu thua liên tiếp ×' + c.n : 'Cứu thua')) + (c.name ? ' · ' + c.name : '');
-    if (c.kind === 'zap') return icon + '⚡ Không ai được điểm';
-    if (c.kind === 'miss') return '😱 Suýt vào' + (c.name ? ' · ' + c.name : '');
-    return icon + (c.name || '');
-  }
-  // the bottom line of a clip: what it is, with the commentary of a goal
-  function clipLine(c) {
-    if (c.kind === 'goal') return clipTitle(c) + ' · ' + (c.sub || c.word);
-    if (c.kind === 'zap') return (c.word || '⚡') + ' · Không ai được điểm';
-    return clipTitle(c);
-  }
+
   // the score at second t of a clip (the point counts once the ball is in), or null for highlights older than v2.9.4
   function hlScoreAt(c, t) {
     var gm = c.kind === 'goal' ? goalMark(c) : null;
@@ -2782,11 +2920,11 @@
     if (mvp) mw = barText(c, '🏅 MVP: ' + mvp.n + ' · ⭐ ' + fmtRating(mvp.r), right, ty, 3.2 * u, '#ffd23f', 'right');
     var side = Math.max(pad + lw, v.cw - right + mw) + 2 * u;
     drawHlScoreboard(c, u, cx, named ? HL_SCORE * u : ty, cl, h.k / HL.RATE, named ? HL_NAMES * u : 0, v.cw - 2 * side);
-    // bottom bar: slow motion, what the clip is (the moment itself while it flashes), and the ⏮ / ⏭ buttons at its
-    // right end (a video shows the game's name there)
+    // bottom bar: slow motion, the moment itself while it flashes ("CỨU THUA!", "VÀO!" - v4.6: no more line saying
+    // what the clip is under it), and the ⏮ / ↺ / ⏭ buttons at its right end (a video shows the game's name there)
     var nav = $('hlNav'), tw = h.exporting ? barText(c, 'BALLGAMES PHYSICS', v.cw - pad, by, 3.2 * u, '#ffffff', 'right') : (nav.offsetWidth || 40 * u) + u;
     if (h.speed < 0.7) barText(c, SLOW_TXT, pad, by, 3.4 * u, '#ffd23f', 'left');
-    barMiddle(c, u, by, clipLine(cl), v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
+    barMiddle(c, u, by, '', v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
   }
 
   // ---------- time up with the score level: draw, or golden goal? ----------
@@ -3607,6 +3745,7 @@
   $('exportCancel').addEventListener('click', function () { if (G.exportJob) G.exportJob.cancel(); });
   $('hlClose').addEventListener('click', function () { Snd.click(); closeHighlight(); });
   $('hlPrevBtn').addEventListener('click', function () { Snd.click(); hlPrev(); });
+  $('hlAgainBtn').addEventListener('click', function () { Snd.click(); hlAgain(); });
   $('hlNextBtn').addEventListener('click', function () { Snd.click(); hlNext(); });
 
   // ---------- simulation ----------
@@ -3938,7 +4077,7 @@
         if (e.v > 1100) { G.shake = Math.max(G.shake, 0.3); G.excite = Math.max(G.excite, 0.35); }
         break;
       case 'swish': sfx('swish', e.v); break; // the ball through the net
-      case 'inbound': sfx('whistle'); sparks(e.x, e.y, 8); break; // out behind a backboard: the other side's ball
+      case 'inbound': sfx('whistle'); sparks(e.x, e.y, 8); break; // (v4.4-v4.5 only: highlights kept from then still play it)
       case 'body': sfx('bounce', e.v * 0.6); break;
       case 'bounce': sfx('bounce', e.v); if (e.v > 380) dust(e.x, e.y, 4); break;
       case 'wall': sfx('bounce', e.v * 0.8); break;
@@ -4182,9 +4321,8 @@
     if (!w || G.demo || G.mode === 'tutorial' || G.state !== 'play') return out;
     for (var i = 0; i < w.balls.length; i++) {
       var b = w.balls[i], left = Infinity;
-      // a ball just flying over a goal for a moment is no warning; in basketball (v4.4) a ball out is thrown in from the
-      // side after a second, not dropped at the centre
-      if (b.outT > 0.25 && w.arena.type !== 'hoop') left = Math.min(left, E.OUT_TIME - b.outT);
+      // a ball just flying over a goal for a moment is no warning (v4.6: basketball too again - no more inbounds)
+      if (b.outT > 0.25) left = Math.min(left, E.OUT_TIME - b.outT);
       if (b.stillT > 0) left = Math.min(left, E.STILL_TIME - b.stillT);
       if (left <= REDROP_WARN && left > 0) out.push({ left: left, x: W / 2 + (w.balls.length > 1 ? (i === 0 ? -1 : 1) * E.twoBallGap(w.arena) : 0) });
     }
@@ -4352,7 +4490,7 @@
   function barMiddle(c, u, y, text, room) {
     var fl = G.flash;
     if (fl && fl.t < 1.7) barText(c, fl.txt, view.cw / 2, y, 4.4 * u * (0.7 + 0.3 * easeBack(Math.min(1, fl.t / 0.25))), onBlack(fl.col), 'center', room);
-    else barText(c, text, view.cw / 2, y, 4 * u, '#ffffff', 'center', room);
+    else if (text) barText(c, text, view.cw / 2, y, 4 * u, '#ffffff', 'center', room);
   }
   function drawReplayHUD(c, u, cx) {
     var v = view, pad = 3 * u;
@@ -4381,8 +4519,12 @@
     D.background(c, m, x0, x1, bottom, clock, G.excite);
     if (w && G.skinFx) skinFxBack(c, x0, x1, w);
     if (isDark()) { var top = -v.oy / v.s - 30; c.fillStyle = 'rgba(6, 12, 32, 0.38)'; c.fillRect(x0, top, x1 - x0, bottom - top); }
+    // (v4.6) rain: live from the world, in a replay or highlight from its frames
+    var rk = !w || G.demo ? 0 : (playback() ? (G.rwxv && G.rwxv.rain) || 0 : E.rainLevel(w.hz));
+    Snd.setRain(G.state === 'play' || G.state === 'scored' || G.state === 'intro' || playback() ? rk : 0);
     if (w) {
       drawWorld(c, w, dt);
+      if (rk > 0) D.rainSplash(c, rk, x0, x1, GROUND, clock);
       for (var i = 0; i < G.parts.length; i++) {
         var q = G.parts[i], k = q.life / q.max;
         c.globalAlpha = Math.min(1, k * 2);
@@ -4399,6 +4541,7 @@
     c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     if (w && !G.demo) {
       var wv = wxView();
+      D.rain(c, rk, v.cw, v.ch, clock);
       D.fog(c, wv.fog, v.cw, v.ch, clock);
       var sf = playback() ? (wv.bolt ? 0.6 * Math.max(0, 1 - wv.bolt.age / 0.35) : 0) : G.screenFlash;
       if (sf > 0) { c.fillStyle = 'rgba(255,255,240,' + Math.min(0.85, sf) + ')'; c.fillRect(0, 0, v.cw, v.ch); }
@@ -4437,6 +4580,7 @@
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
     render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
     derbyTop: function (d, side) { return derbyTop(d, side); }, // (for the tests: a derby's top 5 wins of one player)
+    rate: function (st, result, margin, m) { return rate(st, result, margin, m); }, // (for the tests: v4.6 ratings)
     // the score and the time / target the highlight shows right now
     hlInfo: function () { var h = G.hlp; return h ? { score: hlScoreAt(h.c, h.k / HL.RATE), info: hlInfoAt(h.c, h.k / HL.RATE), t: h.k / HL.RATE } : null; },
     weather: { trigger: triggerWeather, start: startPhenomenon, strike: doStrike } };

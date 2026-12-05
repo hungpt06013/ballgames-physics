@@ -1,4 +1,4 @@
-# ⚽ Ballgames Physics – v4.5
+# ⚽ Ballgames Physics – v4.6
 
 Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội chỉ **1 nút**.
 
@@ -17,16 +17,19 @@ Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội ch�
 ## 🎮 Cách chơi
 | | |
 |---|---|
-| 👆 **Bấm** | nhảy + vung chân sút – lúc nào cũng nhảy, kể cả đang nghiêng / nằm / đang tự bật dậy hay bấm sớm ngay trước khi chạm đất |
+| 👆 **Bấm** | nhảy + vung chân sút – lúc nào cũng nhảy, kể cả đang nghiêng / nằm hay bấm sớm ngay trước khi chạm đất; đang ở trên không thì chờ chạm đất mới nhảy (v4.6: không còn nhảy giữa không trung, kể cả lúc đang tự bật dậy hay đạp lên người đang bay) |
 | ✊ **Giữ khi đang bay** | lộn người – móc xe đạp |
 | ↗️ **Mẹo** | bấm lúc người nghiêng về trước để lao lên |
 | 🦵 **Giữ nút quá 5 giây** | chân mỏi, tự hạ xuống |
+| 🧍 **Bóng đá: đứng yên quá 12 giây** (mới ở v4.6) | không bấm lần nào thì cầu thủ **mỏi, từ từ khuỵu gối** trong 3 giây (thấp đi khoảng 1/4 – bóng bổng dễ bay qua đầu hơn); vẫn lắc lư và nhảy đúng hướng như cũ. **Bấm 1 lần là đứng thẳng dậy và nhảy y hệt** lúc không mỏi. Chỉ ở môn ⚽ Bóng đá thường |
 
-🏀 **Bóng rổ chơi bằng tay** (mới ở v4.4): bấm là **vung hai tay** từ dưới lên qua đầu để ném (không còn sút chân), **giữ nút** là giơ tay **chặn bóng**; ném từ **sân nhà** (bên kia vạch đứt giữa sân, có biển **+2**) mà vào là **2 điểm**; đưa bóng từ trên vành vào rổ là **ÚP RỔ!**; bóng bay ra **sau bảng rổ** thì 1 giây sau **đội kia phát bóng** ở cuối sân (không còn chờ 3 giây rồi thả giữa sân); **lưới rổ** bị bóng kéo căng rồi rung, kêu "xoạt".
+🏀 **Bóng rổ chơi bằng tay** (mới ở v4.4): bấm là **vung hai tay** từ dưới lên qua đầu để ném (không còn sút chân), **giữ nút** là giơ tay **chặn bóng**; ném từ **sân nhà** (bên kia vạch đứt giữa sân, có biển **+2**) mà vào là **2 điểm**; đưa bóng từ trên vành vào rổ là **ÚP RỔ!**; bóng bay ra **sau bảng rổ** thì đếm ngược 3 giây rồi **thả lại giữa sân** (v4.6: như trước v4.4, bỏ việc đội kia phát bóng); bóng **nằm dưới sàn** thì bấm là cầu thủ **hốt bóng từ sát đất** lên (v4.6: nhấc được bóng nằm cách tới 70 px trước mặt); **lưới rổ** bị bóng kéo căng rồi rung, kêu "xoạt".
 
 🏐 **Bóng chuyền dễ đỡ hơn** (mới ở v4.5): đầu mỗi ván **giao bóng thấp hơn** (bóng thả từ 400 px trên mặt sân, trước là 735 – đỡ chờ lâu); bóng vừa bay qua lưới sang sân mình mà **chạm lần đầu** thì **nảy lên cao hơn** (nhanh gấp 1,2 lần lúc bật lên) để đồng đội kịp chạy tới chuyền tiếp.
 
 ⚖️ **Đầu ván công bằng** (mới ở v4.5): lúc bắt đầu mỗi ván, cầu thủ bên phải đứng và **nghiêng ngược đúng như soi gương** cầu thủ bên trái (bóng thả thẳng xuống giữa sân), nên nếu 2 bên không bấm hay bấm cùng lúc thì 2 bên tới bóng đúng cùng một lúc.
+
+🎵 **Nhạc nền theo từng môn** (mới ở v4.6, ở ⚙️ Cài đặt › 🎵 Nhạc nền): mỗi môn chọn một trong 4 bản nhạc của game (🏟️ Sân vận động · 🏖️ Bãi biển · 🚀 Không gian · ⚔️ Đấu trường), **📁 nhạc của bạn** (tải lên một tệp nhạc tối đa 3 phút, 15 MB, phát lặp lại, lưu trong máy) hoặc 🔇 tắt nhạc. Đổi xong game hỏi **Chỉ môn này** hay **Cho mọi môn**; ▶ nghe thử, ↺ về nhạc mặc định của môn.
 
 🎵 **Nhạc nền tự tắt** (mới ở v4.3.2) khi tạm dừng trận, sang tab / app khác, về màn hình chính hay tắt màn hình; quay lại là chạy tiếp (đang tạm dừng thì chờ bấm ▶ Tiếp tục).
 
@@ -60,7 +63,7 @@ Menu → **🏆 DERBY** → **➕ Tạo derby mới**: đặt **tên derby**, **
 - Trong 📜 Lịch sử, trận của derby có thêm tên derby
 
 ## 👥 Chế độ
-- 🤖 Đấu bot (Dễ / Thường / Khó) · 👥 2 người · 🙋 4 người · 🤝 2 vs 2 – thỉnh thoảng bot cũng giữ nút làm **xe đạp chổng ngược** (hiếm: bot Khó khoảng 1 lần mỗi 6 phút)
+- 🤖 Đấu bot (Dễ / Thường / Khó) · 👥 2 người · 🙋 4 người · 🤝 2 vs 2 – thỉnh thoảng bot cũng giữ nút làm **xe đạp chổng ngược** (hiếm: bot Khó khoảng 1 lần mỗi 6 phút); gặp đối thủ đứng yên đã khuỵu gối thì bot thử **sút bổng qua đầu** (v4.6: bot Khó ghi bàn vào đội đứng yên trong khoảng 15–28 giây, trước có khi tới 80 giây)
 - Ở 2 người / 4 người / 2 vs 2, chạm vào ô từng người để đổi: người → bot Dễ → Thường → Khó. Mỗi bot một độ khó riêng; để tất cả là bot thì ngồi xem
 - Thắng khi đủ điểm hoặc hết giờ; hết giờ mà hoà thì chọn 🤝 hoà hay ⭐ bàn vàng
 - 🎓 Hướng dẫn 3 bước cho người mới
@@ -69,13 +72,13 @@ Menu → **🏆 DERBY** → **➕ Tạo derby mới**: đặt **tên derby**, **
 ## ✨ Trong trận (bật / tắt khi tạo trận)
 - 🎁 **Vật phẩm:** 🔥 siêu sút · 🛡️ khiên · 🧲 nam châm · ❄️ đóng băng · 🍄 phóng to
 - 🎲 **Biến thể:** 2 bóng · người khổng lồ / tí hon · sàn nhún · xà di động (hạ xuống tới ngay trên đầu người chơi, nâng lên cao hơn khung thường một chút nhưng nhảy lên vẫn cản được) · bóng siêu nảy · trọng lực thấp · quay chậm
-- ⛈️ **Thời tiết:** 🌫️ sương mù · 🏚️ động đất · ⚡ sấm sét · 🌪️ lốc xoáy
+- ⛈️ **Thời tiết:** 🌫️ sương mù · 🌧️ **mưa** (mới ở v4.6: 12 giây, sân trơn – cầu thủ tiếp đất bị trượt đi, bóng lăn xa hơn hẳn; có tiếng mưa, hạt mưa và vệt nước trên sân) · 🏚️ động đất · ⚡ sấm sét · 🌪️ lốc xoáy
 - Mỗi danh sách có thêm **😐 Bình thường** (những lúc không có gì đặc biệt): bỏ tích thì **lúc nào cũng có** – ván nào cũng có biến thể, vật phẩm rơi liên tục, thiên tai nối tiếp nhau
 
 ## 🏆 Sau trận
 - 📊 **Thống kê trận**: kiểm soát bóng · bóng ở phần sân đối phương · sút (trúng đích) · trúng cột / xà · suýt vào · phá bóng
-- Thống kê từng người: ⚽ bàn thắng · 🧤 cứu thua · 🛑 chặn bóng · 🎯 sút trúng đích · 👟 chạm bóng + 🏅 MVP
-- 🎬 Highlight (bàn thắng, cứu thua, suýt vào) – nút **⏮ Pha trước / Pha sau ⏭** (bàn phím ← →), tải về thành video MP4
+- Thống kê từng người: ⚽ bàn thắng · 🧤 cứu thua · 🛑 chặn bóng · 🎯 sút trúng đích · 👟 chạm bóng + ⭐ rating + 🏅 MVP. **Rating tính theo thời gian trận** (mới ở v4.6): tính theo việc làm được mỗi phút, phần của mình trong cả trận (bao nhiêu phần số bàn, cứu được bao nhiêu phần bóng vào khung), phản lưới, và thắng / thua đậm cỡ nào so với tổng số bàn – đá lâu không còn ai cũng 9–10 (vd. thua 6-17, ghi 4, cứu 3, phản lưới 2: khoảng 4,4; trận sát nút: quanh 6; thắng 10-1 ghi 9 bàn: khoảng 9). Rating của các trận cũ trong lịch sử giữ nguyên
+- 🎬 Highlight (bàn thắng, cứu thua, suýt vào) – nút **⏮ Pha trước / Pha sau ⏭** (bàn phím ← →), ở giữa có thêm **↺ Xem lại** pha đang xem (phím R, mới ở v4.6), tải về thành video MP4. Từ v4.6 không còn dòng chữ mô tả pha ở thanh dưới (vẫn có chữ "VÀO!" / "CỨU THUA!" lúc pha diễn ra)
 - ⭐ **Trận yêu thích** (mới ở v4.5): ở màn kết thúc bấm **☆ Thêm vào yêu thích**, hay bấm ngôi sao ở mỗi trận trong 📜 Lịch sử. Trận còn highlight thì game hỏi **có lưu luôn highlight của trận này không** – có thì highlight được **📌 giữ lại**, không bao giờ bị tự xoá (kể cả khi chọn "không giữ highlight" hay đã đủ dung lượng). Lịch sử có thêm tab **⭐ Trận yêu thích (n)**; xoá hết lịch sử thì có ô **giữ lại trận yêu thích**
 - 🎆 **Hiệu ứng ghi bàn theo quả bóng** (mới ở v4.5, bật / tắt ở ⚙️ Cài đặt, mặc định bật): 😀 mặt cười – một đống bóng bay mặt cười bay lên · 🎾 tennis – mưa bóng tennis · 🍉 dưa hấu – đội thua nổ tung thành hạt dưa đen · 🍊 cam – đội thua nổ thành nước cam (cả vũng nước cam dưới sân) · 🌈 cầu vồng – lấp lánh 7 màu ngay chỗ bóng vào · 🎱 bida số 8 – cú phá bi: 15 quả bi có số bay ra từ chỗ bóng vào · 🍩 donut – mưa donut · ❄️ tuyết – tuyết rơi và 1–2 người đội thua thành **người tuyết** · 🔥 lửa – đội thua cháy đen, bốc khói · 👁️ con mắt – đội thua bị **mắt lồi** đảo qua lại, trên trời hiện những con mắt nhìn theo bóng · 🪐 hành tinh – trời tối lại, mưa sao băng · 🪩 disco – đèn disco và khán giả nhảy cổ vũ · 🥇 vàng – đội thua **bị dát vàng** rồi nổ thành đồng xu. Hiệu ứng có cả trong highlight và video
 - 🎙️ **Âm thanh của bạn** (mới ở v4.5, ở ⚙️ Cài đặt): thay 10 tiếng của game (sút / chạm bóng, vào khung thành – cổ vũ, còi, trúng cột, nảy, nhảy, tay đập bóng, lưới rổ, nổ, còi hết giờ) bằng tiếng **ghi âm** từ micro hay **tải lên** một tệp âm thanh (tối đa 25 MB). Mỗi tiếng có **giới hạn thời gian** (vd. sút 1,5 giây, vào khung thành 4 giây): ghi âm tự dừng khi đủ, tệp dài hơn thì tự cắt bớt; khoảng lặng đầu / cuối được cắt, âm lượng được chỉnh cho đều. ▶ nghe thử, ↺ về tiếng mặc định. Tiếng của bạn được lưu trong máy, dùng cả trong video highlight
@@ -85,7 +88,7 @@ Menu → **🏆 DERBY** → **➕ Tạo derby mới**: đặt **tên derby**, **
 
 ## 🛠️ Cho người sửa game
 - Code nằm trong `www/`: `engine.js` (vật lý, bot, môn tự tạo), `game.js` (luồng game), `editor.js` (trang tự tạo môn), `draw.js` (hình), `audio.js` (âm thanh), `net.js` + `online.js` (chơi online). Mở `www/index.html` bằng Chrome là chơi được.
-- Kiểm tra: `node test/sanity2.cjs`; các bài dùng Playwright như `node test/cases.cjs`; cứu thua: `node test/sweep.cjs` (66.906 tình huống chấm lại bằng một trọng tài độc lập); thống kê trận + chặn bóng: `node test/stats.cjs` (2.505 tình huống, cũng có trọng tài độc lập); bấm là nhảy: `node test/jumpalways.cjs`; ngã 60–90° rồi bật dậy: `node test/fallflip.cjs`; bản 4.3 (highlight ⏮/⏭, khung thành, Bình thường, 2 vs 2, tự tạo môn): `node test/v43.cjs`; bản 4.3.1 (khung thành bóng khổng lồ, xà di động, mã môn, vật phẩm khi xem bot đá thử): `node test/v431.cjs`; bản 4.3.2 (khung thành bóng khổng lồ 480, nhạc nền tự tắt): `node test/v432.cjs`; bản 4.4 (bóng rổ bằng tay, +2, phát bóng, úp rổ, chân / tay ở môn tự tạo): `node test/v44.cjs`; bản 4.5 (bóng chuyền, đầu ván đối xứng, môn tự tạo không giật, trận yêu thích, derby, hiệu ứng ghi bàn, âm thanh của bạn): `node test/v45.cjs`; chơi online: `node test/netsync.cjs` (mạng giả lập) và `node test/online.cjs` (trình duyệt thật).
+- Kiểm tra: `node test/sanity2.cjs`; các bài dùng Playwright như `node test/cases.cjs`; cứu thua: `node test/sweep.cjs` (66.906 tình huống chấm lại bằng một trọng tài độc lập); thống kê trận + chặn bóng: `node test/stats.cjs` (2.505 tình huống, cũng có trọng tài độc lập); bấm là nhảy: `node test/jumpalways.cjs`; ngã 60–90° rồi bật dậy: `node test/fallflip.cjs`; bản 4.3 (highlight ⏮/⏭, khung thành, Bình thường, 2 vs 2, tự tạo môn): `node test/v43.cjs`; bản 4.3.1 (khung thành bóng khổng lồ, xà di động, mã môn, vật phẩm khi xem bot đá thử): `node test/v431.cjs`; bản 4.3.2 (khung thành bóng khổng lồ 480, nhạc nền tự tắt): `node test/v432.cjs`; bản 4.4 (bóng rổ bằng tay, +2, bóng sau bảng thả giữa sân, úp rổ, chân / tay ở môn tự tạo): `node test/v44.cjs`; bản 4.5 (bóng chuyền, đầu ván đối xứng, môn tự tạo không giật, trận yêu thích, derby, hiệu ứng ghi bàn, âm thanh của bạn): `node test/v45.cjs`; bản 4.6 (bóng dưới sàn, không nhảy giữa không trung, khuỵu gối khi đứng yên, mưa, rating, số ván, highlight ↺ Xem lại, nhạc nền): `node test/v46.cjs`; chơi online: `node test/netsync.cjs` (mạng giả lập) và `node test/online.cjs` (trình duyệt thật).
 - **APK:** GitHub tự build và ký mỗi khi đẩy code (khoá nằm trong secret `KEYSTORE_B64`, không có trong repo). Ra bản mới thì tăng `VERSION_CODE` trong `android/version.env`.
 - File HTML chơi offline: `python3 build_html.py dist/BallgamesPhysics.html`
 - Mọi luật chính xác và ghi chú kỹ thuật: [CHI_TIET.md](CHI_TIET.md)

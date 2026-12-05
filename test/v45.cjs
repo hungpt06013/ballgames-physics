@@ -65,8 +65,10 @@ const E = require('../www/engine.js');
       return out;
     };
     // the end of 30 s of a hard bot against random presses on 12 objects (moving, spinning, mirrored), with the
-    // engine before the speed-ups (the bounding boxes, the moving objects alone updated)
-    const GOLD = { soccer: '6d8c0164b9:2-0', basket: 'afd03217d8:0-0', volley: 'ecaba18bac:0-0', football: 'a6fe317fc5:1-0' };
+    // engine before the speed-ups (the bounding boxes, the moving objects alone updated). (v4.6: soccer and basket changed
+    // with the new rules - no jumps in mid-air, the ball on the floor scooped up, no inbounds; with those rules put back
+    // as in v4.5 the v4.6 engine gives the v4.5 numbers exactly: soccer '6d8c0164b9:2-0', basket 'afd03217d8:0-0')
+    const GOLD = { soccer: '0cdc98bd8e:1-0', basket: 'b09510b748:0-0', volley: 'ecaba18bac:0-0', football: 'a6fe317fc5:1-0' };
     for (const base of Object.keys(GOLD)) {
       E.registerMap(E.normMap({ id: 'c_g' + base, base, name: 'x', objs: objs(12) }).def);
       const w = E.createWorld('c_g' + base, S, 5, {}); w.events = [];

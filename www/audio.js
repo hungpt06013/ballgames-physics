@@ -113,6 +113,26 @@
         setTimeout(function () { try { c.s.stop(); } catch (e) { /* already stopped */ } }, 800);
       }
     },
+    // (v4.6) the hiss of the rain, as loud as the rain is heavy (0-1; 0 stops it)
+    setRain: function (k) {
+      if (!this.ac) return;
+      var want = k > 0.01 && this.sfxOn && !this.quiet ? k : 0;
+      if (want && !this.rain) {
+        var ac = this.ac, s = ac.createBufferSource(); s.buffer = this.noiseBuf(); s.loop = true;
+        var fl = ac.createBiquadFilter(); fl.type = 'highpass'; fl.frequency.value = 2200;
+        var g = ac.createGain(); g.gain.value = 0.0001;
+        s.connect(fl); fl.connect(g); g.connect(this.sfx); s.start();
+        this.rain = { s: s, g: g, k: 0 };
+      }
+      if (!this.rain) return;
+      if (Math.abs(want - this.rain.k) > 0.02 || (!want && this.rain.k)) {
+        this.rain.k = want; this.rain.g.gain.setTargetAtTime(Math.max(0.0001, 0.07 * want), this.ac.currentTime, 0.25);
+      }
+      if (!want) {
+        var r = this.rain; this.rain = null;
+        setTimeout(function () { try { r.s.stop(); } catch (e) { /* already stopped */ } }, 1200);
+      }
+    },
     // ---- soundtrack of a highlight video ----
     // log: [{ t, fn, args }] (sound effect fn played at t seconds) and [{ t, crowd: true / false }] (crowd noise on /
     // off); played into an offline context of `seconds`, whatever the sound settings. Resolves to an AudioBuffer
@@ -166,6 +186,7 @@
     setMusic: function (on) {
       this.musicOn = on;
       if (this.mus) this.mus.gain.setTargetAtTime(this.musLevel(), this.ac.currentTime, 0.1);
+      this.ownSync();
     },
     // The music on hold (v4.3.2), whatever the music setting says: holds[why] - 'pause' (the match paused), 'hidden'
     // (the page out of sight: another tab or app, the home screen, the screen turned off, the window minimised),
@@ -182,6 +203,7 @@
       // into a hold: silent at once (the notes already lined up for the next moment too - without a click); out of
       // it: a short fade in
       g.cancelScheduledValues(t); g.setTargetAtTime(v, t, on ? 0.012 : 0.08);
+      this.ownSync();
     },
     away: function () { return !!(this.holds.hidden || this.holds.app); },
     // The page / the app out of sight (why: 'hidden' or 'app'): the music held, and the whole audio context put to
@@ -197,10 +219,16 @@
       if (p && p.catch) p.catch(function () { /* resumed on the next touch / key instead (init) */ });
     },
     styles: STYLES, style: 'menu', step: 0, nextT: 0, bar: 0, hype: false,
-    setStyle: function (mapId) {
-      var st = mapId === 'menu' ? 'menu' : (STYLE_FOR_MAP[mapId] || 'sport');
+    // x: 'menu', a sport's id (the music of its kind), or (v4.6) a choice of the settings: 'style:<one of STYLES>',
+    // 'own:<track id>' (music of one's own, see below) or 'off'
+    setStyle: function (x) {
+      var st = x === 'menu' || x === 'off' ? x : (/^style:/.test(x) && STYLES[x.slice(6)] ? x.slice(6) :
+        (/^own:/.test(x) ? (this.tracks[x.slice(4)] ? x : 'sport') : (STYLE_FOR_MAP[x] || 'sport')));
       if (st !== this.style) { this.style = st; this.step = 0; this.bar = 0; this.mel = null; }
+      this.ownSync();
     },
+    // the game's music a sport (or a custom sport's music setting) has when nothing else was chosen for it
+    defaultStyle: function (mapId) { return STYLE_FOR_MAP[mapId] || 'sport'; },
     // the end of a timed match (or a golden goal): busier drums, the lead an octave up
     setHype: function (on) { this.hype = !!on; },
     melody: function (st) {
@@ -227,7 +255,8 @@
     },
     tick: function () {
       var ac = this.ac;
-      if (!ac || !this.musicOn || this.held() || ac.state !== 'running') { if (ac) this.nextT = ac.currentTime + 0.05; return; }
+      this.ownSync();
+      if (!ac || !this.musicOn || this.held() || ac.state !== 'running' || !STYLES[this.style]) { if (ac) this.nextT = ac.currentTime + 0.05; return; }
       var st = STYLES[this.style], spb = 60 / st.bpm / 4;
       if (!this.mel) this.mel = this.melody(st);
       if (this.nextT < ac.currentTime) this.nextT = ac.currentTime + 0.05;
@@ -412,6 +441,7 @@
     var self = this;
     return sreq('readonly', function (st) { return st.getAll(); }).then(function (list) {
       (list || []).forEach(function (x) {
+        if (x && x.name === 'music' && x.id && x.bytes) { self.tracks[x.id] = { title: x.title, dur: x.dur, type: x.type, bytes: x.bytes }; return; }
         if (!x || !OWN[x.name] || !x.pcm) return;
         var pcm = new Int16Array(x.pcm), data = new Float32Array(pcm.length);
         for (var i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32767;
@@ -419,6 +449,77 @@
       });
       return self.custom;
     }, function () { return self.custom; });
+  };
+  // ---- (v4.6) background music of one's own: a file uploaded in the settings (at most MUSIC_MAX_S seconds and
+  // MUSIC_MAX_MB MB), kept as it is (not decoded: a 3-minute song would take tens of MB), played over and over by an
+  // <audio> element through the music's own volume, in the sports it was chosen for ----
+  S.MUSIC_MAX_S = 180; S.MUSIC_MAX_MB = 15;
+  S.tracks = {}; // id -> { title, dur, type, bytes (ArrayBuffer), url }
+  var ownEl = null, ownGain = null, ownId = null, ownTry = 0;
+  S.ownSync = function () {
+    var ac = this.ac, st = this.style, id = /^own:/.test(st) ? st.slice(4) : null, tr = id && this.tracks[id];
+    var want = !!tr && this.musicOn && !this.held() && !!ac && ac.state === 'running';
+    if (want && !ownEl) {
+      ownEl = new Audio(); ownEl.loop = true; ownEl.preload = 'auto';
+      try { var src = ac.createMediaElementSource(ownEl); ownGain = ac.createGain(); ownGain.gain.value = 0.6; src.connect(ownGain); ownGain.connect(this.master); }
+      catch (e) { ownGain = null; ownEl.volume = 0.6; } // (straight out where it can't go through the context)
+    }
+    if (!ownEl) return;
+    if (want && ownId !== id) {
+      if (!tr.url) tr.url = URL.createObjectURL(new Blob([tr.bytes], { type: tr.type || 'audio/mpeg' }));
+      ownEl.src = tr.url; ownId = id; ownTry = 0;
+    }
+    if (want && ownEl.paused) {
+      var now = Date.now();
+      if (now - ownTry > 1000) { ownTry = now; var p = ownEl.play(), self = this; if (p && p.catch) p.catch(function (e) { self.ownErr = e && (e.name + ': ' + e.message); /* tried again in a second */ }); }
+    } else if (!want && !ownEl.paused) { ownEl.pause(); ownTry = 0; } // (wanted again: tried at once)
+  };
+  S.ownMusicPlaying = function () { return !!ownEl && !ownEl.paused; }; // (for the tests)
+  // how long a file plays (s), from its metadata; NaN when that can't be told
+  function fileSecs(blob) {
+    return new Promise(function (res) {
+      var a = new Audio(), url = URL.createObjectURL(blob), done = false;
+      function end(v) { if (done) return; done = true; URL.revokeObjectURL(url); a.removeAttribute('src'); res(v); }
+      a.preload = 'metadata';
+      a.onloadedmetadata = function () { end(isFinite(a.duration) ? a.duration : NaN); };
+      a.onerror = function () { end(NaN); };
+      setTimeout(function () { end(NaN); }, 8000);
+      a.src = url;
+    });
+  }
+  // file (a File) -> Promise of the new track's id; rejects with 'big', 'long' or 'bad'
+  S.musicAdd = function (file) {
+    var self = this;
+    if (!file || file.size > this.MUSIC_MAX_MB * 1048576) return Promise.reject(new Error('big'));
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(fr.result); };
+      fr.onerror = function () { rej(new Error('bad')); };
+      fr.readAsArrayBuffer(file);
+    }).then(function (bytes) {
+      var type = file.type || 'audio/mpeg';
+      return fileSecs(new Blob([bytes], { type: type })).then(function (dur) {
+        if (!(dur > 0)) {
+          // no metadata the <audio> element can read: decode it once to tell (and to know it plays at all)
+          return self.decode(bytes.slice(0)).then(function (buf) { return buf.duration; }, function () { throw new Error('bad'); });
+        }
+        return dur;
+      }).then(function (dur) {
+        if (dur > self.MUSIC_MAX_S + 0.5) throw new Error('long');
+        var id = 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+        var title = String(file.name || 'Nhạc của bạn').replace(/\.[^.]*$/, '').slice(0, 40);
+        self.tracks[id] = { title: title, dur: dur, type: type, bytes: bytes };
+        return sreq('readwrite', function (st) { return st.put({ name: 'music', id: id, title: title, dur: dur, type: type, bytes: bytes }, 'music:' + id); })
+          .then(function () { return id; }, function () { return id; }); // (not kept on this device: plays until the game is closed)
+      });
+    });
+  };
+  S.musicDel = function (id) {
+    var tr = this.tracks[id];
+    if (tr && tr.url) URL.revokeObjectURL(tr.url);
+    delete this.tracks[id];
+    if (ownId === id) { ownId = null; if (ownEl) { ownEl.pause(); ownEl.removeAttribute('src'); } }
+    return sreq('readwrite', function (st) { return st.delete('music:' + id); }).catch(function () {});
   };
   S.ownReady = S.ownLoad();
 
