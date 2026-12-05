@@ -1,6 +1,7 @@
 // v4.4: basketball played with the hands - the button swings both arms up from the hips over the head (held up: a
 // block), a basket thrown from beyond the centre line is worth 2, a ball out behind a backboard is thrown in by the
-// other side after a second, a dunk, the net stretched by the ball; custom sports pick the leg or the arms.
+// other side after a second (v4.6: no more - dropped at the centre after 3 s again), a dunk, the net stretched by the
+// ball; custom sports pick the leg or the arms.
 const { chromium } = require('playwright');
 const path = require('path');
 const E = require('../www/engine.js');
@@ -74,7 +75,7 @@ const N = require('../www/net.js');
     const bk = a.baskets + b.baskets, two = a.two + b.two;
     check('baskets: 2 points exactly when the scoring side threw it from its own half, 1 otherwise', a.twoOk + b.twoOk === two && a.oneOk + b.oneOk === bk - two && two > 0 && two < bk,
       bk + ' baskets, ' + two + ' worth 2');
-    check('inbounds happen, each one dropped still at 430 up, inside the court', a.inb + b.inb > 5 && a.inbOk + b.inbOk === a.inb + b.inb, (a.inb + b.inb) + ' inbounds');
+    check('no inbounds any more (v4.6)', a.inb + b.inb === 0, (a.inb + b.inb) + ' inbounds');
     check('no ball lost (NaN)', a.nan + b.nan === 0);
   }
 
@@ -90,7 +91,7 @@ const N = require('../www/net.js');
     check('...no far line in other sports', !E.farShot(M, { lastTeam: 1, lastX: 1500 }, 1));
   }
 
-  console.log('--- inbound ---');
+  console.log('--- out behind a backboard (v4.6: no more inbounds - dropped at the centre after 3 s, as before v4.4) ---');
   {
     const run = (side, last) => {
       const w = E.createWorld('basket', S, 5, {}), A = w.arena, b = w.balls[0];
@@ -99,17 +100,12 @@ const N = require('../www/net.js');
       E.resetRound(w, 0);
       b.x = b.prevX = x; b.y = b.prevY = E.GROUND - A.P.ballR - 1; b.vx = b.vy = 0; b.lastTeam = last;
       let t = 0, ev = null;
-      for (let i = 0; i < 300 && !ev; i++) { E.stepPlayers(w, [false, false, false, false]); t += E.DT; ev = w.events.find(e => e.t === 'inbound'); w.events.length = 0; }
-      if (!ev) return { ok: false };
-      const team = w.players.filter(p => p.team === ev.team), best = team.reduce((m, p) => (Math.abs(p.x - (side < 0 ? 0 : W)) < Math.abs(m.x - (side < 0 ? 0 : W)) ? p : m));
-      return { ok: true, t, team: ev.team, nearest: ev.id === best.id, y: b.y, x: b.x, px: best.x + best.f * 45, A };
+      for (let i = 0; i < 600 && !ev; i++) { E.stepPlayers(w, [false, false, false, false]); t += E.DT; ev = w.events.find(e => e.t === 'respawn' || e.t === 'inbound'); w.events.length = 0; }
+      return ev ? { t, kind: ev.t, x: ev.x } : null;
     };
-    const r1 = run(-1, 1), r2 = run(1, 0), r3 = run(-1, -1), r4 = run(1, -1), r5 = run(-1, 0);
-    check('behind the left board, blue touched it last: red throws it in after 1 s', r1.ok && r1.team === 0 && r1.t > E.INBOUND_T && r1.t < E.INBOUND_T + 0.05, r1.ok ? 'after ' + r1.t.toFixed(2) + ' s' : 'no inbound');
-    check('...dropped 430 up, in front of red\'s player nearest that end', r1.ok && r1.nearest && Math.abs(r1.y - (E.GROUND - 430)) < 1 && Math.abs(r1.x - Math.max(r1.A.boardX + 60 + r1.A.P.ballR, r1.px)) < 1);
-    check('behind the right board, red last: blue gets it', r2.ok && r2.team === 1 && r2.nearest);
-    check('nobody touched it: the side defending that end (left: red, right: blue)', r3.ok && r3.team === 0 && r4.ok && r4.team === 1);
-    check('red touched it last behind its own board: blue gets it', r5.ok && r5.team === 1);
+    const r = [run(-1, 1), run(1, 0), run(-1, -1)];
+    check('a ball out behind either backboard: dropped at the centre after 3 s', r.every(x => x && x.kind === 'respawn' && x.x === W / 2 && x.t > E.OUT_TIME && x.t < E.OUT_TIME + 0.05),
+      r.map(x => x ? x.kind + ' ' + x.t.toFixed(2) + ' s' : 'none').join(' / '));
   }
 
   console.log('--- the dunk ---');
@@ -189,7 +185,7 @@ const N = require('../www/net.js');
     check('...the defending side dropped it in: "VÀO RỔ NHÀ!" (not "PHẢN LƯỚI"), 1 point for the other side', r4.st === 'scored' && r4.word === 'VÀO RỔ NHÀ!' && r4.score[1] - r4.before[1] === 1, r4.word);
   }
   {
-    // a ball lying behind the board: no "dropped at the centre in 3 s" countdown, thrown in after a second
+    // a ball lying behind the board: (v4.6, as before v4.4) the "dropped at the centre in 3 s" countdown, then it is
     const r = await page.evaluate(() => {
       __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['normal', 'normal'], level: 'normal', fmt: 'p21', maps: ['basket'], mods: false, items: false, weather: false });
       __game.frozen = true;
@@ -197,13 +193,11 @@ const N = require('../www/net.js');
       const w = __game.world, A = w.arena, b = w.balls[0];
       const put = () => { b.x = b.prevX = A.boardX - 45; b.y = b.prevY = 780 - A.P.ballR - 1; b.vx = b.vy = 0; };
       put(); b.lastTeam = 1;
-      let warn = 0, t = 0;
-      for (k = 0; k < 54; k++) { __api.step(1 / 60); t += 1 / 60; if (__game.redropSec) warn++; }
-      const outT = b.outT;
-      for (k = 0; k < 20; k++) __api.step(1 / 60);
-      return { warn, outT, y: b.y, note: __game.noteT > 0 ? __game.note : '' };
+      let warn = 0, t = 0, x = -1;
+      for (k = 0; k < 200 && x < 0; k++) { __api.step(1 / 60); t += 1 / 60; if (__game.redropSec) warn++; if (Math.abs(b.x - 800) < 1 && b.y < 780 - 300) x = b.x; }
+      return { warn, t: +t.toFixed(2), x, note: __game.noteT > 0 ? __game.note : '' };
     });
-    check('basketball, ball behind the board: no countdown to the centre, a note "phát bóng" and the ball back in after a second', r.warn === 0 && r.outT > 0.8 && /phát bóng/.test(r.note) && r.y < 780 - 300, JSON.stringify(r));
+    check('basketball, ball behind the board (v4.6): the countdown to the centre again, dropped there after 3 s, no "phát bóng"', r.warn > 100 && r.x === 800 && r.t > 2.9 && r.t < 3.3 && !/phát bóng/.test(r.note), JSON.stringify(r));
     const s = await page.evaluate(() => {
       __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['normal', 'normal'], level: 'normal', fmt: 'p21', maps: ['soccer'], mods: false, items: false, weather: false });
       __game.frozen = true;

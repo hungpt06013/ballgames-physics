@@ -280,6 +280,7 @@
   .own .oname small { display: block; font-weight: 700; color: var(--muted); font-size: calc(2.7 * var(--u)); }
   .own .chip { font-size: calc(3 * var(--u)); }
   .own .chip.rec { background: #e8463c; color: #fff; }
+  .own select.chip { max-width: calc(46 * var(--u)); }
   /* (v4.5) derbies */
   .dname { font-weight: 900; font-size: calc(3.6 * var(--u)); }
   .dsec { margin-top: calc(1.2 * var(--u)); }
@@ -541,6 +542,8 @@
       <button id="tgAskDress" class="chip">👤 Hỏi đổi tên / trang phục trước trận</button>
       <button id="tgSkinFx" class="chip">✨ Hiệu ứng ghi bàn theo quả bóng</button>
     </div></div>
+    <div class="sub">🎵 Nhạc nền <small class="hint">· mỗi môn một bản nhạc · nhạc của bạn: tối đa 3 phút, 15 MB, phát lặp lại · chỉ trên máy này</small></div>
+    <div id="musicList"></div>
     <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· ghi âm hoặc tải lên tiếng của mình thay cho tiếng trong game · chỉ trên máy này</small></div>
     <div id="ownSounds"></div>
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
@@ -687,7 +690,7 @@
 </div>
 
 <button id="hlClose" class="hidden" aria-label="Đóng highlight">✖</button>
-<div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
+<div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlAgainBtn" class="hidden" aria-label="Xem lại pha này">↺ Xem lại</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
 <div id="exportBar" class="hidden"><span>⬇️ Đang tạo video <span id="exportPct">0%</span></span><button class="chip" id="exportCancel" aria-label="Huỷ tạo video">✖</button></div>
 
 <div id="dialog" class="overlay dim hidden">

@@ -30,8 +30,9 @@
   // 3: v4.2.1 (every press jumps); 4: v4.3 (getting up from 60-90°, the giant ball's taller goal, custom sports);
   // 5: v4.3.1 (the giant ball's goal 455 high, how high a moving crossbar rides, a ball's last hit by an object);
   // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds);
-  // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric)
-  var VERSION = 8;
+  // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric);
+  // 9: v4.6 (no more inbounds, the ball on the floor scooped up, no jumps in mid-air, tiring standing still, rain)
+  var VERSION = 9;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased
@@ -42,7 +43,8 @@
   var ITEM_TYPES = [''].concat(Object.keys(E.ITEMS));
   // player fields (b: true/false)
   var PF = [['x'], ['y'], ['vx'], ['vy'], ['a'], ['w'], ['leg'], ['legW'], ['phase'], ['prev', 1], ['press', 1], ['gT'], ['cT'],
-    ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc']];
+    ['jumpCd'], ['jumpT'], ['jumpKeep'], ['popT'], ['downT'], ['riseT'], ['upHop', 1], ['air', 1], ['slide'], ['holdT'], ['active', 1], ['role'], ['baseSc'],
+    ['idleT'], ['crouch']]; // (v4.6)
   var BF = [['x'], ['y'], ['vx'], ['vy'], ['ang'], ['spin'], ['outT'], ['stillT'], ['over'], ['prevX'], ['prevY'], ['touchGround', 1],
     ['lastTeam'], ['lastAng'], ['lastX'], ['lastY'], ['lastPid'], ['lastAir', 1], ['lastLeg'], ['objT']];
   function n01(v) { return v ? 1 : 0; }
@@ -65,7 +67,7 @@
     var fx = w.fx;
     o.push(fx.kick[0], fx.kick[1], fx.shield[0], fx.shield[1], fx.freeze[0], fx.freeze[1], fx.big[0], fx.big[1], fx.big[2], fx.big[3], fx.magnetT, fx.magnetId);
     var hz = w.hz;
-    o.push(hz.quakeT, hz.quakeDur, hz.torT, hz.torDur, hz.torX0, hz.torX, hz.stun[0], hz.stun[1], hz.stun[2], hz.stun[3], hz.craters.length);
+    o.push(hz.quakeT, hz.quakeDur, hz.rainT, hz.rainDur, hz.torT, hz.torDur, hz.torX0, hz.torX, hz.stun[0], hz.stun[1], hz.stun[2], hz.stun[3], hz.craters.length);
     for (k = 0; k < hz.craters.length; k++) { var c = hz.craters[k]; o.push(c.x, c.r, c.d, c.t); }
     for (k = 0; k < 6; k++) o.push(w.stick[k], w.side[k]);
     var A = w.arena; // (the moving crossbars: worked out again every step, sent for the picture)
@@ -96,7 +98,7 @@
     fx.kick[0] = a[o++]; fx.kick[1] = a[o++]; fx.shield[0] = a[o++]; fx.shield[1] = a[o++]; fx.freeze[0] = a[o++]; fx.freeze[1] = a[o++];
     fx.big[0] = a[o++]; fx.big[1] = a[o++]; fx.big[2] = a[o++]; fx.big[3] = a[o++]; fx.magnetT = a[o++]; fx.magnetId = a[o++];
     var hz = w.hz;
-    hz.quakeT = a[o++]; hz.quakeDur = a[o++]; hz.torT = a[o++]; hz.torDur = a[o++]; hz.torX0 = a[o++]; hz.torX = a[o++];
+    hz.quakeT = a[o++]; hz.quakeDur = a[o++]; hz.rainT = a[o++]; hz.rainDur = a[o++]; hz.torT = a[o++]; hz.torDur = a[o++]; hz.torX0 = a[o++]; hz.torX = a[o++];
     hz.stun[0] = a[o++]; hz.stun[1] = a[o++]; hz.stun[2] = a[o++]; hz.stun[3] = a[o++];
     var nc = a[o++]; hz.craters.length = 0;
     for (i = 0; i < nc; i++) { hz.craters.push({ x: a[o], r: a[o + 1], d: a[o + 2], t: a[o + 3] }); o += 4; }

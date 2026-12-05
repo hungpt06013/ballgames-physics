@@ -392,6 +392,30 @@
     c.fillStyle = INK; c.beginPath(); c.ellipse(5, L + 1, 12.5, 7.5, 0, 0, TAU); c.fill();
     c.restore();
   }
+  // (v4.6) a leg bent at the knee: hip at (x, y), the foot where a straight leg has it - the knee goes forward
+  function bentLeg(c, x, y) {
+    var T = 28, S = 34, ay = HIP_Y + T + S, d = Math.max(4, ay - y);
+    var a = (T * T - S * S + d * d) / (2 * d), h = Math.sqrt(Math.max(0, T * T - a * a)), kx = x + h, ky = y + a;
+    var sx = kx + (x - kx) * 0.45, sy = ky + (ay - ky) * 0.45; // where the sock starts on the shin
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = INK; c.lineWidth = 15; c.beginPath(); c.moveTo(x, y); c.lineTo(kx, ky); c.lineTo(x, ay); c.stroke();
+    c.strokeStyle = skin; c.lineWidth = 9; c.beginPath(); c.moveTo(x, y); c.lineTo(kx, ky); c.lineTo(sx, sy); c.stroke();
+    c.strokeStyle = '#ffffff'; c.beginPath(); c.moveTo(sx, sy); c.lineTo(x, ay - 3); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.ellipse(x + 5, ay + 3, 12.5, 7.5, 0, 0, TAU); c.fill();
+    c.restore();
+  }
+  // how far down on bent knees he is drawn (0-1): as the physics has it, but springing back up over CROUCH_UP s
+  // rather than in one frame when the button is pressed
+  var CROUCH_UP = 0.09;
+  function crouchShown(p) {
+    var v = p.crouch > 0 ? p.crouch : 0, was = p._crV || 0;
+    if (v <= 0 && was <= 0) return 0;
+    var now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    var dt = Math.max(0, Math.min(0.1, now - (p._crT || now)));
+    if (v < was) v = Math.max(v, was - dt / CROUCH_UP);
+    p._crV = v; p._crT = now;
+    return v;
+  }
   function arm(c, x, y, ang, col, len) {
     len = len || 44;
     c.save(); c.translate(x, y); c.rotate(-ang);
@@ -643,9 +667,19 @@
     // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
     // legs still)
     var hands = !!p.arm;
-    if (hands) bigArm(c, -3, SH_Y + 6, p.leg - 0.22, col.dark); else arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
-    leg(c, -3, HIP_Y, 0.03);
-    leg(c, 3, HIP_Y, hands ? E.LEG_REST : p.leg);
+    // (v4.6) tired from standing still (soccer): down on bent knees - all of him but the feet CROUCH_D px lower
+    var cd = hands ? 0 : crouchShown(p) * E.CROUCH_D;
+    if (cd > 0.5) {
+      bentLeg(c, -3, HIP_Y + cd);
+      if (p.crouch > 0) bentLeg(c, 3, HIP_Y + cd); else leg(c, 3, HIP_Y + cd, p.leg);
+      c.translate(0, cd);
+      arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
+    } else {
+      cd = 0;
+      if (hands) bigArm(c, -3, SH_Y + 6, p.leg - 0.22, col.dark); else arm(c, -3, SH_Y + 6, -0.35 + at * 3.0, col.dark);
+      leg(c, -3, HIP_Y, 0.03);
+      leg(c, 3, HIP_Y, hands ? E.LEG_REST : p.leg);
+    }
     // torso
     var tx = -15, ty = SH_Y - 3, tw = 30, th = HIP_Y - SH_Y + 6;
     rrect(c, tx, ty, tw, th, 11); c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -1168,11 +1202,40 @@
     }
   }
 
+  // (v4.6) rain, k 0..1: a grey sky, slanting streaks over the whole screen (w x h), t: the clock
+  function rain(c, k, w, h, t) {
+    if (!(k > 0)) return;
+    c.fillStyle = 'rgba(40,52,70,' + (0.22 * k) + ')'; c.fillRect(0, 0, w, h);
+    var n = Math.round(150 * k), len = h * 0.06, dx = len * 0.28;
+    c.strokeStyle = 'rgba(215,230,255,' + (0.55 * k) + ')'; c.lineWidth = Math.max(1, h / 420); c.lineCap = 'round';
+    c.beginPath();
+    for (var i = 0; i < n; i++) {
+      var sp = 0.9 + 0.5 * hash(i + 300), x = hash(i + 100) * (w + dx * 4) - dx * 2, y0 = hash(i + 200) * (h + len);
+      var y = ((y0 + t * h * 1.6 * sp) % (h + len)) - len;
+      c.moveTo(x - dx * (y / h), y); c.lineTo(x - dx * (y / h) - dx, y + len);
+    }
+    c.stroke();
+  }
+  // ...and on the ground (world coordinates, x0..x1 seen, ground at y): little splashes, the wet pitch shining
+  function rainSplash(c, k, x0, x1, y, t) {
+    if (!(k > 0)) return;
+    c.fillStyle = 'rgba(200,220,255,' + (0.16 * k) + ')'; c.fillRect(x0, y, x1 - x0, 6);
+    c.strokeStyle = 'rgba(225,238,255,' + (0.7 * k) + ')'; c.lineWidth = 2;
+    var n = Math.round(26 * k);
+    for (var i = 0; i < n; i++) {
+      var per = 0.45 + 0.3 * hash(i + 500), ph = ((t / per + hash(i + 600)) % 1), cyc = Math.floor(t / per + hash(i + 600));
+      var x = x0 + hash(i * 7 + cyc * 13 + 700) * (x1 - x0), r = 4 + 12 * ph;
+      c.globalAlpha = 1 - ph;
+      c.beginPath(); c.ellipse(x, y + 1, r, r * 0.28, 0, Math.PI, Math.PI * 2); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+
   window.BGDraw = {
     INK: INK, SKIN: SKIN, TAU: TAU, FONT: FONT,
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
     background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
-    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog,
+    craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog, rain: rain, rainSplash: rainSplash,
     fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL
   };
 })();
