@@ -9290,20 +9290,28 @@
   //   was in the other side's half - a side that pinned the other back and shot 36 times to 15 played well even if a
   //   couple of own goals lost it the match by one (it was rated 5.4 against the winner's 7.0, now 6.7 against 6.3);
   //   own goals and a narrow defeat cost less than they did.
+  // - (v4.6.2) his goals against the goals of the players he played against (on average): 11 goals to the bot's 4 is
+  //   worth a lot more than "a share of the match"; a pile of shots counts for less (they are only shots - the goals
+  //   say what came of them), the ball in the other half for a little more. A side winning 11-7 with 11 goals was
+  //   rated 6.7 against the bot's 6.8 (the bot had shot 83 times on target to 37 and scored 4): now 7.6 against 6.1,
+  //   while losing 5-6 with the same goals as the winner having dominated stays above the winner.
   // m: { mins: match length, total: all the goals of the match, against: the goals his side let in, n: players rated,
   //      on / oppOn: shots on target of his side / of the other side (4 alone: his / the others' on average),
-  //      terr: share of the time the ball was in the other side's half (0-1; null: 4 alone) }
+  //      terr: share of the time the ball was in the other side's half (0-1; null: 4 alone),
+  //      oppG: goals scored by the players he played against, on average (no own goals; none given: from against) }
   // (ratings already in the history keep the number they were given)
   function rate(st, result, margin, m) {
     var mins = Math.max(1, m.mins), T = Math.max(4, m.total), n2 = m.n / 2, b = st.blocks || 0;
     var per = 0.8 * Math.tanh((st.goals + 0.5 * st.saves + 0.3 * b + 0.05 * st.shots) / mins * n2 / 1.6);
     var share = 0.8 * (st.goals * n2 - 0.45 * m.total) / T;
+    var og = m.oppG !== undefined && m.oppG !== null ? m.oppG : Math.max(0, (m.against - st.own) / n2);
+    var edge = 1.3 * (st.goals - og) / Math.max(4, st.goals + og);
     var stop = st.saves + 0.6 * b, keep = 1.7 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
     var own = st.own * (0.6 / mins + 0.6 * n2 / T);
-    var res = (result > 0 ? 0.55 : 0) + 1.6 * Math.max(-1, Math.min(1, margin / T));
+    var res = (result > 0 ? 0.55 : 0) + 1.2 * Math.max(-1, Math.min(1, margin / T));
     var on = m.on || 0, opp = m.oppOn || 0;
-    var dom = 1.6 * (on - opp) / Math.max(12, on + opp) + (m.terr === null || m.terr === undefined ? 0 : 0.8 * (m.terr - 0.5));
-    var d = per + share + keep - own + res + dom - 0.75;
+    var dom = 0.6 * (on - opp) / Math.max(12, on + opp) + (m.terr === null || m.terr === undefined ? 0 : 1.6 * (m.terr - 0.5));
+    var d = per + share + edge + keep - own + res + dom - 0.6;
     var r = d >= 0 ? 6 + 4 * Math.tanh(d / 3.9) : 6 + 3 * Math.tanh(d / 4.1);
     return Math.round(Math.max(3, Math.min(10, r)) * 10) / 10;
   }
@@ -9314,7 +9322,13 @@
     else if (G.mode === 'team4') { tot = s[0] + s[2]; against = slotTeam(i) === 0 ? s[2] : s[0]; }
     else { tot = s[0] + s[1]; against = s[1 - i]; }
     // (v4.6.1) how his side played: shots on target against the other side's, the ball in the other half
-    var T = G.ts, on = 0, opp = 0, terr = null, id;
+    var T = G.ts, on = 0, opp = 0, terr = null, id, og = 0, k = 0;
+    // (v4.6.2) the goals of the players he played against, on average
+    for (id = 0; id < G.ps.length; id++) {
+      if (G.mode === 'team4' ? slotTeam(id) === slotTeam(i) : id === i) continue;
+      og += G.ps[id].goals; k++;
+    }
+    og = k ? og / k : 0;
     if (T) {
       if (G.mode === 'ffa') { for (id = 0; id < 4; id++) if (id === i) on += T.on[id]; else opp += T.on[id] / 3; }
       else {
@@ -9323,7 +9337,7 @@
         if (tt > 0) terr = T.terr[me] / tt;
       }
     }
-    return { mins: (G.matchT || 0) / 60, total: tot, against: against, n: G.ps.length, on: on, oppOn: opp, terr: terr };
+    return { mins: (G.matchT || 0) / 60, total: tot, against: against, n: G.ps.length, on: on, oppOn: opp, terr: terr, oppG: og };
   }
   // own (side's) score minus the opponent's; with 4 separate players, minus the best of the others
   function marginOf(i) {
@@ -9697,7 +9711,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.6.1';
+  var GAME_VERSION = '4.6.2';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)

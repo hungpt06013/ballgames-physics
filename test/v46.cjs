@@ -257,7 +257,7 @@ const N = require('../www/net.js');
     // the ratings: by the length of the match
     const r = await page.evaluate(() => {
       // (v4.6.1: with the shots on target of both sides and the territory)
-      const rt = (g, s, b, sh, o, res, mg, mins, total, against, n, on, oppOn, terr) => __api.rate({ goals: g, saves: s, blocks: b, shots: sh, touches: 30, own: o }, res, mg, { mins, total, against, n, on, oppOn, terr });
+      const rt = (g, s, b, sh, o, res, mg, mins, total, against, n, on, oppOn, terr, oppG) => __api.rate({ goals: g, saves: s, blocks: b, shots: sh, touches: 30, own: o }, res, mg, { mins, total, against, n, on, oppOn, terr, oppG });
       return {
         user: [4, 8, 15].map(m => rt(4, 3, 0, 10, 2, -1, -11, m, 23, 17, 2, 10, 26, 0.38)),
         user4: rt(4, 3, 0, 10, 2, -1, -11, 8, 23, 17, 4, 20, 50, 0.38),
@@ -268,7 +268,11 @@ const N = require('../www/net.js');
         // the user's match (v4.6.1): P1 won 6-5 (2 of the 6 the bot's own goals) - 4 goals, 0 saves, 25 blocks, 15 shots,
         // 1 own goal; the hard bot: 4 goals, 4 saves, 8 blocks, 36 shots, 2 own goals, the ball 83% of the time in P1's half
         dom: [2.5, 3, 4].map(m => [rt(4, 0, 25, 15, 1, 1, 1, m, 11, 5, 2, 15, 36, 0.17), rt(4, 4, 8, 36, 2, -1, -1, m, 11, 6, 2, 36, 15, 0.83)]),
-        neutral: rt(4, 3, 1, 8, 0, 1, 1, 3, 9, 4, 2)
+        neutral: rt(4, 3, 1, 8, 0, 1, 1, 3, 9, 4, 2),
+        // the user's match (v4.6.2): P1 won 11-7 (3 of the 7 his own goals) - 11 goals, 5 saves, 33 blocks, 37 shots on
+        // target; the normal bot: 4 goals, 6 saves, 18 blocks, 83 shots on target, the ball 66% of the time in P1's half
+        // (it was 6.7 for P1 against the bot's 6.8: the bot's pile of shots outweighed 11 goals to 4)
+        goals: [3, 5, 8, 12].map(m => [rt(11, 5, 33, 37, 3, 1, 4, m, 18, 7, 2, 37, 83, 0.34, 4), rt(4, 6, 18, 83, 0, -1, -4, m, 18, 11, 2, 83, 37, 0.66, 11)])
       };
     });
     check('losing 6-17 with 4 goals, 3 saves and 2 own goals: 4.0-5.0 however long the match', r.user.every(x => x >= 4 && x <= 5) && r.user4 >= 4 && r.user4 <= 5, r.user.join(' / ') + ' (2 vs 2: ' + r.user4 + ')');
@@ -277,6 +281,8 @@ const N = require('../www/net.js');
     check('...losing 5-6 having dominated (36 shots on target to 15, 83% in their half): at least 6.5 and above the winner (who is still 6 or more)',
       r.dom.every(([p1, bot]) => bot >= 6.5 && bot > p1 && p1 >= 6), r.dom.map(x => 'P1 ' + x[0] + ' / bot ' + x[1]).join(' · '));
     check('...without the shots and territory (no such stats): still a rating', r.neutral >= 5.5 && r.neutral <= 7.5, String(r.neutral));
+    check('...winning 11-7 with 11 goals to the bot\'s 4, the bot shooting 83 times on target to 37 (v4.6.2): 7.3 or more, at least 1 above the bot',
+      r.goals.every(([p1, bot]) => p1 >= 7.3 && p1 - bot >= 1), r.goals.map(x => 'P1 ' + x[0] + ' / bot ' + x[1]).join(' · '));
   }
   {
     // a match ends: ratings shown (from the match's length), the highlights: no bottom caption, ↺ Xem lại in the middle
@@ -286,11 +292,12 @@ const N = require('../www/net.js');
       const txt = document.querySelector('#resultStats') ? document.querySelector('#resultStats').textContent : '';
       const ts = __game.ts, m0 = __api.rateMatch(0), m1 = __api.rateMatch(1), tt = ts.terr[0] + ts.terr[1];
       const fed = m0.on === ts.on[0] + ts.on[1] && m0.oppOn === ts.on[2] + ts.on[3] && m1.on === m0.oppOn && m1.oppOn === m0.on &&
-        Math.abs(m0.terr - ts.terr[0] / tt) < 1e-9 && Math.abs(m0.terr + m1.terr - 1) < 1e-9;
+        Math.abs(m0.terr - ts.terr[0] / tt) < 1e-9 && Math.abs(m0.terr + m1.terr - 1) < 1e-9 &&
+        m0.oppG === __game.ps[1].goals && m1.oppG === __game.ps[0].goals; // (v4.6.2: the other side's goals)
       return { over: __game.state === 'over', nan: /NaN/.test(txt), ratings: (txt.match(/\d,\d/g) || []).slice(0, 4), fed, m0: JSON.stringify(m0) };
     });
     check('end of the match: the ratings shown (no NaN)', r.over && !r.nan && r.ratings.length >= 2, r.ratings.join(' '));
-    check('...the rating is given both sides\' shots on target and the territory (v4.6.1)', r.fed, r.m0);
+    check('...the rating is given both sides\' shots on target and the territory (v4.6.1), and the other side\'s goals (v4.6.2)', r.fed, r.m0);
     await page.click('#overTools [data-act="hlWatch"]'); await page.waitForTimeout(200);
     const navs = [];
     for (let k = 0; k < 12; k++) {
