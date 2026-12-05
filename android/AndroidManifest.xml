@@ -10,6 +10,9 @@
     <!-- settings, "Your sounds": recording your own kick / goal / whistle sounds (asked only when you tap record) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- (v4.6.1) "🆕 Có bản cập nhật mới": the newer APK downloaded in the app is handed to Android's installer
+         (Android 8+ asks the player once to allow it) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="Ballgames Physics"

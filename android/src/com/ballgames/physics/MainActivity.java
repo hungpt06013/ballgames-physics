@@ -2,9 +2,11 @@ package com.ballgames.physics;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -41,6 +43,11 @@ public class MainActivity extends Activity implements ValueCallback<String> {
     private PermissionRequest micRequest;
     /** "Your sounds": the page's file chooser (uploading a sound), waiting for the picked file. */
     private ValueCallback<Uri[]> fileCallback;
+    /** (v4.6.1) The download of a newer APK of the game (the phone's download manager), or -1. */
+    private long updateId = -1;
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    /** Only the game's own releases are downloaded / opened. */
+    private static final String RELEASES = "https://github.com/hungpt06013/ballgames-physics/releases/";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -215,9 +222,127 @@ public class MainActivity extends Activity implements ValueCallback<String> {
 
     /**
      * Called from the game (window.BGNative): match highlights kept as files inside the app,
-     * and highlight videos saved where the gallery finds them (Movies/Ballgames).
+     * highlight videos saved where the gallery finds them (Movies/Ballgames), and (v4.6.1) updates of the app.
      */
     public class Bridge {
+        /** The version of this APK ("4.6.1"): the game compares it with the newest release. */
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** Opens one of the game's release pages / APKs in the browser (when the app cannot download it itself). */
+        @JavascriptInterface
+        public boolean openUrl(String url) {
+            if (url == null || !url.startsWith(RELEASES)) return false;
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /**
+         * Downloads a newer APK of the game with the phone's download manager (its own notification, on in the
+         * background) into the app's own folder: no permission needed. False when it cannot start.
+         */
+        @JavascriptInterface
+        public boolean updateStart(String url, String name) {
+            if (url == null || !url.startsWith(RELEASES)) return false;
+            try {
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dm == null || dir == null) return false;
+                if (updateId >= 0) dm.remove(updateId);
+                name = name.replaceAll("[^A-Za-z0-9_.-]", "_");
+                File old = new File(dir, name);
+                if (old.exists()) old.delete();
+                DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
+                r.setTitle("Ballgames Physics");
+                r.setDescription("Bản cập nhật mới");
+                r.setMimeType(APK_MIME);
+                r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                r.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, name);
+                updateId = dm.enqueue(r);
+                return true;
+            } catch (Exception e) {
+                updateId = -1;
+                return false;
+            }
+        }
+
+        /** The download: "run:<bytes>:<of>" (of: 0 while unknown), "ok:<bytes>:<of>", "fail" or "none". */
+        @JavascriptInterface
+        public String updateStatus() {
+            if (updateId < 0) return "none";
+            Cursor c = null;
+            try {
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                c = dm.query(new DownloadManager.Query().setFilterById(updateId));
+                if (c == null || !c.moveToFirst()) return "fail";
+                int st = c.getInt(c.getColumnIndex(DownloadManager.COLUMN_STATUS));
+                long done = c.getLong(c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                long total = c.getLong(c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                String s = st == DownloadManager.STATUS_SUCCESSFUL ? "ok" : (st == DownloadManager.STATUS_FAILED ? "fail" : "run");
+                return s + ":" + Math.max(0, done) + ":" + Math.max(0, total);
+            } catch (Exception e) {
+                return "fail";
+            } finally {
+                if (c != null) c.close();
+            }
+        }
+
+        /**
+         * Hands the downloaded APK to Android's installer, which puts it over the game (same key: everything kept).
+         * Android 8+ asks once to allow installing from this app.
+         */
+        @JavascriptInterface
+        public boolean updateInstall() {
+            if (updateId < 0) return false;
+            try {
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                Uri u = null;
+                if (Build.VERSION.SDK_INT >= 24) {
+                    u = dm.getUriForDownloadedFile(updateId);
+                } else {
+                    // (Android 5-6: the installer takes a file)
+                    Cursor c = dm.query(new DownloadManager.Query().setFilterById(updateId));
+                    try {
+                        if (c != null && c.moveToFirst()) {
+                            String local = c.getString(c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
+                            if (local != null) u = Uri.parse(local);
+                        }
+                    } finally {
+                        if (c != null) c.close();
+                    }
+                }
+                if (u == null) return false;
+                final Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(u, APK_MIME);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            startActivity(i);
+                        } catch (Exception e) {
+                            web.evaluateJavascript("window.__updateFailed && window.__updateFailed()", null);
+                        }
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
         private OutputStream video;
         private Uri videoUri;
         private File videoFile;

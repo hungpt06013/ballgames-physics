@@ -15,6 +15,24 @@
     list.forEach(function (d) { E.registerMap(d); });
   })();
   function saveAll() { Meta.store(KEY, list); }
+  // (v4.6.1) about each sport, kept apart from its definition (a share code is the sport alone): when it was made, when
+  // last saved, how many matches it was played in. Sports from before: made - the time in their id; plays - counted
+  // once from the match history
+  var MKEY = 'customMeta', meta = Meta.load(MKEY, {});
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) meta = {};
+  function saveMeta() { Meta.store(MKEY, meta); }
+  function idTime(id) { var t = parseInt(String(id).slice(1, 9), 36); return t > 1.4e12 && t < 4.2e12 ? t : 0; }
+  function info(d) {
+    var x = meta[d.id];
+    if (!x || typeof x !== 'object') x = meta[d.id] = { made: idTime(d.id), edited: 0, plays: null };
+    if (typeof x.plays !== 'number') { x.plays = HK && HK.playsOf ? HK.playsOf(d.id) : 0; saveMeta(); }
+    return x;
+  }
+  function stamp(id, made) {
+    var now = Date.now(), x = meta[id] && typeof meta[id] === 'object' ? meta[id] : (meta[id] = { made: idTime(id), edited: 0, plays: 0 });
+    if (made) { x.made = now; x.plays = 0; }
+    x.edited = now; saveMeta();
+  }
   function find(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return i; return -1; }
   function newId() { return 'c' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -82,16 +100,71 @@
     buildList();
     HK.show('customs');
   }
+  // (v4.6.1) the list: searched by name, only those made from one sport / scoring one way, sorted
+  var view = Meta.load('customView', {}), find_ = '';
+  if (!view || typeof view !== 'object') view = {};
+  // (the order they were made in by default, as the list always was)
+  var SORTS = [['old', '🕰️ Cũ nhất trước'], ['new', '🕒 Mới làm nhất'], ['edit', '✏️ Mới sửa nhất'], ['plays', '🔥 Chơi nhiều nhất'], ['name', '🔤 Tên A → Z'], ['objs', '🧱 Nhiều đồ vật nhất']];
+  function plain(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
+  function dmy(t) { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+  function buildBar() {
+    var bar = $('cuBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', list.length < 2);
+    var from = $('cuFrom'), sort = $('cuSort'), q = $('cuFind');
+    from.innerHTML = ''; sort.innerHTML = '';
+    var opt = function (sel, v, txt, parent) { var o = el('option', '', txt); o.value = v; (parent || sel).appendChild(o); };
+    opt(from, '', 'Mọi môn (' + list.length + ')');
+    var gb = el('optgroup'), gt = el('optgroup'), bases = {}, types = {};
+    gb.label = 'Làm từ môn'; gt.label = 'Cách ghi điểm';
+    list.forEach(function (d) { bases[d.base] = (bases[d.base] || 0) + 1; types[d.type] = (types[d.type] || 0) + 1; });
+    E.MAPS.forEach(function (m) { if (bases[m.id]) opt(from, 'b:' + m.id, 'Từ ' + m.icon + ' ' + m.name + ' (' + bases[m.id] + ')', gb); });
+    Object.keys(TYPE_TXT).forEach(function (t) { if (types[t]) opt(from, 't:' + t, TYPE_TXT[t] + ' (' + types[t] + ')', gt); });
+    from.appendChild(gb); from.appendChild(gt);
+    SORTS.forEach(function (x) { opt(sort, x[0], x[1]); });
+    if (!from.querySelector('option[value="' + (view.from || '') + '"]')) view.from = '';
+    from.value = view.from || '';
+    sort.value = view.sort || 'old';
+    if (q.value !== find_) q.value = find_;
+  }
+  function shown() {
+    var q = plain(find_.trim()), f = view.from || '', k = view.sort || 'old';
+    var out = list.filter(function (d) {
+      if (q && plain(d.name).indexOf(q) < 0) return false;
+      if (/^b:/.test(f) && d.base !== f.slice(2)) return false;
+      if (/^t:/.test(f) && d.type !== f.slice(2)) return false;
+      return true;
+    }).map(function (d, i) { return { d: d, i: i, x: info(d) }; });
+    var by = {
+      new: function (a, b) { return b.i - a.i; },
+      old: function (a, b) { return a.i - b.i; },
+      edit: function (a, b) { return (b.x.edited || b.x.made || 0) - (a.x.edited || a.x.made || 0) || b.i - a.i; },
+      plays: function (a, b) { return b.x.plays - a.x.plays || (b.x.made || 0) - (a.x.made || 0); },
+      name: function (a, b) { return plain(a.d.name).localeCompare(plain(b.d.name), 'vi') || a.i - b.i; },
+      objs: function (a, b) { return b.d.objs.length - a.d.objs.length || (b.x.made || 0) - (a.x.made || 0); }
+    }[k] || function () { return 0; };
+    return out.sort(by);
+  }
   function buildList() {
     var box = $('cuList'); box.innerHTML = '';
+    buildBar();
     if (!list.length) box.appendChild(el('div', 'empty', 'Chưa có môn nào. Bấm ➕ Tạo môn mới để bắt đầu!'));
-    list.forEach(function (d) {
+    var items = shown();
+    if ($('cuCount')) $('cuCount').textContent = items.length === list.length ? '' : items.length + ' / ' + list.length + ' môn';
+    if (list.length && !items.length) {
+      var none = el('div', 'empty', 'Không có môn nào khớp. '), clr = el('button', 'chip', '✖ Bỏ lọc');
+      clr.addEventListener('click', function () { click(); find_ = ''; view.from = ''; Meta.store('customView', view); buildList(); });
+      none.appendChild(clr); box.appendChild(none);
+    }
+    items.forEach(function (it) {
+      var d = it.d, x = it.x;
       var card = el('div', 'cuCard'), cv = el('canvas');
       cv.width = 320; cv.height = 180;
       card.appendChild(cv);
       card.appendChild(el('div', 'cuName', d.icon + ' ' + d.name));
       var m = E.MAP_BY_ID[d.id];
       card.appendChild(el('div', 'hint', TYPE_TXT[d.type] + ' · từ ' + E.MAP_BY_ID[d.base].icon + ' ' + E.MAP_BY_ID[d.base].name + (d.objs.length ? ' · ' + d.objs.length + ' đồ vật' : '')));
+      card.appendChild(el('div', 'hint cuMeta', '🔥 ' + x.plays + ' trận' + (x.made ? ' · 🕒 ' + dmy(x.made) : '') + (x.edited && (!x.made || x.edited - x.made > 60000) ? ' · ✏️ ' + dmy(x.edited) : '')));
       var acts = el('div', 'cuActs');
       [['✏️ Sửa', function () { openEditor(copy(d), false); }], ['▶ Chơi thử', function () { HK.startTest(d.id); }],
         ['🔗 Mã', function () { showCode(d); }], ['📄 Nhân bản', function () { duplicate(d); }], ['🗑️ Xoá', function () { remove(d); }]].forEach(function (x) {
@@ -106,13 +179,14 @@
   }
   function duplicate(d) {
     var n = copy(d); n.id = newId(); n.name = (d.name + ' (2)').slice(0, 24);
-    n = E.normMap(n).def; list.push(n); saveAll(); E.registerMap(n); if (HK.added) HK.added(n.id);
+    n = E.normMap(n).def; list.push(n); saveAll(); stamp(n.id, true); E.registerMap(n); if (HK.added) HK.added(n.id);
     buildList(); HK.toast('📄 Đã nhân bản: ' + n.name);
   }
   function remove(d) {
     HK.dialog('🗑️ Xoá môn?', 'Xoá "' + d.icon + ' ' + d.name + '"? Lịch sử và highlight các trận đã đá vẫn còn.', [['Huỷ', false], ['🗑️ Xoá', true, 'red']], false).then(function (ok) {
       if (!ok) return;
       var i = find(d.id); if (i >= 0) list.splice(i, 1);
+      delete meta[d.id]; saveMeta();
       saveAll(); E.unregisterMap(d.id); if (HK.removed) HK.removed(d.id);
       buildList(); HK.toast('Đã xoá ' + d.name);
     });
@@ -186,7 +260,7 @@
     var same = list.filter(function (x) { var a = copy(x); a.id = d.id; return JSON.stringify(a) === JSON.stringify(d); })[0];
     if (same) return { added: false, d: same };
     d.id = newId(); d = E.normMap(d).def;
-    list.push(d); saveAll(); E.registerMap(d); if (HK.added) HK.added(d.id);
+    list.push(d); saveAll(); stamp(d.id, true); E.registerMap(d); if (HK.added) HK.added(d.id);
     return { added: true, d: d };
   }
   function importCode() {
@@ -676,7 +750,7 @@
   function save(quiet) {
     var d = E.normMap(cur.def).def, i = find(d.id), isNew = i < 0;
     if (isNew) list.push(d); else list[i] = d;
-    saveAll(); E.registerMap(d);
+    saveAll(); stamp(d.id, isNew); E.registerMap(d);
     normInPlace(cur.def); cur.saved = JSON.stringify(d);
     if (isNew && HK.added) HK.added(d.id);
     rebuild();
@@ -770,6 +844,10 @@
       buildEditor();
     });
     wirePicture(); wireTour();
+    // (v4.6.1) the list's search, filter and order
+    $('cuFind').addEventListener('input', function () { find_ = $('cuFind').value; buildList(); });
+    $('cuFrom').addEventListener('change', function () { click(); view.from = $('cuFrom').value; Meta.store('customView', view); buildList(); });
+    $('cuSort').addEventListener('change', function () { click(); view.sort = $('cuSort').value; Meta.store('customView', view); buildList(); });
   }
   window.BGEditor = {
     init: init,
@@ -783,8 +861,14 @@
     // a test match is over: the saved version of the sport being edited is the one the game plays again
     restore: function () { if (cur) { var i = find(cur.def.id); if (i >= 0) E.registerMap(list[i]); else E.unregisterMap(cur.def.id); } },
     tourOn: function () { return !!tour; },
+    // (v4.6.1) a match is over (not a test): one more match for each custom sport played in it
+    played: function (ids) {
+      var any = false;
+      (ids || []).forEach(function (id) { var i = find(id); if (i >= 0) { info(list[i]).plays++; any = true; } });
+      if (any) saveMeta();
+    },
     tourClose: closeTour,
     // (for the tests)
-    _state: function () { return cur; }, _preview: function () { return pv; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _drawScene: drawScene
+    _state: function () { return cur; }, _preview: function () { return pv; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _meta: function () { return meta; }, _drawScene: drawScene
   };
 })();

@@ -70,6 +70,13 @@
   .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: calc(1.6 * var(--u)); font-weight: 900; font-size: calc(4 * var(--u)); }
   .topRight { display: flex; align-items: center; gap: calc(1.2 * var(--u)); }
   .topRight .chip { font-size: calc(3.4 * var(--u)); padding: calc(0.4 * var(--u)) calc(1.6 * var(--u)); border-radius: 99px; }
+  /* (v4.6.1) a newer version of the app: its button on the menu, the download's bar */
+  .topRight .chip.upd { background: var(--green); color: #fff; font-weight: 900; white-space: nowrap; animation: updPulse 1.6s ease-in-out infinite; }
+  .topbar > span:first-child, .topRight .coins { white-space: nowrap; }
+  @keyframes updPulse { 50% { transform: scale(1.07); } }
+  .verTag { font-size: 0.62em; font-weight: 800; color: var(--muted); margin-left: calc(0.8 * var(--u)); letter-spacing: 0.02em; }
+  .updBar { height: calc(2.4 * var(--u)); border: calc(0.4 * var(--u)) solid var(--ink); border-radius: 99px; overflow: hidden; background: rgba(0,0,0,0.08); }
+  .updBar > div { height: 100%; width: 0; background: #5ad65a; transition: width 0.3s; }
   .coins { background: var(--gold-soft); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: 99px; padding: calc(0.6 * var(--u)) calc(2.4 * var(--u)); font-weight: 900; }
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.6 * var(--u)); }
   .btn.mode { color: #fff; font-size: calc(4.8 * var(--u)); padding: calc(2.4 * var(--u)) calc(1 * var(--u)); line-height: 1.15; }
@@ -154,11 +161,13 @@
   .btn.mode.halfMode { padding: calc(1.4 * var(--u)) calc(1 * var(--u)); font-size: calc(4.2 * var(--u)); }
   .btn.mode.yellow { background: #e9a91b; }
   .onIntro { font-weight: 700; font-size: calc(3.5 * var(--u)); line-height: 1.4; margin: 0 0 calc(1 * var(--u)); }
-  .onChoices { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); align-items: stretch; margin-top: calc(1.4 * var(--u)); }
+  .onChoices { margin-top: calc(1.4 * var(--u)); }
   .onChoices .btn.big { margin: 0; }
-  .onJoin { display: flex; gap: calc(1 * var(--u)); }
+  .onJoin { display: flex; gap: calc(1 * var(--u)); align-items: center; }
+  .onJoin .onOr { font-weight: 800; font-size: calc(3.6 * var(--u)); flex: none; }
+  .onJoin input { flex: 1 1 auto; max-width: calc(46 * var(--u)); }
   .onJoin input { text-transform: uppercase; letter-spacing: 0.25em; text-align: center; font-size: calc(4.6 * var(--u)); font-weight: 900; min-width: 0; }
-  .onJoin .btn { flex: none; font-size: calc(3.8 * var(--u)); }
+  .onJoin .btn { flex: none; font-size: calc(3.4 * var(--u)); padding: calc(1 * var(--u)) calc(2.2 * var(--u)); }
   .onJoin input::placeholder { letter-spacing: 0.02em; text-transform: none; font-size: calc(3.6 * var(--u)); font-weight: 800; }
   .onCode { font-size: calc(6 * var(--u)); letter-spacing: 0.18em; font-family: ui-monospace, Menlo, Consolas, monospace; vertical-align: middle; }
   .onHead { margin-top: 0; }
@@ -341,6 +350,11 @@
     display: flex; flex-direction: column; gap: calc(0.6 * var(--u)); }
   .cuCard canvas { position: static; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: calc(2 * var(--u)); border: calc(0.4 * var(--u)) solid var(--ink); }
   .cuName { font-weight: 900; font-size: calc(3.6 * var(--u)); }
+  /* (v4.6.1) the list's search / filter / order */
+  .cuBar { display: flex; flex-wrap: wrap; align-items: center; gap: calc(1.2 * var(--u)); margin: calc(1 * var(--u)) 0 0; }
+  .cuBar input { flex: 1 1 calc(40 * var(--u)); min-width: 0; font-size: calc(3.4 * var(--u)); padding: calc(0.9 * var(--u)) calc(1.8 * var(--u)); }
+  .cuBar select.chip { font-size: calc(3.1 * var(--u)); max-width: calc(52 * var(--u)); }
+  .cuMeta { font-size: calc(2.7 * var(--u)); }
   .cuActs { display: flex; flex-wrap: wrap; gap: calc(0.8 * var(--u)); }
   .cuActs .chip { font-size: calc(2.9 * var(--u)); padding: calc(0.6 * var(--u)) calc(1.4 * var(--u)); }
   .cuBases { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(1 * var(--u)); }
@@ -423,7 +437,7 @@
 <div id="menu" class="overlay">
   <div class="logo" aria-hidden="true"><div class="lball"></div><div class="lleg"></div><div class="lname">BALLGAMES<br>PHYSICS</div></div>
   <div class="panel">
-    <div class="topbar"><span>Chọn chế độ</span><span class="topRight"><button class="chip" id="themeBtn" aria-label="Sáng / tối">🌙</button><span class="coins" id="menuCoins">🪙 0</span></span></div>
+    <div class="topbar"><span>Chọn chế độ <small class="verTag" id="menuVer"></small></span><span class="topRight"><button class="chip upd hidden" id="updBtn">🆕 Cập nhật</button><button class="chip" id="themeBtn" aria-label="Sáng / tối">🌙</button><span class="coins" id="menuCoins">🪙 0</span></span></div>
     <div class="modes">
       <button class="btn mode red" data-act="setup" data-mode="2p">👥 2 NGƯỜI<small>mỗi đội 1 nút</small></button>
       <button class="btn mode blue" data-act="setup" data-mode="bot">🤖 ĐẤU BOT<small>bạn vs máy</small></button>
@@ -470,7 +484,7 @@
     <div class="opt"><button id="tgItems" class="chip">🎁 Vật phẩm</button><div class="optList" id="itemChecks"></div></div>
     <div class="opt"><button id="tgWeather" class="chip">⛈️ Thời tiết &amp; thiên tai</button><div class="optList" id="wxChecks"></div></div>
     <div class="opt"><button id="tgBeginner" class="chip">🐣 Người mới</button><span class="hint">bóng, khung thành, rổ to hơn · bot hay mắc lỗi</span></div>
-    <div class="tools">
+    <div class="tools stickyBar">
       <button class="btn" data-act="back">← Quay lại</button>
       <button class="btn green" data-act="start">▶ BẮT ĐẦU</button>
     </div>
@@ -485,10 +499,10 @@
       <p class="onIntro">Chơi với bạn bè ở máy khác qua Internet: một người <b>tạo phòng</b> rồi gửi <b>mã phòng</b> cho mọi người vào.</p>
       <div class="row"><span>Tên của bạn: <b id="onName"></b></span><button class="chip" data-act="profiles">👤 Đổi tên / trang phục</button></div>
       <div class="onChoices">
-        <button class="btn big green" id="onCreate">➕ Tạo phòng</button>
-        <div class="onJoin"><input id="onCode" class="name" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Mã phòng" aria-label="Mã phòng"><button class="btn blue" id="onJoin">🔑 Vào phòng</button></div>
+        <div class="onJoin"><span class="onOr">Có mã phòng?</span><input id="onCode" class="name" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Mã phòng" aria-label="Mã phòng"><button class="btn blue" id="onJoin">🔑 Vào phòng</button></div>
       </div>
       <p class="hint" id="onMsg"></p>
+      <div class="tools stickyBar"><button class="btn" data-act="back">← Quay lại</button><button class="btn green" id="onCreate">➕ Tạo phòng</button></div>
     </div>
     <!-- in a room: who plays where, the rules, start -->
     <div id="onRoom" class="hidden">
@@ -497,7 +511,7 @@
       <div class="onSlots" id="onSlots"></div>
       <p class="hint" id="onHint"></p>
       <p class="hint" id="onRules"></p>
-      <div class="tools">
+      <div class="tools stickyBar">
         <button class="btn" id="onLeave">← Rời phòng</button>
         <button class="btn" id="onRulesBtn">⚙️ Luật trận</button>
         <button class="btn green" id="onGo">▶ BẮT ĐẦU</button>
@@ -510,8 +524,14 @@
   <div class="panel wide">
     <h2>🛠️ Môn tự tạo</h2>
     <p class="onIntro">Tự làm môn của riêng bạn: đổi sân, khung thành / rổ, quả bóng, người, đặt đồ vật lên sân… Môn đã lưu có trong <b>danh sách môn khi tạo trận</b> (dấu ✏️) – chơi được ở mọi chế độ, cả online. Bấm <b>🔗 Mã</b> để lấy mã gửi cho bạn bè, họ bấm <b>📥 Nhập mã</b> là có môn giống hệt. Lần đầu vào trang sửa sẽ có hướng dẫn từng bước.</p>
+    <div class="cuBar hidden" id="cuBar">
+      <input id="cuFind" class="name" type="search" maxlength="24" placeholder="🔍 Tìm tên môn…" aria-label="Tìm môn theo tên" autocomplete="off">
+      <select class="chip" id="cuFrom" aria-label="Lọc theo môn gốc / cách ghi điểm"></select>
+      <select class="chip" id="cuSort" aria-label="Sắp xếp"></select>
+      <span class="hint" id="cuCount"></span>
+    </div>
     <div class="cuGrid" id="cuList"></div>
-    <div class="tools"><button class="btn" data-act="back">← Quay lại</button><button class="btn blue" id="cuImport">📥 Nhập mã</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
+    <div class="tools stickyBar"><button class="btn" data-act="back">← Quay lại</button><button class="btn blue" id="cuImport">📥 Nhập mã</button><button class="btn green" id="cuNew">➕ Tạo môn mới</button></div>
   </div>
 </div>
 
@@ -560,7 +580,8 @@
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>
     <div class="row"><span class="hint" id="hlUsage"></span><button class="btn" id="hlClearAll">🗑️ Xoá tất cả highlight</button></div>
-    <div class="tools">
+    <div class="row" id="rowVer"><span>📱 Phiên bản <small class="hint" id="verTxt"></small></span><button class="btn" id="updCheck">🔄 Kiểm tra cập nhật</button></div>
+    <div class="tools stickyBar">
       <button class="btn" data-act="defaults">↺ Mặc định</button>
       <button class="btn green" data-act="back">✔ Xong</button>
     </div>
@@ -580,7 +601,7 @@
     <p>🎁 Vật phẩm · 🎲 biến thể · ⛈️ thời tiết: bật / tắt khi tạo trận, tích chọn từng thứ; bỏ tích <b>😐 Bình thường</b> thì lúc nào cũng có. <b>Hết giờ mà hoà:</b> 🤝 hoà hay ⭐ bàn vàng.</p>
     <p>🛠️ <b>Tự tạo môn</b> (menu → 🛠️ TỰ TẠO MÔN): sân, khung thành / rổ, bóng, người, đồ vật trên sân, vật phẩm – có hướng dẫn từng bước. 🎬 <b>Highlight:</b> nút ⏮ Pha trước / Pha sau ⏭.</p>
     <p class="keys">⌨️ Đỏ <kbd>A</kbd> <kbd>W</kbd> <kbd>Space</kbd> · Xanh <kbd>L</kbd> <kbd>↑</kbd> <kbd>Enter</kbd> · 4 người <kbd>A</kbd> <kbd>G</kbd> <kbd>K</kbd> <kbd>↑</kbd> · <kbd>Esc</kbd> tạm dừng</p>
-    <div class="tools"><button class="btn green" data-act="back">✔ Đã hiểu</button></div>
+    <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Đã hiểu</button></div>
   </div>
 </div>
 
@@ -590,13 +611,13 @@
     <div class="tabs" id="shopTabs"></div>
     <div class="row" id="shopFor"><span>Trang bị cho</span><div class="seg" id="shopSlot"></div></div>
     <div class="grid" id="shopGrid"></div>
-    <div class="tools"><button class="btn green" data-act="back">✔ Xong</button></div>
+    <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Xong</button></div>
   </div>
 </div>
 
 <div id="profiles" class="overlay dim hidden">
   <div class="panel wide">
-    <h2>👤 Người chơi · Trang phục</h2>
+    <h2 id="profTitle">👤 Người chơi · Trang phục</h2>
     <div class="row profTop">
       <div class="seg" id="profMode"><button data-v="2">👥 Chơi 2 người</button><button data-v="4">🙋 Chơi 4 người</button><button data-v="bot">🤖 Bot</button></div>
       <div class="seg" id="profFour"><button data-v="team4">🤝 2 vs 2</button><button data-v="ffa">🙋 Mỗi người 1 đội</button></div>
@@ -612,7 +633,7 @@
         <div class="grid dress" id="profGrid"></div>
       </div>
     </div>
-    <div class="tools"><button class="btn" data-act="shop">🛒 Cửa hàng</button><button class="btn green" data-act="back" id="profDone">✔ Xong</button></div>
+    <div class="tools stickyBar"><button class="btn" data-act="shop">🛒 Cửa hàng</button><button class="btn green" data-act="back" id="profDone">✔ Xong</button></div>
   </div>
 </div>
 
@@ -620,7 +641,7 @@
   <div class="panel">
     <h2>📊 Thống kê</h2>
     <div id="statList"></div>
-    <div class="tools"><button class="btn" data-act="resetStats">🗑 Xoá thống kê</button><button class="btn green" data-act="back">✔ Xong</button></div>
+    <div class="tools stickyBar"><button class="btn" data-act="resetStats">🗑 Xoá thống kê</button><button class="btn green" data-act="back">✔ Xong</button></div>
   </div>
 </div>
 
@@ -660,11 +681,12 @@
 <div id="history" class="overlay dim hidden">
   <div class="panel wide">
     <h2>📜 Lịch sử trận đấu</h2>
-    <div class="seg htabs" id="hTab"><button data-v="">📜 Tất cả trận</button><button data-v="fav" id="hTabFav">⭐ Trận yêu thích</button></div>
+    <div class="seg htabs" id="hTab"><button data-v="">📜 Tất cả trận</button><button data-v="fav" id="hTabFav">⭐ Trận yêu thích</button><button data-v="derby" id="hTabDerby">🏆 Trận derby</button></div>
     <div class="filters">
       <div class="seg" id="hfMode"><button data-v="">Mọi chế độ</button><button data-v="2p">2 người</button><button data-v="bot">Đấu bot</button><button data-v="ffa">4 người</button><button data-v="team4">2 vs 2</button></div>
       <div class="seg" id="hfLevel"><button data-v="">Mọi mức bot</button><button data-v="easy">Dễ</button><button data-v="normal">Thường</button><button data-v="hard">Khó</button></div>
       <div class="seg" id="hfResult"><button data-v="">Mọi kết quả</button><button data-v="win">Thắng bot</button><button data-v="loss">Thua bot</button><button data-v="draw">Hoà</button></div>
+      <select class="sel hidden" id="hfDerby" aria-label="Derby"></select>
       <select class="sel" id="hfSport" aria-label="Môn"></select>
       <select class="sel" id="hfSort" aria-label="Sắp xếp"><option value="new">Mới nhất trước</option><option value="old">Cũ nhất trước</option><option value="margin">Cách biệt nhiều nhất</option></select>
     </div>

@@ -331,11 +331,13 @@ const N = require('../www/net.js');
   {
     // standing still in a match: down on bent knees, kept in the highlights
     const r = await page.evaluate(() => {
-      __api.startMatch({ mode: 'bot', level: 'hard', fmt: 'p1', maps: ['soccer'], mods: false, items: false, weather: false });
-      let maxC = 0, k = 0;
-      while (__game.state !== 'play' && k++ < 400) __api.step(1 / 60);
-      __game.world.players.forEach(p => { if (p.team === __game.me) p.idleT = 11; }); // (he has not pressed for 11 s)
-      for (let i = 0; i < 60 * 120 && __game.state !== 'over'; i++) { __api.step(1 / 60); maxC = Math.max(maxC, ...__game.world.players.map(p => p.crouch)); }
+      __api.startMatch({ mode: 'bot', level: 'hard', fmt: 'p2', maps: ['soccer'], mods: false, items: false, weather: false });
+      let maxC = 0, lastR = -1;
+      // (every round: he has not pressed for 11 s - a quick goal of the bot must not end it before he is all the way down)
+      for (let i = 0; i < 60 * 180 && __game.state !== 'over'; i++) {
+        if (__game.state === 'play' && __game.round !== lastR) { lastR = __game.round; __game.world.players.forEach(p => { if (p.team === __game.me) p.idleT = 11; }); }
+        __api.step(1 / 60); maxC = Math.max(maxC, ...__game.world.players.map(p => p.crouch));
+      }
       return { over: __game.state === 'over', maxC };
     });
     await page.click('#overTools [data-act="hlWatch"]'); await page.waitForTimeout(200);
@@ -437,6 +439,279 @@ const N = require('../www/net.js');
     await choose(si, 'style:arena', 0);
     const gone = await page.evaluate(() => Object.keys(BGAudio.tracks).length);
     check('...no sport plays it any more: the file is deleted', gone === 0);
+  }
+
+  console.log('--- v4.6.1: buttons pinned at the bottom, the online screen, the custom sports\' list ---');
+  {
+    await page.setViewportSize({ width: 844, height: 390 });
+    const made = () => page.evaluate(() => {
+      const t0 = Date.UTC(2026, 10, 1), id = k => 'c' + (t0 + k * 86400000).toString(36) + 'a1';
+      const defs = [['Đá bóng vui', 'soccer', 0], ['Rổ thần tốc', 'basket', 1], ['Bóng đá Sao Hoả', 'moon', 2], ['Zic zắc', 'soccer', 3], ['Ác mộng bom', 'bomb', 4]]
+        .map(([name, base, k]) => BGP.normMap({ id: id(k), base, name, objs: k === 3 ? [{ k: 'bar', x: 500, y: 500 }, { k: 'bar', x: 900, y: 400 }] : [] }).def);
+      localStorage.setItem('bgp_customs', JSON.stringify(defs));
+      localStorage.removeItem('bgp_customMeta'); localStorage.removeItem('bgp_customView');
+      const hist = [];
+      for (let i = 0; i < 4; i++) hist.push({ id: 'm' + i, date: Date.now(), mode: '2p', maps: [defs[1].id], score: [1, 0] });
+      hist.push({ id: 'mx', date: Date.now(), mode: '2p', maps: [defs[4].id, 'soccer'], score: [1, 0] });
+      hist.push({ id: 'mt', date: Date.now(), mode: 'bot', maps: [defs[0].id], score: [1, 0], test: true });
+      localStorage.setItem('bgp_history', JSON.stringify(hist));
+    });
+    // every screen of the menu: its buttons in a bar pinned at the bottom of the panel, there however far it is scrolled
+    const bars = [];
+    for (const [sc, sel] of [['setup', '[data-act="setup"][data-mode="bot"]'], ['online', '[data-act="online"]'], ['customs', '[data-act="custom"]'], ['settings', '[data-act="settings"]'],
+      ['shop', '[data-act="shop"]'], ['profiles', '[data-act="profiles"]'], ['stats', '[data-act="stats"]'], ['history', '[data-act="history"]'], ['derby', '[data-act="derby"]'], ['help', '[data-act="help"]']]) {
+      await page.evaluate(sel => document.querySelector('#menu ' + sel).click(), sel); await page.waitForTimeout(250);
+      bars.push(await page.evaluate(sc => {
+        const ov = document.getElementById(sc), panel = ov.querySelector('.panel'), bar = [...ov.querySelectorAll('.tools.stickyBar')].find(x => x.getClientRects().length);
+        if (!bar) return sc + ': none';
+        const at = () => Math.abs(bar.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom) < 8;
+        const top = at(); panel.scrollTop = panel.scrollHeight / 2; const mid = at(); panel.scrollTop = 0;
+        return sc + ': ' + (top && mid ? 'pinned' : 'loose') + ' (' + [...bar.querySelectorAll('button')].map(b => b.textContent.trim()).join(' · ') + ')';
+      }, sc));
+      await page.evaluate(sc => document.querySelector('#' + sc + ' .stickyBar [data-act="back"]').click(), sc); await page.waitForTimeout(200);
+    }
+    check('every screen of the menu: its buttons pinned at the bottom (Quay lại, BẮT ĐẦU, Nhập mã, Tạo môn mới, Xong...)', bars.every(x => /pinned/.test(x)), bars.join(' | '));
+    check('...the online screen: ← Quay lại on the left of a smaller ➕ Tạo phòng; it goes back to the menu', /online: pinned \(← Quay lại · ➕ Tạo phòng\)/.test(bars.join('|')) &&
+      await page.evaluate(() => !document.getElementById('onCreate').classList.contains('big') && !document.getElementById('menu').classList.contains('hidden')));
+    // the custom sports: searched, filtered, sorted, how many matches each was played in (5 sports, a made-up history)
+    await made(); await page.reload(); await page.waitForTimeout(600);
+    await page.evaluate(() => document.querySelector('#menu [data-act="custom"]').click()); await page.waitForTimeout(300);
+    const names = () => page.evaluate(() => [...document.querySelectorAll('#cuList .cuName')].map(e => e.textContent.replace(/^\S+ /, '')).join(', '));
+    const set = (id, v) => page.evaluate(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event(e.tagName === 'INPUT' ? 'input' : 'change')); }, [id, v]);
+    const df = await names();
+    await set('cuSort', 'new'); const nw = await names();
+    await set('cuSort', 'plays'); const pl = await names(), cnt = await page.evaluate(() => document.querySelector('#cuList .cuMeta').textContent);
+    await set('cuSort', 'name'); const nm = await names();
+    check('custom sports: in the order made by default (as ever); 🕒 newest first; 🔥 most played (counted from the history, not the test matches); A → Z',
+      df === 'Đá bóng vui, Rổ thần tốc, Bóng đá Sao Hoả, Zic zắc, Ác mộng bom' && nw === 'Ác mộng bom, Zic zắc, Bóng đá Sao Hoả, Rổ thần tốc, Đá bóng vui' && /^Rổ thần tốc, Ác mộng bom/.test(pl) && /4 trận/.test(cnt) &&
+      nm === 'Ác mộng bom, Bóng đá Sao Hoả, Đá bóng vui, Rổ thần tốc, Zic zắc', df + ' / ' + nw + ' / ' + pl + ' (' + cnt + ') / ' + nm);
+    await set('cuFind', 'bong'); const fb = await names(), fc = await page.evaluate(() => document.getElementById('cuCount').textContent);
+    await set('cuFind', ''); await set('cuFrom', 'b:soccer'); const fs1 = await names();
+    await set('cuFrom', 't:bomb'); const ft = await names();
+    check('...search by name (without the accents too: "bong" finds "Bóng", "bóng"); only those made from ⚽; only those with 💣',
+      fb === 'Bóng đá Sao Hoả, Đá bóng vui' && fc === '2 / 5 môn' && fs1 === 'Đá bóng vui, Zic zắc' && ft === 'Ác mộng bom', fb + ' (' + fc + ') / ' + fs1 + ' / ' + ft);
+    await set('cuFind', 'xyz');
+    const none = await page.evaluate(() => { const e = document.querySelector('#cuList .empty'); const t = e && e.textContent; e.querySelector('button').click(); return t; });
+    check('...nothing matches: said so, "✖ Bỏ lọc" shows them all again', /Không có môn nào khớp/.test(none) && (await names()).split(', ').length === 5, none);
+    const id3 = await page.evaluate(() => BGEditor._list()[3].id);
+    await page.evaluate(id => { __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['hard', 'hard'], fmt: 'p1', maps: [id], mods: false, items: false, weather: false }); for (let i = 0; i < 60 * 300 && __game.state !== 'over'; i++) __api.step(1 / 60); }, id3);
+    const after = await page.evaluate(id => BGEditor._meta()[id].plays, id3);
+    await page.reload(); await page.waitForTimeout(500);
+    const kept = await page.evaluate(id => [BGEditor._meta()[id].plays, JSON.parse(localStorage.getItem('bgp_customView')).sort], id3);
+    check('...a match played on one: its count goes up; the count and the order chosen kept after a restart', after === 1 && kept[0] === 1 && kept[1] === 'name', after + ' / ' + kept.join(', '));
+  }
+
+  console.log('--- v4.6.1: the derby matches in the history; each derby player\'s own outfit and ball ---');
+  {
+    await page.evaluate(() => {
+      ['bgp_history', 'bgp_derbies', 'bgp_customs', 'bgp_customMeta', 'bgp_customView'].forEach(k => localStorage.removeItem(k));
+      const p = JSON.parse(localStorage.getItem('bgp_prefs')); p.slots2 = ['b', 'b']; p.slotLv2 = ['hard', 'hard']; p.fmtType = 'p'; p.fmtPoints = 3; p.maps = ['soccer'];
+      p.hlMode = 'all'; p.askDress = false; p.replay = false; p.weather = false; localStorage.setItem('bgp_prefs', JSON.stringify(p));
+      const D = BGMeta.D; D.owned.ball.watermelon = 1; D.owned.ball.fire = 1; D.owned.hat.crown = 1; D.owned.hat.cowboy = 1; D.ball = 'classic';
+      D.profiles[0].hat = 'none'; D.profiles[1].hat = 'none'; BGMeta.save();
+    });
+    await page.reload(); await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelector('#menu [data-act="derby"]').click()); await page.waitForTimeout(200);
+    await page.click('#dNew'); await page.waitForTimeout(200);
+    const ins = await page.$$('#dlgBody input');
+    await ins[0].fill('Kinh điển'); await ins[1].fill('Nam'); await ins[2].fill('Hùng');
+    await page.click('#dlgBtns .btn.green'); await page.waitForTimeout(200);
+    const d0 = await page.evaluate(() => JSON.parse(localStorage.getItem('bgp_derbies'))[0]);
+    check('a new derby: each of its two players has his own outfit and ball (taken from P1 / P2 and the ball in use)', d0.look && d0.look.a && d0.look.b && d0.look.a.ball === 'classic' &&
+      d0.look.a.hat === 'none' && typeof d0.look.b.color === 'number', JSON.stringify(d0.look));
+    // the derby card: "👕 Trang phục & bóng" opens the players screen for the two of the derby
+    await page.evaluate(() => [...document.querySelectorAll('.dcard .hacts .chip')].find(b => /Trang phục/.test(b.textContent)).click()); await page.waitForTimeout(200);
+    const scr = await page.evaluate(() => ({ title: document.getElementById('profTitle').textContent, modeHidden: document.getElementById('profMode').classList.contains('hidden'),
+      names: [...document.querySelectorAll('#profCards input')].map(i => i.value + (i.readOnly ? '(ro)' : '')).join(','), vis: !document.getElementById('profiles').classList.contains('hidden') }));
+    check('...the players screen for the derby: its name, its two players (names changed in ✏️ Sửa), no 2 / 4 players choice', scr.vis && /Kinh điển/.test(scr.title) && scr.modeHidden &&
+      scr.names === 'Nam(ro),Hùng(ro)', JSON.stringify(scr));
+    const tab = t => page.evaluate(t => document.querySelector('#profTabs [data-tab="' + t + '"]').click(), t);
+    const pickItem = id => page.evaluate(id => document.querySelector('#profGrid .card[data-id="' + id + '"]').click(), id);
+    await tab('ball'); await pickItem('watermelon');
+    const ttlA = await page.evaluate(() => document.getElementById('profFor').textContent);
+    await tab('hat'); await pickItem('crown');
+    await page.evaluate(() => document.querySelectorAll('#profCards .pcard')[1].click()); await page.waitForTimeout(100);
+    await tab('ball');
+    const ballTabKept = await page.evaluate(() => document.querySelector('#profTabs .on').dataset.tab);
+    await pickItem('fire'); await tab('hat'); await pickItem('cowboy');
+    await tab('shirt');
+    const dA = await page.evaluate(() => JSON.parse(localStorage.getItem('bgp_derbies'))[0].look);
+    await page.evaluate(c => document.querySelectorAll('#profColors button')[c].click(), dA.a.color); await page.waitForTimeout(100);
+    const d1 = await page.evaluate(() => ({ look: JSON.parse(localStorage.getItem('bgp_derbies'))[0].look, ball: BGMeta.D.ball, h0: BGMeta.D.profiles[0].hat, h1: BGMeta.D.profiles[1].hat }));
+    check('...each one dressed on his own: Nam 👑 + 🍉 ball, Hùng 🤠 + 🔥 ball (the ball is his own here, not everybody\'s)', d1.look.a.hat === 'crown' && d1.look.a.ball === 'watermelon' &&
+      d1.look.b.hat === 'cowboy' && d1.look.b.ball === 'fire' && /Bóng của Nam/.test(ttlA) && ballTabKept === 'ball', JSON.stringify(d1.look) + ' · ' + ttlA);
+    check('...Hùng taking Nam\'s colour swaps the two; the P1 / P2 profiles and the ball of other matches unchanged', d1.look.b.color === dA.a.color && d1.look.a.color === dA.b.color &&
+      d1.ball === 'classic' && d1.h0 === 'none' && d1.h1 === 'none', JSON.stringify(d1));
+    // the shop from there: for the derby's players
+    await page.evaluate(() => document.querySelector('#profiles .stickyBar [data-act="shop"]').click()); await page.waitForTimeout(200);
+    const shop = await page.evaluate(() => [...document.querySelectorAll('#shopSlot button')].map(b => b.textContent).join(','));
+    await page.evaluate(() => document.querySelector('#shop .stickyBar [data-act="back"]').click()); await page.waitForTimeout(200);
+    check('...the shop from there dresses the derby\'s two (Nam / Hùng), back to their screen', shop === 'Nam,Hùng' && await page.evaluate(() => !document.getElementById('profiles').classList.contains('hidden')), shop);
+    await page.click('#profDone'); await page.waitForTimeout(200);
+    const back = await page.evaluate(() => ({ derby: !document.getElementById('derby').classList.contains('hidden'), card: document.querySelector('.dcard').innerText }));
+    check('...✔ Xong: back to the derbies; the card shows the two balls', back.derby && /Nam 🍉/.test(back.card) && back.card.indexOf('Hùng ' + await page.evaluate(() => BGMeta.find('ball', 'fire').icon)) >= 0, back.card.replace(/\n/g, ' | ').slice(0, 200));
+    // the players screen from the menu: the P1 / P2 profiles again
+    await page.evaluate(() => document.querySelector('#derby .stickyBar [data-act="back"]').click()); await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#menu [data-act="profiles"]').click()); await page.waitForTimeout(200);
+    const norm = await page.evaluate(() => ({ title: document.getElementById('profTitle').textContent, mode: document.getElementById('profMode').classList.contains('hidden'),
+      names: [...document.querySelectorAll('#profCards input')].map(i => i.value).join(',') }));
+    check('...the players screen from the menu: P1 / P2 again', !norm.mode && /Người chơi/.test(norm.title) && norm.names === await page.evaluate(() => BGMeta.D.profiles[0].name + ',' + BGMeta.D.profiles[1].name), JSON.stringify(norm));
+    await page.evaluate(() => document.querySelector('#profiles .stickyBar [data-act="back"]').click()); await page.waitForTimeout(200);
+
+    // a derby match: each in his own outfit, the two balls in turn - round 1 the left one's
+    const play = (aLeft, maps) => page.evaluate(([aLeft, maps]) => {
+      const id = JSON.parse(localStorage.getItem('bgp_derbies'))[0].id, rounds = [];
+      __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['hard', 'hard'], fmt: 'p3', maps: maps, mods: false, items: false, weather: false, derby: { id: id, aLeft: aLeft } });
+      const L = __game.looks, out = { hats: L.p.map(p => p.hat).join(','), balls: (L.balls || []).join(',') };
+      for (let i = 0; i < 60 * 400 && __game.state !== 'over'; i++) { if (__game.state === 'intro' && rounds[rounds.length - 1] !== __game.round + ':' + __game.looks.ball) rounds.push(__game.round + ':' + __game.looks.ball); __api.step(1 / 60); }
+      out.rounds = rounds; out.over = __game.state === 'over';
+      return out;
+    }, [aLeft, maps]);
+    const m1 = await play(true, ['soccer']);
+    const alt = r => r.every(x => { const [k, b] = x.split(':'); return b === (+k % 2 ? 'watermelon' : 'fire'); });
+    check('a derby match (Nam on the left): Nam 👑 on the left, Hùng 🤠 on the right; the balls 🍉 / 🔥 a round each, Nam\'s first', m1.over && m1.hats === 'crown,crown,cowboy,cowboy' &&
+      m1.balls === 'watermelon,fire' && m1.rounds.length >= 3 && alt(m1.rounds), JSON.stringify(m1));
+    const intro = await page.evaluate(() => { __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['hard', 'hard'], fmt: 'p3', maps: ['soccer'], mods: false, items: false, weather: false,
+      derby: { id: JSON.parse(localStorage.getItem('bgp_derbies'))[0].id, aLeft: false } }); __api.step(1 / 60, 10);
+      const said = []; const ctx = document.getElementById('c').getContext('2d'), f = ctx.fillText; ctx.fillText = function (t) { said.push(String(t)); return f.apply(this, arguments); };
+      __api.render(1 / 60); ctx.fillText = f; const r = [__game.looks.ball, said.filter(t => /Bóng của/.test(t)).join('|')]; __api.toMenu(); return r; });
+    check('...Hùng on the left: his 🔥 ball first; the round\'s banner says whose ball it is', intro[0] === 'fire' && /Bóng của Hùng/.test(intro[1]), intro.join(' · '));
+    // the highlights: each clip with the ball of its own round
+    await page.evaluate(() => __api.toMenu());
+    const m2 = await play(true, ['soccer']);
+    await page.waitForTimeout(300);
+    await page.click('#overTools [data-act="hlWatch"]'); await page.waitForTimeout(200);
+    const clips = [];
+    for (let k = 0; k < 14; k++) {
+      const s = await page.evaluate(() => __game.state === 'highlight' ? { ci: __game.hlp.ci, n: __game.hlp.hl.clips.length, r: __game.hlp.c.round, b: __game.looks.ball } : null);
+      if (!s) break;
+      clips.push(s);
+      if (s.ci === s.n - 1) break;
+      await page.click('#hlNextBtn'); await page.evaluate(() => __api.step(1 / 60, 40));
+    }
+    const rb = clips.map(c => c.r + ':' + c.b);
+    check('...its highlights: every clip with the ball of the round it is from', m2.over && clips.length >= 2 && alt(rb) && new Set(clips.map(c => c.b)).size === 2, rb.join(' '));
+    await page.evaluate(() => { if (__game.state === 'highlight') document.getElementById('hlClose') && document.getElementById('hlClose').click(); __api.toMenu(); });
+    await page.waitForTimeout(200);
+    // a match outside the derby: the profiles and the one ball as ever
+    const plain = await page.evaluate(() => { __api.startMatch({ mode: '2p', slots2: ['h', 'h'], fmt: 'p3', maps: ['soccer'], mods: false, items: false, weather: false });
+      const r = [__game.looks.ball, __game.looks.balls === undefined, __game.looks.p[0].hat]; __api.toMenu(); return r; });
+    check('...a match outside the derby: the P1 / P2 outfits and the ball of the shop, as ever', plain[0] === 'classic' && plain[1] && plain[2] === 'none', plain.join(','));
+    // one more 2-player match outside it in the history (finished)
+    await page.evaluate(() => { __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['hard', 'hard'], fmt: 'p1', maps: ['soccer'], mods: false, items: false, weather: false });
+      for (let i = 0; i < 60 * 300 && __game.state !== 'over'; i++) __api.step(1 / 60); __api.toMenu(); });
+
+    // the history: a 🏆 tab of the derby matches, one derby or who won it
+    await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#menu [data-act="history"]').click()); await page.waitForTimeout(300);
+    const all = await page.evaluate(() => document.querySelectorAll('#hList .hcard').length);
+    await page.evaluate(() => document.querySelector('#hTab [data-v="derby"]').click()); await page.waitForTimeout(200);
+    const dt = await page.evaluate(() => ({ n: document.querySelectorAll('#hList .hcard').length, tab: document.getElementById('hTabDerby').textContent,
+      hid: ['hfMode', 'hfLevel', 'hfResult'].every(id => document.getElementById(id).classList.contains('hidden')), sel: !document.getElementById('hfDerby').classList.contains('hidden'),
+      opts: [...document.getElementById('hfDerby').options].map(o => o.value + '=' + o.textContent.trim()), cards: [...document.querySelectorAll('#hList .hcard')].every(c => /🏆 Kinh điển/.test(c.textContent)) }));
+    check('history: a "🏆 Trận derby (2)" tab - only the derby matches (the other match not there); mode / bot / result hidden, a derby choice instead',
+      all === 3 && dt.n === 2 && /Trận derby \(2\)/.test(dt.tab) && dt.hid && dt.sel && dt.cards && /Mọi derby \(2\)/.test(dt.opts[0]) && /Kinh điển \(2\)/.test(dt.opts[1]), JSON.stringify(dt));
+    const recs = await page.evaluate(() => BGHL.history().filter(r => r.derby).map(r => r.derby.w));
+    const pickD = v => page.evaluate(v => { const e = document.getElementById('hfDerby'); e.value = v; e.dispatchEvent(new Event('change')); return document.querySelectorAll('#hList .hcard').length; }, v);
+    const did = await page.evaluate(() => JSON.parse(localStorage.getItem('bgp_derbies'))[0].id);
+    const want = w => recs.filter(x => x === w).length;
+    const wa = want('a') ? await pickD(did + '|a') : 0, wb = want('b') ? await pickD(did + '|b') : 0, wd = want('d') ? await pickD(did + '|d') : 0; // (only the choices there)
+    const opt = await page.evaluate(() => [...document.getElementById('hfDerby').options].map(o => o.textContent.trim()).join(' / '));
+    check('...one derby\'s matches won by Nam / by Hùng / drawn', wa === want('a') && wb === want('b') && wd === want('d') && wa + wb + wd === 2 && (want('a') ? /Nam thắng \(/.test(opt) : true) && (want('b') ? /Hùng thắng \(/.test(opt) : true), recs.join(',') + ' → ' + [wa, wb, wd].join(',') + ' · ' + opt);
+    await pickD('');
+    await page.evaluate(() => document.querySelector('#hTab [data-v=""]').click()); await page.waitForTimeout(200);
+    const back2 = await page.evaluate(() => ({ n: document.querySelectorAll('#hList .hcard').length, shown: !document.getElementById('hfMode').classList.contains('hidden'), sel: document.getElementById('hfDerby').classList.contains('hidden') }));
+    check('...📜 Tất cả trận: all 3 again, the usual filters back', back2.n === 3 && back2.shown && back2.sel, JSON.stringify(back2));
+    await page.evaluate(() => document.querySelector('#history .stickyBar [data-act="back"]').click()); await page.waitForTimeout(200);
+    // the match setup: the derby picked, its outfits from there and back
+    await page.evaluate(() => document.querySelector('#menu [data-act="setup"][data-mode="2p"]').click());
+    await page.waitForTimeout(200);
+    const onSetup = await page.evaluate(() => !document.getElementById('setup').classList.contains('hidden'));
+    if (onSetup) {
+      await page.evaluate(() => [...document.querySelectorAll('#derbySeg button')].find(b => /Kinh điển/.test(b.textContent)).click()); await page.waitForTimeout(200);
+      await page.click('#dlgBtns button:nth-child(1)'); await page.waitForTimeout(200);
+      await page.evaluate(() => [...document.querySelectorAll('#derbyInfo .chip')].find(b => /Trang phục/.test(b.textContent)).click()); await page.waitForTimeout(200);
+      const p = await page.evaluate(() => ({ prof: !document.getElementById('profiles').classList.contains('hidden'), title: document.getElementById('profTitle').textContent, done: document.getElementById('profDone').textContent }));
+      await page.click('#profDone'); await page.waitForTimeout(200);
+      const s2 = await page.evaluate(() => ({ setup: !document.getElementById('setup').classList.contains('hidden'), info: document.getElementById('derbyInfo').textContent }));
+      check('the match setup with the derby picked: "👕 Trang phục & bóng" there, ✔ Xong back to the setup (the derby still picked)', p.prof && /Kinh điển/.test(p.title) && /Xong/.test(p.done) &&
+        s2.setup && /Nam \(bên trái\)/.test(s2.info), JSON.stringify(p) + ' · ' + JSON.stringify(s2));
+      await page.evaluate(() => document.querySelector('#setup .stickyBar [data-act="back"]').click()); await page.waitForTimeout(200);
+    } else check('the match setup opens from the menu', false);
+  }
+
+  console.log('--- v4.6.1: the version on the menu; "🆕 Có bản cập nhật mới" in the Android app ---');
+  {
+    const vn = (fs.readFileSync(path.resolve(__dirname, '../android/version.env'), 'utf8').match(/VERSION_NAME=(\S+)/) || [])[1];
+    const web = await page.evaluate(() => ({ menu: document.getElementById('menuVer').textContent, v: __api.version, upd: document.getElementById('updBtn').classList.contains('hidden'),
+      check: document.getElementById('updCheck').classList.contains('hidden'), txt: document.getElementById('verTxt').textContent }));
+    check('the menu shows the game\'s version (the same as the APK\'s, android/version.env); the web version asks for no update', web.v === vn && web.menu === 'v' + vn && web.upd && web.check &&
+      web.txt.indexOf(vn) >= 0, JSON.stringify(web) + ' · ' + vn);
+    // the app: a stand-in for its native part (BGNative) and for GitHub's answer
+    const actx = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    await actx.addInitScript(() => {
+      const c = JSON.parse(localStorage.getItem('__stub') || '{}');
+      const m = JSON.parse(localStorage.getItem('bgp_meta') || '{}'); m.tutorialSkipped = true; localStorage.setItem('bgp_meta', JSON.stringify(m)); // (no first-run screen)
+      window.__log = { started: null, installed: false, opened: null };
+      window.BGNative = {
+        appVersion: () => c.ver || '4.6.0',
+        updateStart: (url, name) => { if (c.noDl) return false; window.__log.started = [url, name]; window.__n = 0; return true; },
+        updateStatus: () => (++window.__n < 4 ? 'run:' + window.__n * 1000000 + ':4000000' : 'ok:4000000:4000000'),
+        updateInstall: () => { window.__log.installed = true; return true; },
+        openUrl: u => { window.__log.opened = u; return true; }
+      };
+    });
+    let rel = null, asked = 0;
+    await actx.route('https://api.github.com/**', r => { asked++; return rel ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rel) }) : r.abort(); });
+    const apk = v => ({ name: 'BallgamesPhysics.apk', state: 'uploaded', size: 4000000, browser_download_url: 'https://github.com/hungpt06013/ballgames-physics/releases/download/v' + v + '/BallgamesPhysics.apk' });
+    const ap = await actx.newPage(), aerrs = [];
+    ap.on('pageerror', e => aerrs.push(String(e.stack || e)));
+    const open = async stub => {
+      await ap.evaluate(s => { localStorage.setItem('__stub', JSON.stringify(s)); }, stub || {});
+      await ap.reload(); await ap.waitForTimeout(1900);
+      return ap.evaluate(() => ({ dlg: document.getElementById('dialog').classList.contains('hidden') ? '' : document.getElementById('dlgTitle').textContent + ' | ' + document.getElementById('dlgBody').textContent,
+        btns: [...document.querySelectorAll('#dlgBtns button')].map(b => b.textContent).join(','), upd: document.getElementById('updBtn').classList.contains('hidden') ? '' : document.getElementById('updBtn').textContent,
+        menu: document.getElementById('menuVer').textContent }));
+    };
+    await ap.goto('file://' + path.resolve(__dirname, '../www/index.html')); await ap.waitForTimeout(300);
+    rel = { tag_name: 'v4.7', draft: false, prerelease: false, assets: [apk('4.7')] };
+    const a1 = await open();
+    check('the app 4.6.0 opened, 4.7 released: "🆕 Có bản cập nhật mới!" (4.7, 4.6.0, everything kept), Để sau / ⬇️ Cập nhật; 🆕 on the menu; v4.6.0 there',
+      /Có bản cập nhật mới/.test(a1.dlg) && /4\.7/.test(a1.dlg) && /4\.6\.0/.test(a1.dlg) && /giữ nguyên/.test(a1.dlg) && a1.btns === 'Để sau,⬇️ Cập nhật' && a1.upd === '🆕 Cập nhật' && a1.menu === 'v4.6.0', JSON.stringify(a1));
+    await ap.click('#dlgBtns .btn.green'); await ap.waitForTimeout(150);
+    const prog = await ap.evaluate(() => ({ t: document.getElementById('dlgTitle').textContent, started: window.__log.started }));
+    await ap.waitForTimeout(1800);
+    const fin = await ap.evaluate(() => ({ installed: window.__log.installed, closed: document.getElementById('dialog').classList.contains('hidden'), toast: document.getElementById('toast').textContent }));
+    check('...⬇️ Cập nhật: the APK of 4.7 downloaded in the app (a bar while it comes), then handed to the installer', /Đang tải bản 4\.7/.test(prog.t) && prog.started &&
+      prog.started[0] === apk('4.7').browser_download_url && prog.started[1] === 'BallgamesPhysics-4.7.apk' && fin.installed && fin.closed && /cài bản mới/.test(fin.toast), JSON.stringify(prog) + ' ' + JSON.stringify(fin));
+    const a2 = await open();
+    await ap.click('#dlgBtns button:nth-child(1)'); await ap.waitForTimeout(150);
+    const later = await ap.evaluate(() => document.getElementById('dialog').classList.contains('hidden'));
+    await ap.evaluate(() => document.getElementById('updBtn').click()); await ap.waitForTimeout(150); // (it pulses: never "stable" for a real click)
+    const again = await ap.evaluate(() => document.getElementById('dlgTitle').textContent);
+    await ap.click('#dlgBtns button:nth-child(1)'); await ap.waitForTimeout(100);
+    check('...Để sau: gone, the 🆕 button on the menu offers it again', /cập nhật/.test(a2.dlg) && later && /Có bản cập nhật mới/.test(again), again);
+    const a3 = await open({ noDl: true });
+    await ap.click('#dlgBtns .btn.green'); await ap.waitForTimeout(150);
+    const br = await ap.evaluate(() => [window.__log.opened, document.getElementById('toast').textContent]);
+    check('...an app that cannot download it itself: the browser downloads it', br[0] === apk('4.7').browser_download_url && /Trình duyệt/.test(br[1]), br.join(' · '));
+    const a4 = await open({ ver: '4.7' });
+    check('the app already 4.7: nothing asked, no 🆕', !a4.dlg && !a4.upd && a4.menu === 'v4.7', JSON.stringify(a4));
+    await ap.evaluate(() => { document.querySelector('#menu [data-act="settings"]').click(); }); await ap.waitForTimeout(150);
+    await ap.click('#updCheck'); await ap.waitForTimeout(600);
+    const t4 = await ap.evaluate(() => document.getElementById('toast').textContent);
+    check('...⚙️ Cài đặt → 🔄 Kiểm tra cập nhật: "you have the newest"', /mới nhất \(4\.7\)/.test(t4), t4);
+    await ap.evaluate(() => document.querySelector('#settings .stickyBar [data-act="back"]').click());
+    rel = { tag_name: 'v4.10.0', assets: [apk('4.10.0')] };
+    const a5 = await open({ ver: '4.9.2' });
+    rel = { tag_name: 'v4.8', assets: [] };
+    const a6 = await open();
+    rel = null;
+    const a7 = await open();
+    check('...4.10.0 is newer than 4.9.2 (by numbers, not letters); a release whose APK is not up yet, or no Internet: nothing asked', /4\.10\.0/.test(a5.dlg) && !a6.dlg && !a6.upd && !a7.dlg && !a7.upd && asked >= 6,
+      [a5.dlg.slice(0, 40), a6.dlg, a7.dlg, asked].join(' · '));
+    check('...no page errors in the app', !aerrs.length, aerrs.slice(0, 2).join(' || '));
+    await actx.close();
   }
 
   check('no page errors', !errs.length, errs.slice(0, 3).join(' || '));
