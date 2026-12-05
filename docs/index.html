@@ -7661,7 +7661,7 @@
     var mk = Object.keys(mods)[0];
     G.modName = mk ? E.MODS[mk].icon + ' ' + E.MODS[mk].name : '';
     if (G.ts && SHOT_TYPES[G.world.arena.type]) G.ts.shotRounds++; // (shots and clearances only where there is a goal to shoot at)
-    G.roundMods = mods; G.clipDone = false; G.hlw = G.hlm ? newWatch() : null; G.psT = [-9, -9, -9, -9]; G.pressT = [-9, -9, -9, -9];
+    G.roundMods = mods; G.clipDone = false; G.missDrop = null; G.hlw = G.hlm ? newWatch() : null; G.psT = [-9, -9, -9, -9]; G.pressT = [-9, -9, -9, -9];
     G.cf = G.hlw ? new CfLog() : null;
     if (G.playedMaps && G.playedMaps.indexOf(id) < 0) G.playedMaps.push(id);
     if (G.bot) G.bot.reset();
@@ -8781,7 +8781,9 @@
   //    header, or the ball meeting his body as his jump starts), or he is in the air after his own jump or dive
   //    (button pressed at most SAVE_JUMP seconds before - not just knocked up); a ball bouncing off someone standing
   //    there doing nothing, or off a shield, is no save,
-  //  - it happened in his own half.
+  //  - it happened in his own half,
+  //  - what he did kept it out: played again without his presses since the shot (in the air, also the jump that took
+  //    him up there), the ball goes in (CfLog.goesInWithout).
   // A scramble in front of goal (the ball crawling between players touching it all the time) has no saves.
   // Saves by the same side less than SAVE_CHAIN seconds apart make one bigger save, which is always kept; of the
   // single saves the most dangerous third is kept. Every point, and every round stopped by lightning, is kept too.
@@ -8811,7 +8813,11 @@
   // it - him (and, with one button per side, his team-mate) not pressing from then on, everybody else pressing as
   // they did until that touch and nothing after - would the ball `bi` have gone in for `att`? (When the last seconds
   // are not all there, it is taken as a save.)
-  CfLog.prototype.goesInWithout = function (w, by, def, att, bi, at) {
+  // (v4.6.3) Not only his last press: every press of his since `from` (the shot; for a touch in the air, the last
+  // SAVE_JUMP s - the jump that took him up there) is taken away, each from its start. A keeper who jumped at the shot
+  // and pressed again in the air to kick it away was still up there in the replay without that last press, the ball
+  // hit him anyway, and his save was lost (video 3).
+  CfLog.prototype.goesInWithout = function (w, by, def, att, bi, at, from) {
     var oldest = Math.max(0, this.n - CF_N + 1), kt = -1, k, n = this.t, m = this.m, i;
     for (k = this.n - 1; k >= oldest; k--) if (n[k % CF_N] + DT <= at + 1e-6) { kt = k; break; }
     if (kt < 0) return true;
@@ -8822,6 +8828,12 @@
     if (k1 < oldest) return true; // (no press of his in the log)
     var k0 = k1;
     while (k0 - 1 >= oldest && (m[(k0 - 1) % CF_N] & bit)) k0--;
+    if (from !== undefined) for (k = k0 - 1; k >= oldest && n[k % CF_N] >= from - 1e-6; k--) {
+      if (!(m[k % CF_N] & bit)) continue;
+      k0 = k;
+      while (k0 - 1 >= oldest && (m[(k0 - 1) % CF_N] & bit)) k0--;
+      k = k0;
+    }
     var snap = null;
     for (i = this.snaps.length - 1; i >= 0; i--) if (this.snaps[i].n <= k0) { snap = this.snaps[i]; break; }
     if (!snap) return true;
@@ -8829,7 +8841,9 @@
     var sim = E.copyWorld(cfWorld || (cfWorld = E.emptyWorld()), snap.w), pr = [false, false, false, false], went = false;
     sim.events = null;
     for (i = 0; i < 4; i++) if (sim.players[i].active) E.shapes(sim.players[i]);
-    var end = at + CF_MORE;
+    // (exactly CF_MORE s: the time adds up 1/120 at a time and can fall a hair short of it - one step more had a
+    // ball rolling in 1.2 s + 1 step after the touch counted)
+    var end = at + CF_MORE - 1e-6;
     for (k = snap.n; sim.time < end; k++) {
       var mk = k < this.n && sim.time < at - 1e-6 ? m[k % CF_N] : 0;
       for (i = 0; i < 4; i++) pr[i] = !!(mk & (1 << i)) && !((off & (1 << i)) && k >= k0);
@@ -8841,7 +8855,7 @@
     return went;
   };
   function newWatch() { return { tick: 0, threat: [null, null], cand: [], group: null, flight: [null, null], miss: [], lastT: [-1, -1], act: [null, null],
-    sf: [null, null], futNow: [-1, -1], futPrev: [-1, -1], blocks: [] }; }
+    sf: [null, null], futNow: [-1, -1], futPrev: [-1, -1], blocks: [], ended: [null, null], mlog: [], saved: [] }; }
   // he did something when he touched it at t: pressed his button just before (whatever part of him the ball met: a
   // kick, a header, or his body as the jump starts), or he is in the air after his own jump or dive
   function activeTouch(b, pid, t) { return G.pressT[pid] >= t - SAVE_ACTIVE || (b.lastAir && G.pressT[pid] >= t - SAVE_JUMP); }
@@ -8856,10 +8870,13 @@
     // him standing there does not make it his doing)
     var on = activeTouch(b, pid, tt), th = S.threat[bi];
     S.act[bi] = { t: tt, pid: pid, on: on };
-    if (th && team === 1 - th.att && on) { th.act = pid; th.actX = b.x; th.actT = tt; }
+    if (th && team === 1 - th.att && on) { th.act = pid; th.actX = b.x; th.actT = tt; th.actAir = b.lastAir; }
     // the attackers touched it again: a new shot - a deflection of the one before does not make stopping this one his
     if (th && team === th.att) th.act = undefined;
     S.cand.forEach(function (c) { if (c.bi === bi && pid !== c.by && tt > c.t) c.other = true; });
+    // (v4.6.3) after a near miss: the other side touched that ball, then the shooters won it back (a goal after that
+    // is a new chance - the near miss before it still shows)
+    S.mlog.forEach(function (m) { if (m.bi === bi && tt > m.at + 1e-6) { if (team !== m.team) m.def = true; else if (m.def) m.won = true; } });
   }
   function watchSaves(w) {
     var S = G.hlw, A = w.arena, ev = w.events, i;
@@ -8921,9 +8938,11 @@
     if (!active && th.act !== undefined && th.actT > b.touchT[th.att]) { by = th.act; x = th.actX; at = th.actT; active = true; }
     if (!active) { block('standing'); return; } // it hit him standing there
     if (def === 0 ? x > W / 2 : x < W / 2) { block('their half'); return; } // not in his own half
-    // what he did has to be what kept it out: played again without his press, would it have gone in? A ball that
-    // would have hit him (or a team-mate) anyway - it came straight at his feet - was no save, whatever he did
-    if (G.cf && !G.cf.goesInWithout(w, by, def, th.att, bi, at)) { block('anyway'); return; }
+    // what he did has to be what kept it out: played again without his presses (all of them since the shot; in the
+    // air, also the jump that took him up), would it have gone in? A ball that would have hit him (or a team-mate)
+    // anyway - it came straight at his feet - was no save, whatever he did
+    var air = at === t ? b.lastAir : th.actAir, from = air ? at - SAVE_JUMP : Math.max(shot, at - SAVE_JUMP);
+    if (G.cf && !G.cf.goesInWithout(w, by, def, th.att, bi, at, from)) { block('anyway'); return; }
     why('save?', bi, by, x);
     S.cand.push({ bi: bi, att: th.att, def: def, t: t, by: by, shot: shot, danger: th.danger, th: th });
   }
@@ -8937,36 +8956,65 @@
   // several steps, and only the real flight counts.) The moment it is closest is the moment shown. How good a miss it
   // was: how close, hitting the frame, a long shot, a shot in the air, the power. The best fifth of a match's misses
   // go into its highlight.
-  var MISS_LOOK = 2, MISS_SPEED = 450, MISS_SHARE = 0.2, MISS_NEAR = { goal: 1.9, hoop: 1.5, posts: 1.5 }, MISS_FROM = 0.1, MISS_CUT = 0.15;
+  // (v4.6.3, from the player's videos) A shot hitting the frame of the goal it is going for (frameHit: the bar over the
+  // goal mouth - its front corner too -, the top of a post of the posts) while still on its way there is always a near miss,
+  // the nearest there is (gap 0): the closeness alone missed a shot off the front corner of the bar dropping onto the
+  // line (only a 3 px band of that corner was measured, and not once the ball came back off it - video 4). It stays a
+  // near miss when a player touched the ball in the same step or just before it hit the frame (MISS_WOOD s: the
+  // keeper's head and the bar together - video 1), unless that touch was a save. Under the bar a ball creeping
+  // toward the line (slower than 100) is measured too: a ball stopping on the line is a near miss.
+  var MISS_LOOK = 2, MISS_SPEED = 450, MISS_SHARE = 0.2, MISS_NEAR = { goal: 1.9, hoop: 1.5, posts: 1.5 }, MISS_FROM = 0.1, MISS_CUT = 0.15, MISS_WOOD = 0.04;
   function followFlight(w, S, bi, b) {
     var A = w.arena, f = S.flight[bi], last = Math.max(b.touchT[0], b.touchT[1]);
     if (!MISS_NEAR[A.type]) return;
+    // (in basketball the closeness sees the rim: one coming up under it is no miss; the first touch of the frame is
+    // the moment shown)
+    var wood = A.type !== 'hoop', hit = function (g) { return (w.events.length > 0 && frameHit(w, b, g.team, true)) || frameTouch(A, b, g.team); };
+    if (wood && f && f.tw > 0 && !f.wood && hit(f)) { f.gap = 0; f.at = w.time; f.wood = f.post = true; }
+    // a flight ended by a touch an instant ago, the ball hitting that frame now: the keeper's head, then the bar
+    var e = S.ended[bi];
+    if (e && w.time - e.end > MISS_WOOD + 1e-9) e = S.ended[bi] = null;
+    if (wood && e && e.tw > 0 && hit(e)) { S.ended[bi] = null; e.gap = 0; e.at = w.time; e.wood = e.post = true; addMiss(S, e, A); }
     if (f && last > f.shot) { endFlight(w, S, bi, last); f = null; } // touched again: that flight is over
     if (!f) {
       if (b.lastTeam < 0 || last < 0 || w.time - last > 0.03) return; // a flight starts right at a touch
-      f = S.flight[bi] = { bi: bi, team: b.lastTeam, by: b.lastPid, shot: last, x0: b.x, air: b.lastAir, sp: 0, gap: Infinity, at: 0, post: false };
+      f = S.flight[bi] = { bi: bi, team: b.lastTeam, by: b.lastPid, shot: last, x0: b.x, air: b.lastAir, sp: 0, gap: Infinity, at: 0, post: false, tw: 0 };
     }
     var age = w.time - f.shot;
     if (age <= 0.15) f.sp = Math.max(f.sp, Math.sqrt(b.vx * b.vx + b.vy * b.vy)); // its pace once the kick is done
     if (age > MISS_LOOK) { endFlight(w, S, bi); return; }
     var toward = f.team === 1 ? -b.vx : b.vx;
-    var g = age >= MISS_FROM && (A.type === 'hoop' || toward > 100) ? E.scoreGap(A, b, f.team) : Infinity;
+    f.tw = toward; // (for the next step: the frame hit sends it back)
+    var g = age >= MISS_FROM && (A.type === 'hoop' || toward > 100 || (A.type === 'goal' && toward >= 0 && b.y > A.goalTop + 4)) ? E.scoreGap(A, b, f.team) : Infinity;
     if (g < f.gap) { f.gap = g; f.at = w.time; }
   }
   // a flight is over (touched again at time `touch`, or long enough): it was a near miss if it came close enough -
-  // and was not stopped right there (a ball blocked on the line or under the ring was not missed, it was stopped)
+  // and was not stopped right there (a ball blocked on the line or under the ring was not missed, it was stopped);
+  // one that hit the frame was missed, whoever touched it then
   function endFlight(w, S, bi, touch) {
     var f = S.flight[bi], A = w.arena, R = A.P.ballR;
     S.flight[bi] = null;
-    if (!f || f.sp < MISS_SPEED || !(f.gap <= MISS_NEAR[A.type] * R)) return;
-    if (touch !== undefined && touch - f.at < MISS_CUT) { if (G.dbg) G.dbg.push({ r: 'miss-x', t: f.shot, round: G.round, by: f.by, gap: +(f.gap / R).toFixed(2), at: +f.at.toFixed(2) }); return; }
-    if (G.dbg) G.dbg.push({ r: 'miss?', t: f.shot, round: G.round, by: f.by, gap: +(f.gap / R).toFixed(2), at: +f.at.toFixed(2) });
-    S.miss.push({ bi: bi, team: f.team, by: f.by, shot: f.shot, at: f.at, close: 1 - f.gap / (MISS_NEAR[A.type] * R),
-      far: Math.abs((f.team === 0 ? W : 0) - f.x0) > 700, air: f.air, sp: f.sp, post: f.post });
+    if (!f) return;
+    if (touch !== undefined && !f.wood) S.ended[bi] = Object.assign(f, { end: w.time });
+    if (f.sp < MISS_SPEED || !(f.gap <= MISS_NEAR[A.type] * R)) return;
+    if (touch !== undefined && touch - f.at < MISS_CUT && !f.wood) { if (G.dbg) G.dbg.push({ r: 'miss-x', t: f.shot, round: G.round, by: f.by, gap: +(f.gap / R).toFixed(2), at: +f.at.toFixed(2) }); return; }
+    S.ended[bi] = null;
+    addMiss(S, f, A);
+  }
+  function addMiss(S, f, A) {
+    var R = A.P.ballR;
+    if (f.sp < MISS_SPEED) return;
+    if (G.dbg) G.dbg.push({ r: 'miss?', t: f.shot, round: G.round, by: f.by, gap: +(f.gap / R).toFixed(2), at: +f.at.toFixed(2), wood: f.wood ? 1 : undefined });
+    var m = { bi: f.bi, team: f.team, by: f.by, shot: f.shot, at: f.at, close: 1 - f.gap / (MISS_NEAR[A.type] * R),
+      far: Math.abs((f.team === 0 ? W : 0) - f.x0) > 700, air: f.air, sp: f.sp, post: f.post };
+    S.miss.push(m); S.mlog.push(m);
   }
   function fileMiss(m) {
+    // (v4.6.3) the same moment was a save (the keeper's fingertips put it onto the bar): the save is what it was
+    var S = G.hlw;
+    if (S && S.saved.some(function (s) { return s.bi === m.bi && Math.abs(s.t - m.at) <= 0.1 + 1e-6; })) { if (G.dbg) G.dbg.push({ r: 'miss-s', t: m.at, round: G.round, by: m.by }); return; }
     if (G.dbg) G.dbg.push({ r: 'miss', t: m.at, round: G.round, by: m.by });
-    if (G.ts && m.by >= 0) G.ts.miss[m.by]++;
+    if (G.ts && m.by >= 0) { G.ts.miss[m.by]++; m.counted = true; }
     var rec = G.rec, r = recRange();
     var beauty = m.close + (m.post ? 0.25 : 0) + (m.far ? 0.2 : 0) + (m.air ? 0.15 : 0) + 0.2 * Math.min(1, m.sp / 1800);
     var from = rec.frameAt(Math.max(m.shot, m.at - 3) - CLIP_PRE, r.oldest, r.newest);
@@ -8998,6 +9046,7 @@
     if (s.kind === 'block') { addBlock(s); return; }
     if (G.dbg) G.dbg.push({ r: 'save', t: s.t, round: G.round, by: s.by });
     var S = G.hlw, g = S.group;
+    S.saved.push({ bi: s.bi, t: s.t });
     statAdd(s.by, 'saves');
     // (v4.4) basketball: a block is called out as it happens
     if (G.world && G.world.arena.P.arm && G.state === 'play' && !G.demo && s.by >= 0) { G.note = '✋ ' + whoName(s.by) + ' CHẶN BÓNG!'; G.noteT = 1.4; }
@@ -9070,8 +9119,12 @@
       kind: kind, team: G.scorer, credit: G.credit, word: G.word, sub: G.sub, score: G.score.slice(), sc0: G.noPoint ? G.score.slice() : (G.scoreBefore || G.score).slice(),
       name: G.noPoint ? '' : scorerName(G.scorer, G.credit) });
     // a goal never shows "SUÝT VÀO!" for the side that scored it: that near miss (off the bar, rolling on the line...)
-    // was the same attack, and it went in
-    if (clip && kind === 'goal') clip.marks = clip.marks.filter(function (m) { return !(m.kind === 'miss' && m.team === G.scorer); });
+    // was the same attack, and it went in (v4.6.3: not one after which the other side had the ball and the scorers
+    // won it back - hlScored)
+    var drop = G.missDrop || [];
+    if (clip && kind === 'goal') clip.marks = clip.marks.filter(function (m) {
+      return !(m.kind === 'miss' && m.team === G.scorer && drop.some(function (t) { return Math.abs(t - (clip.t + m.t)) < 0.01; }));
+    });
     if (clip) G.hlm.clips.push(clip);
   }
   // a point was scored (team) or the round was stopped (-1): saves are settled and the round's watching ends
@@ -9085,10 +9138,23 @@
     S.cand.forEach(function (c) { if (c.att !== team || c.bi !== sb || wonBack(c)) addSave(c); });
     S.cand = []; S.threat = [null, null];
     endShots(S, team, sb);
-    S.flight = [null, null]; // (a flight still going went in)
-    // a 'near miss' of the side that has just scored was the start of this point (it went in in the end): not a miss
-    S.miss.forEach(function (m) { if (m.team !== team) fileMiss(m); });
+    // a flight still going: the scorers' one on the ball that went in went in (no miss); any other one is over now,
+    // and may have been a near miss (v4.6.3: off the bar, flying back untouched all the way into the other goal - the
+    // moon, the giant ball - it was dropped with the point)
+    for (var fi = 0; fi < 2; fi++) if (S.flight[fi] && !(S.flight[fi].team === team && fi === sb)) endFlight(G.world, S, fi);
+    S.flight = [null, null]; S.ended = [null, null];
+    // a 'near miss' of the side that has just scored was the start of this point (it went in in the end): not a miss -
+    // unless the other side had that ball in between and the scorers won it back (v4.6.3: the bar, the keeper clears
+    // it, a goal from a new attack: the near miss was a chance of its own)
+    var same = function (m) { return m.team === team && m.bi === sb && !m.won; };
+    S.miss.forEach(function (m) { if (!same(m)) fileMiss(m); });
     S.miss = [];
+    // (v4.6.3) one of them already filed - the ball went in after all, a while later (off the bar, down, back up and
+    // in) - is taken back: from the match's stats, and from the highlight (its mark goes out of the clip it is in)
+    var drop = S.mlog.filter(same);
+    drop.forEach(function (m) { if (m.counted) { m.counted = false; if (G.ts && m.by >= 0) G.ts.miss[m.by]--; } });
+    G.missDrop = drop.map(function (m) { return m.at; });
+    if (G.hlm && drop.length) unfileMisses(team, G.missDrop);
     // the same side conceded soon after its saves: a save after which the scorers never touched that ball again (it
     // went in off him, or off his side) saved nothing at all. One they had to win the ball back after (a header over
     // the bar, then the rebound knocked in) was a real save: it stays, and the goal's clip shows it (video 4).
@@ -9105,6 +9171,21 @@
       statAdd(s.by, 'blocks', -1); if (G.dbg) G.dbg.push({ r: 'block-x', t: G.world.time, round: G.round, by: s.by });
     });
     G.hlw = null;
+  }
+  // (v4.6.3) the near-miss marks of `team` at the times `at` taken out of this round's clips: a clip left with nothing
+  // goes, one still holding a save or another near miss is filed again as what it is now
+  function unfileMisses(team, at) {
+    [G.hlm.clips, G.hlm.singles, G.hlm.misses].forEach(function (list) {
+      for (var i = list.length - 1; i >= 0; i--) {
+        var c = list[i];
+        if (c.round !== G.round) continue;
+        var keep = c.marks.filter(function (k) { return !(k.kind === 'miss' && k.team === team && at.some(function (t) { return Math.abs(t - (c.t + k.t)) < 0.01; })); });
+        if (keep.length === c.marks.length) continue;
+        list.splice(i, 1);
+        c.marks = keep;
+        if (keep.some(function (k) { return k.kind === 'save' || k.kind === 'miss'; })) fileClip(c);
+      }
+    });
   }
   // the attackers touched the saved ball again after the save (a rebound, a new shot)
   function wonBack(s) { var b = G.world.balls[s.bi]; return !!b && b.touchT[1 - s.def] > s.t + 1e-6; }
@@ -9181,16 +9262,53 @@
     }
   }
   // this step, did ball b hit the frame of the goal team D attacks: the bar over the goal mouth (not the roof of the
-  // goal behind it), the ring or the board (not the pole or the arm under it), a post
-  function frameHit(w, b, D) {
+  // goal behind it), the ring or the board (not the pole or the arm under it), a post (`bar`: near its top, where the
+  // bar is - a near miss; a kick low into the post is nowhere near)
+  function frameHit(w, b, D, bar) {
     var A = w.arena, R = A.P.ballR, ev = w.events;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
       if (e.t !== 'post' || (D === 0 ? e.x < W / 2 : e.x > W / 2) || Math.hypot(e.x - b.x, e.y - b.y) > R + 14) continue;
-      var x = D === 0 ? W - e.x : e.x; // (from the end of the goal it attacks)
-      if (A.type === 'goal' ? Math.abs(x - A.goalD) <= 24 : A.type === 'hoop' ? x >= A.boardX - 3 && e.y <= A.rimY + 50 : A.type === 'posts') return true;
+      var h = hitPoint(A, b, e), x = D === 0 ? W - h.x : h.x; // (from the end of the goal it attacks)
+      if (A.type === 'goal' ? Math.abs(x - A.goalD) <= 24 : A.type === 'hoop' ? x >= A.boardX - 3 && h.y <= A.rimY + 50 : A.type === 'posts' && (!bar || h.y <= A.barY + R)) return true;
     }
     return false;
+  }
+  // (v4.6.3) where on the frame the ball met it: the event's point is the frame's point nearest to where the step took
+  // the ball (into it), and a fast ball goes on past the touch within the step (dropping onto the top of a post at 900,
+  // 7 px further down it - no longer at its top). The touch: the gap from where the ball was at the start of the step,
+  // closing at the speed it hit with.
+  function hitPoint(A, b, e) {
+    var s = null, best = 1, q = [0, 0];
+    A.segs.forEach(function (g) { segPoint(g, e.x, e.y, q); var d = Math.hypot(q[0] - e.x, q[1] - e.y); if (d < best) { best = d; s = g; } });
+    if (!s || !(e.v > 0)) return e;
+    segPoint(s, b.prevX, b.prevY, q);
+    var u = Math.max(0, Math.min(1, (Math.hypot(b.prevX - q[0], b.prevY - q[1]) - A.P.ballR - s.r) / (e.v * DT)));
+    return { x: q[0] + u * (e.x - q[0]), y: q[1] + u * (e.y - q[1]) };
+  }
+  // (v4.6.3) the ball touching that frame by the geometry alone - a graze too soft to bounce off it with a sound (the
+  // engine's event needs 150 into it: one skimming the top of the bar went unseen), or one a fast ball clips half
+  // way through a step: its centre at most a hair (1 px) further from the frame than touching, at the end of the step
+  // or half way through it, where the frame counts (as frameHit)
+  function frameTouch(A, b, D) {
+    var R = A.P.ballR, segs = A.segs, q = [0, 0];
+    for (var i = 0; i < segs.length; i++) {
+      var s = segs[i];
+      if (s.obj || (D === 0 ? Math.max(s.x1, s.x2) < W / 2 : Math.min(s.x1, s.x2) > W / 2)) continue;
+      for (var k = 0; k < 2; k++) {
+        var px = k ? (b.prevX + b.x) / 2 : b.x, py = k ? (b.prevY + b.y) / 2 : b.y;
+        segPoint(s, px, py, q);
+        if (Math.hypot(px - q[0], py - q[1]) > R + s.r + 1) continue;
+        var x = D === 0 ? W - q[0] : q[0];
+        if (A.type === 'goal' ? Math.abs(x - A.goalD) <= 24 : A.type === 'posts' && q[1] <= A.barY + R) return true;
+      }
+    }
+    return false;
+  }
+  function segPoint(s, px, py, out) {
+    var dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx * dx + dy * dy, t = l2 > 0 ? ((px - s.x1) * dx + (py - s.y1) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    out[0] = s.x1 + dx * t; out[1] = s.y1 + dy * t;
   }
   function followShot(w, S, bi, b) {
     var A = w.arena, f = S.sf[bi], last = Math.max(b.touchT[0], b.touchT[1]);
@@ -9711,7 +9829,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.6.2';
+  var GAME_VERSION = '4.6.3';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)

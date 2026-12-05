@@ -267,7 +267,7 @@ const path = require('path');
   // 18. shot off the end of the crossbar
   const dys = []; for (let dy = -60; dy >= -140; dy -= 2) dys.push(dy);
   r = await find({}, dys.map(dy => ({ ball: 'g => ({ x: g.goalD + 320, y: g.goalTop + (' + dy + '), vx: -1000, vy: 0 })' })),
-    x => x.score === '0-0' && /miss\?\(1\)/.test(x.dbg));
+    x => x.score === '0-0' && /miss\?\((0|1)\)/.test(x.dbg)); // (v4.6.3: hitting the bar's end is gap 0, a frame hit)
   check('shot off the crossbar: near miss', r.found && /miss\[miss\]/.test(r.clips), short(r));
   // 19. basketball: off the front of the rim
   const lobs = []; for (let vx = -500; vx >= -720; vx -= 20) for (const vy of [-900, -1000]) lobs.push({ vx, vy });

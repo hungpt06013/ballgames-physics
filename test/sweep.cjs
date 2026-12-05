@@ -4,13 +4,15 @@
 // (the rebound knocked in by the attackers at any delay, the ball going in off his own team-mate, a second shot saved
 // again). Each one is played by the real game and judged again, step by step, by an independent referee written from
 // the rules in CHI_TIET.md, with the exact what-if (the same moment played on with full physics, nobody on the
-// defending side pressing from the press that made the touch). The referee first checks it reproduces the real game
+// defending side pressing from the press that made the touch - v4.6.3: from the first of his presses since the shot, or
+// in the air in the last 1.5 s). The referee first checks it reproduces the real game
 // exactly from the same start with the same presses. Every disagreement is listed.
 //   node test/sweep.cjs          - everything (a few minutes)
 //   node test/sweep.cjs quick    - every 4th situation
+//   node test/sweep.cjs shots | multi | after   - only those situations
 const { chromium } = require('playwright');
 const path = require('path');
-const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filter(x => process.argv.indexOf(x) >= 0)[0];
+const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots', 'multi'].filter(x => process.argv.indexOf(x) >= 0)[0];
 (async () => {
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' }).catch(() => chromium.launch());
   const page = await (await browser.newContext({ viewport: { width: 800, height: 380 } })).newPage();
@@ -26,7 +28,8 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
     const LOOK = 1.6, PACE = 400, GAP = 0.15, ACTIVE = 0.35, JUMP = 1.5, CONFIRM = 0.25, MORE = 1.2, CHAIN = 3;
     // one situation, from red's point of view (red keeper = body 0, defends the left goal; blue shot it; o.mirror: the
     // same on the right side with the blue keeper). o = { map, mode, mirror, kx: keeper x, mate: x of his team-mate,
-    // shot: { x, y, vx, vy }, press: [at, dur] (s after the shot) or null,
+    // shot: { x, y, vx, vy }, press: [at, dur] (s after the shot) or null - or presses: [[at, dur], ...] (v4.6.3: a jump,
+    // then pressing again in the air...),
     // after: { at, kind: 'attIn' | 'mateIn', x, y, vx, vy, press2 } (at s after the ball was turned away) }
     window.__sw = function (o) {
       const E = BGP, G = __game, M = !!o.mirror, WW = E.W, four = o.mode === 'team4' || o.mode === 'ffa';
@@ -69,7 +72,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
       try {
         for (let i = 0; i < secs * 120 && G.state === 'play'; i++) {
           const now = w.time - t0;
-          if (o.press && Math.abs(now - o.press[0]) < 0.0045) G.hold[slot] = w.time + o.press[1];
+          (o.presses || (o.press ? [o.press] : [])).forEach(q => { if (Math.abs(now - q[0]) < 0.0045) G.hold[slot] = w.time + q[1]; });
           // the moment a defender's touch has turned the ball away (no longer going in), the clock for o.after starts
           const last = rec[rec.length - 1];
           if (f && turned < 0 && last && last.tD > t0 && !last.fut) turned = w.time;
@@ -79,7 +82,10 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
             const st = { x: mx(f.x), y: f.y, vx: M ? -f.vx : f.vx, vy: f.vy, team, pid };
             inj.push({ k: rec.length, st });
             b.x = b.prevX = st.x; b.y = b.prevY = st.y; b.vx = st.vx; b.vy = st.vy;
-            b.lastTeam = team; b.lastBy[team] = pid; b.lastPid = pid; b.touchT[team] = w.time; b.lastKind = 'head'; b.lastX = b.x; b.lastAir = false;
+            b.lastTeam = team; b.lastBy[team] = pid; b.lastPid = pid; b.lastKind = 'head'; b.lastX = b.x; b.lastAir = false;
+            // (stamped as a touch in the step about to run is - the game's clock moves on at the start of a step -, not with
+            // the time of the step before: that tied it with a keeper's touch in that step, as if both were the same moment)
+            b.touchT[team] = w.time + 1 / 120;
           }
           if (rbT >= 0 && f.press2 && Math.abs(w.time - rbT - f.press2[0]) < 0.0045) G.hold[slot] = w.time + f.press2[1];
           __api.step(1 / 120);
@@ -106,7 +112,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
         const pr = [false, false, false, false];
         for (let k = 0; until === undefined ? k < rec.length : sim.time < until - 1e-9; k++) {
           const q = inj.find(j => j.k === k), bb = sim.balls[0];
-          if (q && k < k0 && k <= kEnd) { bb.x = bb.prevX = q.st.x; bb.y = bb.prevY = q.st.y; bb.vx = q.st.vx; bb.vy = q.st.vy; bb.lastTeam = q.st.team; bb.lastBy[q.st.team] = q.st.pid; bb.lastPid = q.st.pid; bb.touchT[q.st.team] = sim.time; bb.lastKind = 'head'; bb.lastX = bb.x; bb.lastAir = false; }
+          if (q && k < k0 && k <= kEnd) { bb.x = bb.prevX = q.st.x; bb.y = bb.prevY = q.st.y; bb.vx = q.st.vx; bb.vy = q.st.vy; bb.lastTeam = q.st.team; bb.lastBy[q.st.team] = q.st.pid; bb.lastPid = q.st.pid; bb.touchT[q.st.team] = sim.time + 1 / 120; bb.lastKind = 'head'; bb.lastX = bb.x; bb.lastAir = false; }
           for (let i = 0; i < 4; i++) pr[i] = k < rec.length && k <= kEnd && rec[k].pr[i] && !(off.indexOf(i) >= 0 && k >= k0);
           const sc = orig(sim, pr);
           if (sc >= 0) return { sc, sim };
@@ -161,7 +167,11 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
           if (cr.x > WW / 2) { why.push('their half'); continue; }
           // the what-if: from the press that made the credited touch, the defending side (one button per side) or
           // that player (his own button) not pressing, everybody else as before until the touch, nothing after
-          const k0 = pressStart(cr.pid, cr.k);
+          let k0 = pressStart(cr.pid, cr.k);
+          // (v4.6.3) not only that press: every press of his since the shot - for a touch in the air, the last JUMP s (the
+          // jump that took him up) -, each from its start (rec[j].t is the time after step j)
+          const from = cr.air ? cr.t - JUMP : Math.max(tShot, cr.t - JUMP);
+          if (k0 >= 0) for (let j = k0 - 1; j >= 0 && rec[j].t - 1 / 120 >= from - 1e-6; j--) if (rec[j].pr[cr.pid]) { k0 = pressStart(cr.pid, j); j = k0; }
           const off = four ? [cr.pid] : [0, 1, 2, 3].filter(i => P[i].team === DEF);
           const wi = k0 < 0 ? { sc: ATT } : replay(off, k0, cr.k, cr.t + MORE);
           if (wi.sc !== ATT) { why.push('anyway'); continue; }
@@ -243,6 +253,13 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
   // the posts / around his half
   const spots = g => g.type === 'goal' ? [15, 50, 90, 140, 200].map(d => g.goalD + d) : g.type === 'hoop' ? [175, 210, 250, 300, 380] :
     g.type === 'posts' ? [150, 200, 270, 360, 480] : [180, 330, 480, 630];
+  // (v4.6.3) several presses for one shot (s after it): a jump, then pressing again in the air to kick it (video 3),
+  // taps one after another, a long hold then a tap, a tap then a long hold - early, half way, late
+  const r3 = x => +x.toFixed(3);
+  const multi = T => [
+    [[0, 0.1], [0.2, 0.15]], [[0, 0.1], [0.35, 0.15]], [[0, 0.2], [0.45, 0.2]], [[0, 0.1], [0.6, 0.2]],
+    [[r3(0.15 * T), 0.1], [r3(0.15 * T + 0.25), 0.2]], [[r3(0.3 * T), 0.1], [r3(0.3 * T + 0.2), 0.2]], [[r3(0.5 * T), 0.1], [r3(0.5 * T + 0.2), 0.2]],
+    [[0, 0.08], [0.18, 0.08], [0.36, 0.15]], [[0, 0.5], [0.6, 0.15]], [[0, 0.1], [0.25, 0.6]]];
   const stats = {}, bad = [];
   let total = 0, reproBad = 0;
   async function sweep(label, base, opts) {
@@ -251,9 +268,9 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
     const st = stats[label] = { n: 0, saves: 0, same: 0, missed: 0, extra: 0, hlMissing: 0 };
     for (const s of list) {
       const T = s.T;
-      const presses = [null].concat([0, 0.2, 0.4, 0.55, 0.7, 0.85].map(f => [Math.max(0, +(f * T).toFixed(3)), 0.3]));
+      const presses = opts && opts.multi ? multi(T) : [null].concat([0, 0.2, 0.4, 0.55, 0.7, 0.85].map(f => [Math.max(0, +(f * T).toFixed(3)), 0.3]));
       for (const kx of kxs) for (const press of presses) {
-        const o = Object.assign({}, base, { kx, shot: s.shot, press }, opts && opts.extra ? opts.extra(s, g) : {});
+        const o = Object.assign({}, base, { kx, shot: s.shot }, opts && opts.multi ? { presses: press } : { press }, opts && opts.extra ? opts.extra(s, g) : {});
         const r = await run(o);
         total++; st.n++;
         if (!r.repro) { reproBad++; bad.push({ label, kind: 'referee could not reproduce', s: { dist: s.dist, h: s.h, vx: s.vx, kind: s.kind }, kx, press }); continue; }
@@ -271,7 +288,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
       (st.missed ? ' | game MISSED ' + st.missed : '') + (st.extra ? ' | game EXTRA ' + st.extra : '') + (st.hlMissing ? ' | NOT IN HIGHLIGHT ' + st.hlMissing : ''));
   }
   const t1 = Date.now();
-  if (ONLY !== 'after') {
+  if (!ONLY || ONLY === 'shots') {
   console.log('--- shots and keepers ---');
   await sweep('soccer, left goal, 2 players', { map: 'soccer' });
   await sweep('soccer, right goal, 2 players', { map: 'soccer', mirror: true }, { sub: 2 });
@@ -287,7 +304,18 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['after', 'shots'].filt
   await sweep('soccer, 4 players', { map: 'soccer', mode: 'ffa' }, { sub: 3 });
   await sweep('soccer, keeper with a team-mate in front', { map: 'soccer' }, { sub: 3, extra: (s, g) => ({ mate: g.goalD + 320 }) });
   }
-  if (ONLY !== 'shots') {
+  if (!ONLY || ONLY === 'multi') {
+  console.log('--- several presses for one shot: a jump, then pressing again in the air (video 3) ---');
+  await sweep('soccer, left goal, jump + press again', { map: 'soccer' }, { sub: 3, multi: true });
+  await sweep('soccer, right goal, jump + press again', { map: 'soccer', mirror: true }, { sub: 6, multi: true });
+  for (const m of ['moon', 'ice', 'giant']) await sweep(m + ', jump + press again', { map: m }, { sub: 9, multi: true });
+  await sweep('basketball, jump + press again', { map: 'basket' }, { sub: 3, multi: true });
+  await sweep('american football, jump + press again', { map: 'football' }, { sub: 4, multi: true });
+  await sweep('beach volleyball, jump + press again', { map: 'volley', secs: 4 }, { sub: 3, multi: true });
+  await sweep('soccer, 2 vs 2, jump + press again', { map: 'soccer', mode: 'team4' }, { sub: 9, multi: true });
+  await sweep('soccer, 4 players, jump + press again', { map: 'soccer', mode: 'ffa' }, { sub: 9, multi: true });
+  }
+  if (!ONLY || ONLY === 'after') {
   console.log('--- after the ball was turned away ---');
   // the attackers knock the rebound in 0.05 - 3.5 s later: the save stays a save (video 4)
   for (const at of [0.05, 0.3, 0.9, 1.7, 2.6, 3.5]) await sweep('rebound knocked in ' + at + ' s later', { map: 'soccer', secs: 3.2 + at },

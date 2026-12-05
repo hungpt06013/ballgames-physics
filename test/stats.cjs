@@ -24,7 +24,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
     // ---------------- the rules (CHI_TIET.md) ----------------
     const LOOK = 1.6, PACE = 400, GAP = 0.15, ACTIVE = 0.35, JUMP = 1.5, CONFIRM = 0.25, MORE = 1.2, CHAIN = 3, CF_KEEP = 2.6, CF_EVERY = 4;
     const BLOCK_PACE = 150, SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, CLEAR_SPEED = 500, CLEAR_DIST = 400, CLEAR_ZONE = W / 3;
-    const MISS_LOOK = 2, MISS_SPEED = 450, MISS_NEAR = { goal: 1.9, hoop: 1.5, posts: 1.5 }, MISS_FROM = 0.1, MISS_CUT = 0.15, MISS_FILE = 1.5;
+    const MISS_LOOK = 2, MISS_SPEED = 450, MISS_NEAR = { goal: 1.9, hoop: 1.5, posts: 1.5 }, MISS_FROM = 0.1, MISS_CUT = 0.15, MISS_FILE = 1.5, MISS_WOOD = 0.04, MISS_SAVE = 0.1;
     const SHOT_TYPES = { goal: 1, hoop: 1, posts: 1 };
     const CF_N = Math.round(CF_KEEP / DT);
 
@@ -51,7 +51,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
         if (play && G.round !== curRound) { curRound = G.round; log.rounds[curRound] = { start: E.copyWorld(E.emptyWorld(), ww), k0: log.steps.length, arena: ww.arena, balls0: ww.balls.map(ballState) }; }
         const sc = orig.apply(this, arguments);
         if (play) log.steps.push({ r: curRound, t: ww.time, pr: pr.slice(), act: ww.players.map(p => !!p.press), balls: ww.balls.slice(0, 2).map(ballState),
-          ev: (ww.events || []).filter(e => e.t === 'post').map(e => ({ x: e.x, y: e.y })), sc, sb: ww.scoreBall, inj: null });
+          ev: (ww.events || []).filter(e => e.t === 'post').map(e => ({ x: e.x, y: e.y, v: e.v })), sc, sb: ww.scoreBall, inj: null });
         return sc;
       };
       E.stepPlayers = logStep;
@@ -77,7 +77,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
           kick(o.shot, t0);
           if (G.cf) G.cf = new G.cf.constructor();
           // (nothing of the moments before the set-up counts: the watch of the round and the stats start again)
-          const S = G.hlw; Object.assign(S, { threat: [null, null], cand: [], group: null, flight: [null, null], miss: [], lastT: [-1, -1], act: [null, null], sf: [null, null], futNow: [-1, -1], futPrev: [-1, -1], blocks: [] });
+          const S = G.hlw; Object.assign(S, { threat: [null, null], cand: [], group: null, flight: [null, null], miss: [], lastT: [-1, -1], act: [null, null], sf: [null, null], futNow: [-1, -1], futPrev: [-1, -1], blocks: [], ended: [null, null], mlog: [], saved: [] });
           Object.keys(G.ts).forEach(k => { if (Array.isArray(G.ts[k])) G.ts[k] = G.ts[k].map(() => 0); });
           G.ps.forEach(p => Object.keys(p).forEach(k => { p[k] = 0; })); G.pressT = [-9, -9, -9, -9];
           E.stepPlayers = logStep;
@@ -127,7 +127,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
           for (let i = 0; i < 4; i++) if (sim.players[i].active) E.shapes(sim.players[i]);
           const pr = [false, false, false, false];
           for (let k = 0; k < (until === undefined ? n : 1e9); k++) {
-            if (until !== undefined && !(sim.time < until)) break;
+            if (until !== undefined && !(sim.time < until - 1e-6)) break; // (exactly MORE s: the time adds up 1/120 at a time)
             const q = inj.find(j => j.k === R0.k0 + k);
             if (q && (!mask || k < mask.snap)) { const bb = sim.balls[0], s = q.st; Object.assign(bb, { x: s.x, y: s.y, vx: s.vx, vy: s.vy, prevX: s.x, prevY: s.y, ang: s.ang, spin: s.spin, stillT: 0, lastTeam: s.lt, lastPid: s.lp, lastX: s.lx, lastAir: s.la, lastKind: 'kick' }); bb.lastBy[s.lt] = s.lp; bb.touchT[s.lt] = sim.time; }
             for (let i = 0; i < 4; i++) pr[i] = k < n && (!mask || sim.time < mask.at - 1e-6) && steps[k].pr[i] && !(mask && mask.off.indexOf(i) >= 0 && k >= mask.k0);
@@ -151,13 +151,29 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
           if (bs.lp >= 0 && bs.lp < 4) st.poss[bs.lp] += DT;
           if (bs.x > W / 2) st.terr[0] += DT; else if (bs.x < W / 2) st.terr[1] += DT;
         });
-        // the frame of the goal team D attacks, hit by this ball on step k (the bar over the goal mouth, ring / board, post)
-        const frame = (k, bs, D) => steps[k].ev.some(e => {
+        // the frame of the goal team D attacks, hit by this ball on step k (the bar over the goal mouth, ring / board, post;
+        // `bar`: the top of the post only). Where it met it: the gap from where the ball was at the start of the step
+        // closing at the speed it hit with (a fast ball goes on past that within the step) - v4.6.3
+        const segPt = (s, px, py) => { const dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx * dx + dy * dy; const u = Math.max(0, Math.min(1, l2 > 0 ? ((px - s.x1) * dx + (py - s.y1) * dy) / l2 : 0)); return [s.x1 + dx * u, s.y1 + dy * u]; };
+        const inBand = (hx, hy, D, bar) => { const x = D === 0 ? W - hx : hx; return type === 'goal' ? Math.abs(x - A.goalD) <= 24 : type === 'hoop' ? x >= A.boardX - 3 && hy <= A.rimY + 50 : type === 'posts' && (!bar || hy <= A.barY + Rb); };
+        const hitAt = (bs, e) => {
+          let s = null, best = 1;
+          A.segs.forEach(g => { const q = segPt(g, e.x, e.y), d = Math.hypot(q[0] - e.x, q[1] - e.y); if (d < best) { best = d; s = g; } });
+          if (!s || !(e.v > 0)) return [e.x, e.y];
+          const q = segPt(s, bs.prevX, bs.prevY), u = Math.max(0, Math.min(1, (Math.hypot(bs.prevX - q[0], bs.prevY - q[1]) - Rb - s.r) / (e.v * DT)));
+          return [q[0] + u * (e.x - q[0]), q[1] + u * (e.y - q[1])];
+        };
+        // (a near miss also sees it touching the frame by the geometry alone - a graze too soft for the engine's event,
+        // or clipped half way through a step: the centre at most 1 px further than touching)
+        const touchGeo = (bs, D) => A.segs.some(s => !s.obj && !(D === 0 ? Math.max(s.x1, s.x2) < W / 2 : Math.min(s.x1, s.x2) > W / 2) &&
+          [[bs.x, bs.y], [(bs.prevX + bs.x) / 2, (bs.prevY + bs.y) / 2]].some(p => { const q = segPt(s, p[0], p[1]); return Math.hypot(p[0] - q[0], p[1] - q[1]) <= Rb + s.r + 1 && type !== 'hoop' && inBand(q[0], q[1], D, true); }));
+        const frame = (k, bs, D, bar) => steps[k].ev.some(e => {
           if ((D === 0 ? e.x < W / 2 : e.x > W / 2) || Math.hypot(e.x - bs.x, e.y - bs.y) > Rb + 14) return false;
-          const x = D === 0 ? W - e.x : e.x;
-          return type === 'goal' ? Math.abs(x - A.goalD) <= 24 : type === 'hoop' ? x >= A.boardX - 3 && e.y <= A.rimY + 50 : type === 'posts';
-        });
+          const h = hitAt(bs, e);
+          return inBand(h[0], h[1], D, bar);
+        }) || (!!bar && touchGeo(bs, D));
         const scoreGap = (bs, D) => E.scoreGap(A, bs, D);
+        const missF = [];
         for (let bi = 0; bi < nb; bi++) {
           // 2. shots and clearances
           if (SHOT_TYPES[type]) {
@@ -191,38 +207,68 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
             }
             if (f) end(goalK >= 0 && bi === sb ? goal : -1);
           }
-          // 3. near misses
+          // 3. near misses (counted below, once the saves are known: a near miss at the moment of a save is the save)
+          // A flight: from a touch until the next touch (by anyone) or MISS_LOOK s. Its closeness: the nearest it came to
+          // counting (E.scoreGap) while going toward the goal - fast, or (under the bar) creeping toward the line. A
+          // flight hitting the frame of the goal it goes for while still on its way there: gap 0, a near miss even if
+          // a touch ended it then; and one ended by a touch hitting that frame within MISS_WOOD s after (the keeper's
+          // head, then the bar) too.
           if (MISS_NEAR[type]) {
-            let mf = null;
-            const pend = [];
-            const close = (touch) => {
-              if (mf.sp >= MISS_SPEED && mf.gap <= MISS_NEAR[type] * Rb && !(touch !== undefined && touch - mf.at < MISS_CUT)) pend.push(mf);
-              mf = null;
+            let mf = null, ended = null, lastT = -1;
+            const pend = [], mlog = [];
+            const add = f => { if (f.sp < MISS_SPEED) return; const m = { bi, team: f.team, by: f.by, at: f.at, def: false, won: false }; pend.push(m); mlog.push(m); };
+            const close = (touch, t) => {
+              const f = mf; mf = null;
+              if (touch !== undefined && !f.wood) { f.end = t; ended = f; }
+              if (f.sp < MISS_SPEED || !(f.gap <= MISS_NEAR[type] * Rb)) return;
+              if (touch !== undefined && touch - f.at < MISS_CUT && !f.wood) return; // (stopped right there: not missed)
+              ended = null;
+              add(f);
             };
-            const fileUpTo = t => { for (let i = pend.length - 1; i >= 0; i--) if (t >= pend[i].at + MISS_FILE) { st.miss[pend[i].by]++; ev.push('miss@' + pend[i].at.toFixed(3) + '#' + pend[i].by + 'r' + r); pend.splice(i, 1); } };
+            const fileUpTo = t => { for (let i = pend.length - 1; i >= 0; i--) if (t >= pend[i].at + MISS_FILE) missF.push(pend.splice(i, 1)[0]); };
             for (let k = 0; k <= endK; k++) {
               const bs = steps[k].balls[bi], t = steps[k].t, lt = Math.max(bs.t0, bs.t1);
-              if (mf && lt > mf.shot) close(lt);
-              if (!mf && bs.lt >= 0 && lt >= 0 && t - lt <= 0.03) mf = { team: bs.lt, by: bs.lp, shot: lt, sp: 0, gap: Infinity, at: 0 };
+              if (type !== 'hoop' && mf && mf.tw > 0 && !mf.wood && frame(k, bs, mf.team, true)) { mf.gap = 0; mf.at = t; mf.wood = true; } // (the first touch of it)
+              if (ended && t - ended.end > MISS_WOOD + 1e-9) ended = null;
+              if (type !== 'hoop' && ended && ended.tw > 0 && frame(k, bs, ended.team, true)) { const e = ended; ended = null; e.gap = 0; e.at = t; e.wood = true; add(e); }
+              if (mf && lt > mf.shot) close(lt, t);
+              if (!mf && bs.lt >= 0 && lt >= 0 && t - lt <= 0.03) mf = { team: bs.lt, by: bs.lp, shot: lt, sp: 0, gap: Infinity, at: 0, tw: 0, wood: false };
               if (mf) {
                 const age = t - mf.shot;
                 if (age <= 0.15) mf.sp = Math.max(mf.sp, Math.hypot(bs.vx, bs.vy));
-                if (age > MISS_LOOK) close(undefined);
+                if (age > MISS_LOOK) close(undefined, t);
                 else {
-                  const g = age >= MISS_FROM && (type === 'hoop' || (mf.team === 1 ? -bs.vx : bs.vx) > 100) ? scoreGap(bs, mf.team) : Infinity;
+                  const toward = mf.team === 1 ? -bs.vx : bs.vx;
+                  mf.tw = toward;
+                  const g = age >= MISS_FROM && (type === 'hoop' || toward > 100 || (type === 'goal' && toward >= 0 && bs.y > A.goalTop + 4)) ? scoreGap(bs, mf.team) : Infinity;
                   if (g < mf.gap) { mf.gap = g; mf.at = t; }
                 }
               }
+              // a new touch of that ball after a near miss: the other side had it - then the shooters won it back
+              const tm = bs.lt, tt = tm >= 0 ? touchOf(bs, tm) : -1;
+              if (tm >= 0 && tt > lastT) { lastT = tt; mlog.forEach(m => { if (tt > m.at + 1e-6) { if (tm !== m.team) m.def = true; else if (m.def) m.won = true; } }); }
               fileUpTo(t);
             }
-            // (a point: the near misses of the side that scored were the start of it; a flight still going went in.
-            // The end of the match: the flight in the air is judged, everything waiting is counted)
-            if (goalK >= 0) { pend.forEach(m => { if (m.team !== goal && m.by >= 0) { st.miss[m.by]++; ev.push('miss@' + m.at.toFixed(3) + '#' + m.by + 'r' + r); } }); }
-            else if (last) { if (mf) close(undefined); pend.forEach(m => { if (m.by >= 0) { st.miss[m.by]++; ev.push('miss@' + m.at.toFixed(3) + '#' + m.by + 'r' + r); } }); }
+            // (a point: a near miss of the side that scored, with the ball that went in, was the start of it - unless
+            // the other side had that ball in between and they won it back -, even one already counted (taken back);
+            // their flight still going went in, any other one is judged. The end of the match: the flight in the air
+            // is judged, everything waiting is counted)
+            if (goalK >= 0) {
+              if (mf && !(mf.team === goal && bi === sb)) close(undefined, steps[endK].t);
+              pend.forEach(m => { if (!(m.team === goal && bi === sb && !m.won)) missF.push(m); });
+              for (let i = missF.length - 1; i >= 0; i--) if (missF[i].bi === bi && missF[i].team === goal && bi === sb && !missF[i].won) missF.splice(i, 1);
+            }
+            else if (last) { if (mf) close(undefined, steps[endK].t); pend.forEach(m => missF.push(m)); }
           }
         }
         // 4. saves and blocks
-        if (type === 'bomb') return;
+        const countMisses = sv => missF.forEach(m => {
+          if (m.by < 0) return;
+          // (the same moment was a save - the keeper's fingertips put it onto the bar: the save is what it was)
+          if (sv.some(s => s.bi === m.bi && Math.abs(s.t - m.at) <= MISS_SAVE + 1e-6)) { why.push('miss-s'); return; }
+          st.miss[m.by]++; ev.push('miss@' + m.at.toFixed(3) + '#' + m.by + 'r' + r);
+        });
+        if (type === 'bomb') { countMisses([]); return; }
         const actAt = (pid, k) => { for (let j = k; j >= 0; j--) if (steps[j].act[pid]) return steps[j].t; return -1e9; };
         const saves = [], blocks = [];
         for (let bi = 0; bi < nb; bi++) {
@@ -238,7 +284,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
             if (bs.lt >= 0 && ltT > maxLT) {
               maxLT = ltT;
               if (danger && pa === danger.att) {
-                if (bs.lt === 1 - danger.att && activeTouch(bs.lp, k, ltT)) danger.act = { pid: bs.lp, x: bs.x, t: ltT };
+                if (bs.lt === 1 - danger.att && activeTouch(bs.lp, k, ltT)) danger.act = { pid: bs.lp, x: bs.x, t: ltT, air: bs.la };
                 if (bs.lt === danger.att) danger.act = null;
               }
             }
@@ -249,22 +295,25 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
               if (by0 < 0 || tdef < Math.max(tOf(d.from), tOf(k - 1) - 0.1)) { /* not turned away by a defender */ }
               else {
                 let shot = touchOf(B(k - 1, bi), att); if (shot < tOf(d.from) - 3) shot = tOf(d.from);
-                let verdict = null, by = by0, x = bs.lx, at = tdef;
+                let verdict = null, by = by0, x = bs.lx, at = tdef, air = bs.la;
                 const kc = stepOf(def, tdef);
                 const block = r2 => { verdict = (def === 0 ? bs.lx <= W / 2 : bs.lx >= W / 2) && d.pace >= BLOCK_PACE ? 'block' : null; why.push(r2); };
                 if (tdef - shot < GAP) why.push('scramble');
                 else if (d.pace < PACE && type !== 'hoop') block('slow');
                 else {
                   let act = kc >= 0 ? activeTouch(by0, kc, tdef) : false;
-                  if (!act && d.act && d.act.t > touchOf(bs, att)) { by = d.act.pid; x = d.act.x; at = d.act.t; act = true; }
+                  if (!act && d.act && d.act.t > touchOf(bs, att)) { by = d.act.pid; x = d.act.x; at = d.act.t; act = true; air = d.act.air; }
                   if (!act) block('standing');
                   else if (def === 0 ? x > W / 2 : x < W / 2) block('their half');
                   else {
-                    // the what-if (as long ago as the game keeps: CF_KEEP s): from his press, without it
+                    // the what-if (as long ago as the game keeps: CF_KEEP s): from his press, without it - (v4.6.3) and
+                    // without every press of his since the shot (in the air: in the last JUMP s, the jump that took him
+                    // up), each from its start (tOf(j - 1): the time step j starts)
                     const kAt = (() => { let kk = -1; for (let j = 0; j <= k; j++) if (steps[j].t <= at + 1e-6) kk = j; return kk; })();
+                    const oldest = Math.max(0, k + 1 - CF_N + 1), from = air ? at - JUMP : Math.max(shot, at - JUMP);
                     let k1 = kAt; while (k1 >= 0 && !steps[k1].pr[by]) k1--;
                     let k0 = k1; while (k0 - 1 >= 0 && steps[k0 - 1].pr[by]) k0--;
-                    const oldest = Math.max(0, k + 1 - CF_N + 1);
+                    if (k1 >= oldest) for (let j = Math.max(k0, oldest) - 1; j >= oldest && tOf(j - 1) >= from - 1e-6; j--) if (steps[j].pr[by]) { k0 = j; while (k0 - 1 >= oldest && steps[k0 - 1].pr[by]) k0--; j = k0; }
                     let wentIn;
                     if (kAt < oldest || k1 < oldest) wentIn = true; // (the last seconds are not all there: taken as a save)
                     else {
@@ -300,6 +349,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
             if (danger && a === danger.att) danger.pace = Math.max(danger.pace, Math.hypot(bs.vx, bs.vy));
           }
         }
+        countMisses(saves);
         // a point: saves / blocks of the side that conceded, after which the scorers never touched that ball again
         // (within the chain of that side's saves, 3 s for a block), stopped nothing
         if (goalK >= 0) {
