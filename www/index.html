@@ -281,6 +281,17 @@
   .own .chip { font-size: calc(3 * var(--u)); }
   .own .chip.rec { background: #e8463c; color: #fff; }
   .own select.chip { max-width: calc(46 * var(--u)); }
+  /* (v4.6.1) one picker row for the music / the sounds, a line of what is changed under it */
+  .own.pick { border-bottom: 0; padding-bottom: calc(0.3 * var(--u)); }
+  .own.pick .oname { display: flex; align-items: center; gap: calc(1.2 * var(--u)); flex-wrap: wrap; font-size: calc(3 * var(--u)); }
+  .own.pick .oname small { display: inline; }
+  .own.pick select.sport { flex: 0 1 calc(40 * var(--u)); }
+  .own.pick select.music { flex: 1 1 calc(40 * var(--u)); max-width: calc(56 * var(--u)); }
+  .ownsum { font-size: calc(2.7 * var(--u)); font-weight: 700; color: var(--muted); padding: 0 0 calc(1 * var(--u)); border-bottom: calc(0.3 * var(--u)) dashed var(--muted);
+    display: flex; flex-wrap: wrap; align-items: center; gap: calc(0.8 * var(--u)); }
+  .ownsum .tag { font: inherit; font-size: calc(2.6 * var(--u)); padding: calc(0.3 * var(--u)) calc(1.4 * var(--u)); border-radius: 999px; border: calc(0.3 * var(--u)) solid var(--muted);
+    background: transparent; color: inherit; cursor: pointer; }
+  .ownsum .tag.on { border-color: var(--accent, #3cb4e8); color: var(--text, inherit); }
   /* (v4.5) derbies */
   .dname { font-weight: 900; font-size: calc(3.6 * var(--u)); }
   .dsec { margin-top: calc(1.2 * var(--u)); }
@@ -542,9 +553,9 @@
       <button id="tgAskDress" class="chip">👤 Hỏi đổi tên / trang phục trước trận</button>
       <button id="tgSkinFx" class="chip">✨ Hiệu ứng ghi bàn theo quả bóng</button>
     </div></div>
-    <div class="sub">🎵 Nhạc nền <small class="hint">· mỗi môn một bản nhạc · nhạc của bạn: tối đa 3 phút, 15 MB, phát lặp lại · chỉ trên máy này</small></div>
+    <div class="sub">🎵 Nhạc nền <small class="hint">· chọn môn rồi chọn nhạc · nhạc của bạn: tối đa 3 phút, 15 MB</small></div>
     <div id="musicList"></div>
-    <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· ghi âm hoặc tải lên tiếng của mình thay cho tiếng trong game · chỉ trên máy này</small></div>
+    <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· chọn tiếng rồi ghi âm / tải lên · chỉ trên máy này</small></div>
     <div id="ownSounds"></div>
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>

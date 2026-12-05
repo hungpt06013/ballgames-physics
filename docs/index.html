@@ -281,6 +281,17 @@
   .own .chip { font-size: calc(3 * var(--u)); }
   .own .chip.rec { background: #e8463c; color: #fff; }
   .own select.chip { max-width: calc(46 * var(--u)); }
+  /* (v4.6.1) one picker row for the music / the sounds, a line of what is changed under it */
+  .own.pick { border-bottom: 0; padding-bottom: calc(0.3 * var(--u)); }
+  .own.pick .oname { display: flex; align-items: center; gap: calc(1.2 * var(--u)); flex-wrap: wrap; font-size: calc(3 * var(--u)); }
+  .own.pick .oname small { display: inline; }
+  .own.pick select.sport { flex: 0 1 calc(40 * var(--u)); }
+  .own.pick select.music { flex: 1 1 calc(40 * var(--u)); max-width: calc(56 * var(--u)); }
+  .ownsum { font-size: calc(2.7 * var(--u)); font-weight: 700; color: var(--muted); padding: 0 0 calc(1 * var(--u)); border-bottom: calc(0.3 * var(--u)) dashed var(--muted);
+    display: flex; flex-wrap: wrap; align-items: center; gap: calc(0.8 * var(--u)); }
+  .ownsum .tag { font: inherit; font-size: calc(2.6 * var(--u)); padding: calc(0.3 * var(--u)) calc(1.4 * var(--u)); border-radius: 999px; border: calc(0.3 * var(--u)) solid var(--muted);
+    background: transparent; color: inherit; cursor: pointer; }
+  .ownsum .tag.on { border-color: var(--accent, #3cb4e8); color: var(--text, inherit); }
   /* (v4.5) derbies */
   .dname { font-weight: 900; font-size: calc(3.6 * var(--u)); }
   .dsec { margin-top: calc(1.2 * var(--u)); }
@@ -542,9 +553,9 @@
       <button id="tgAskDress" class="chip">👤 Hỏi đổi tên / trang phục trước trận</button>
       <button id="tgSkinFx" class="chip">✨ Hiệu ứng ghi bàn theo quả bóng</button>
     </div></div>
-    <div class="sub">🎵 Nhạc nền <small class="hint">· mỗi môn một bản nhạc · nhạc của bạn: tối đa 3 phút, 15 MB, phát lặp lại · chỉ trên máy này</small></div>
+    <div class="sub">🎵 Nhạc nền <small class="hint">· chọn môn rồi chọn nhạc · nhạc của bạn: tối đa 3 phút, 15 MB</small></div>
     <div id="musicList"></div>
-    <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· ghi âm hoặc tải lên tiếng của mình thay cho tiếng trong game · chỉ trên máy này</small></div>
+    <div class="sub">🎙️ Âm thanh của bạn <small class="hint">· chọn tiếng rồi ghi âm / tải lên · chỉ trên máy này</small></div>
     <div id="ownSounds"></div>
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>
@@ -6895,28 +6906,46 @@
     ['explode', '💣 Bom nổ'], ['buzzer', '⏰ Còi hết giờ']];
   var ownRec = null; // the recording under way: { name, ctl, t }
   function secs(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ',') + ' giây'; }
+  // (v4.6.1) one row, not one per sound (the settings scrolled on and on): pick the sound, then its buttons; a line
+  // under it lists the sounds already your own (a tap picks one)
+  var ownSel = 'kick';
   function buildOwnSounds() {
     var box = $('ownSounds');
     if (!box) return;
     box.innerHTML = '';
-    OWN_SOUNDS.forEach(function (o) {
-      var name = o[0], lim = Snd.OWN[name][0], mine = Snd.custom[name], row = el('div', 'own'), lab = el('div', 'oname', o[1]);
-      lab.appendChild(el('small', '', (mine ? '🎙️ Của bạn · ' + secs(mine.dur) : 'Mặc định') + ' · tối đa ' + secs(lim)));
-      row.appendChild(lab);
-      var busy = !!ownRec, me = ownRec && ownRec.name === name;
-      function btn(txt, cls, fn, off) {
-        var b = el('button', 'chip' + (cls ? ' ' + cls : ''), txt); b.disabled = !!off;
-        b.addEventListener('click', function () { fn(b); });
-        row.appendChild(b);
-        return b;
-      }
-      btn('▶', '', function () { Snd.preview(name); }, busy);
-      if (me) btn('⏹ Dừng · ' + secs(Math.max(0, lim + 1 - ownRec.t)), 'rec', function () { ownRec.ctl.stop(); });
-      else btn('🎙️ Ghi âm', '', function () { ownRecord(name); }, busy);
-      btn('📁 Tải lên', '', function () { ownUpload(name); }, busy);
-      if (mine) btn('↺ Mặc định', '', function () { Snd.click(); Snd.ownDel(name).catch(function () {}); buildOwnSounds(); toast('Đã dùng lại tiếng mặc định'); }, busy);
-      box.appendChild(row);
-    });
+    if (ownRec) ownSel = ownRec.name;
+    var name = ownSel, lim = Snd.OWN[name][0], mine = Snd.custom[name], busy = !!ownRec, me = ownRec && ownRec.name === name;
+    var row = el('div', 'own pick'), lab = el('div', 'oname'), sel = el('select', 'chip');
+    sel.setAttribute('aria-label', 'Chọn tiếng'); sel.disabled = busy;
+    OWN_SOUNDS.forEach(function (o) { var op = el('option', '', o[1] + (Snd.custom[o[0]] ? ' · 🎙️' : '')); op.value = o[0]; sel.appendChild(op); });
+    sel.value = name;
+    sel.addEventListener('change', function () { ownSel = sel.value; Snd.click(); buildOwnSounds(); });
+    lab.appendChild(sel);
+    lab.appendChild(el('small', '', (mine ? '🎙️ Của bạn · ' + secs(mine.dur) : 'Mặc định') + ' · tối đa ' + secs(lim)));
+    row.appendChild(lab);
+    function btn(txt, cls, fn, off) {
+      var b = el('button', 'chip' + (cls ? ' ' + cls : ''), txt); b.disabled = !!off;
+      b.addEventListener('click', function () { fn(b); });
+      row.appendChild(b);
+      return b;
+    }
+    btn('▶', 'pv', function () { Snd.preview(name); }, busy).setAttribute('aria-label', 'Nghe thử');
+    if (me) btn('⏹ Dừng · ' + secs(Math.max(0, lim + 1 - ownRec.t)), 'rec', function () { ownRec.ctl.stop(); });
+    else btn('🎙️ Ghi âm', 'recb', function () { ownRecord(name); }, busy);
+    btn('📁 Tải lên', 'upb', function () { ownUpload(name); }, busy);
+    if (mine) btn('↺', 'rsb', function () { Snd.click(); Snd.ownDel(name).catch(function () {}); buildOwnSounds(); toast('Đã dùng lại tiếng mặc định'); }, busy).setAttribute('aria-label', 'Dùng lại tiếng mặc định');
+    box.appendChild(row);
+    var own = OWN_SOUNDS.filter(function (o) { return Snd.custom[o[0]]; }), sum = el('div', 'ownsum');
+    if (!own.length) sum.textContent = 'Đang dùng tiếng của game cho mọi tiếng';
+    else {
+      sum.appendChild(document.createTextNode('🎙️ Tiếng của bạn: '));
+      own.forEach(function (o) {
+        var t = el('button', 'tag' + (o[0] === name ? ' on' : ''), o[1]);
+        t.addEventListener('click', function () { if (ownRec) return; ownSel = o[0]; Snd.click(); buildOwnSounds(); });
+        sum.appendChild(t);
+      });
+    }
+    box.appendChild(sum);
   }
   // keep a prepared sound (from the microphone or a file)
   function ownKeep(name, buf, from) {
@@ -6986,42 +7015,61 @@
     var tr = Snd.tracks[c.slice(4)];
     return tr ? '🎵 ' + tr.title + ' · ' + fmtClock(tr.dur) : styleName('sport');
   }
+  // (v4.6.1) one row, not one per sport (the settings scrolled on and on): pick the sport, then its music; a line under
+  // it says which sports play something else than their own music (a tap picks one)
+  var musicSel = 'soccer';
+  function musicNow(id) { var c = prefs.musicFor[id] || ''; return /^own:/.test(c) && !Snd.tracks[c.slice(4)] ? '' : c; }
   function buildMusic() {
     var box = $('musicList');
     if (!box) return;
     box.innerHTML = '';
-    var tracks = Object.keys(Snd.tracks);
-    allMapIds().forEach(function (id) {
-      var m = mapInfo(id), c = prefs.musicFor[id] || '', row = el('div', 'own');
-      if (/^own:/.test(c) && !Snd.tracks[c.slice(4)]) c = '';
-      var lab = el('div', 'oname', m.icon + ' ' + m.name);
-      lab.appendChild(el('small', '', musicLabel(c, id)));
-      row.appendChild(lab);
-      var sel = el('select', 'chip');
-      sel.setAttribute('aria-label', 'Nhạc nền ' + m.name);
-      var opt = function (v, txt) { var o = el('option', '', txt); o.value = v; sel.appendChild(o); };
-      opt('', 'Mặc định: ' + styleName(Snd.defaultStyle((E.MAP_BY_ID[id] && E.MAP_BY_ID[id].music) || id)));
-      MUSIC_STYLES.forEach(function (s) { opt('style:' + s[0], s[1]); });
-      tracks.forEach(function (t) { opt('own:' + t, '🎵 ' + Snd.tracks[t].title); });
-      opt('new', '📁 Tải nhạc của bạn lên…');
-      opt('off', '🔇 Tắt nhạc');
-      sel.value = c;
-      sel.addEventListener('change', function () {
-        var v = sel.value;
-        sel.value = c; // (shown again as it is until the change is made)
-        if (v === 'new') musicUpload(id); else musicChoose(id, v);
-      });
-      row.appendChild(sel);
-      var pv = el('button', 'chip', '▶'); pv.setAttribute('aria-label', 'Nghe thử nhạc nền ' + m.name);
-      pv.addEventListener('click', function () { musicPreview(musicFor(id)); });
-      row.appendChild(pv);
-      if (prefs.musicFor[id]) {
-        var rs = el('button', 'chip', '↺ Mặc định');
-        rs.addEventListener('click', function () { Snd.click(); delete prefs.musicFor[id]; musicSaved(); toast('Đã dùng lại nhạc mặc định cho ' + m.name); });
-        row.appendChild(rs);
-      }
-      box.appendChild(row);
+    var ids = allMapIds(), tracks = Object.keys(Snd.tracks);
+    if (ids.indexOf(musicSel) < 0) musicSel = ids[0];
+    var id = musicSel, m = mapInfo(id), c = musicNow(id), row = el('div', 'own pick');
+    var sp = el('select', 'chip sport');
+    sp.setAttribute('aria-label', 'Chọn môn');
+    ids.forEach(function (x) { var mi = mapInfo(x), o = el('option', '', mi.icon + ' ' + mi.name + (musicNow(x) ? ' · ✎' : '')); o.value = x; sp.appendChild(o); });
+    sp.value = id;
+    sp.addEventListener('change', function () { musicSel = sp.value; Snd.click(); buildMusic(); });
+    row.appendChild(sp);
+    var sel = el('select', 'chip music');
+    sel.setAttribute('aria-label', 'Nhạc nền ' + m.name);
+    var opt = function (v, txt) { var o = el('option', '', txt); o.value = v; sel.appendChild(o); };
+    opt('', 'Mặc định: ' + styleName(Snd.defaultStyle((E.MAP_BY_ID[id] && E.MAP_BY_ID[id].music) || id)));
+    MUSIC_STYLES.forEach(function (s) { opt('style:' + s[0], s[1]); });
+    tracks.forEach(function (t) { opt('own:' + t, '🎵 ' + Snd.tracks[t].title + ' · ' + fmtClock(Snd.tracks[t].dur)); });
+    opt('new', '📁 Tải nhạc của bạn lên…');
+    opt('off', '🔇 Tắt nhạc');
+    sel.value = c;
+    sel.addEventListener('change', function () {
+      var v = sel.value;
+      sel.value = c; // (shown again as it is until the change is made)
+      if (v === 'new') musicUpload(id); else musicChoose(id, v);
     });
+    row.appendChild(sel);
+    var pv = el('button', 'chip pv', '▶'); pv.setAttribute('aria-label', 'Nghe thử nhạc nền ' + m.name);
+    pv.addEventListener('click', function () { musicPreview(musicFor(id)); });
+    row.appendChild(pv);
+    if (c) {
+      var rs = el('button', 'chip rsb', '↺'); rs.setAttribute('aria-label', 'Dùng lại nhạc mặc định cho ' + m.name);
+      rs.addEventListener('click', function () { Snd.click(); delete prefs.musicFor[id]; musicSaved(); toast('Đã dùng lại nhạc mặc định cho ' + m.name); });
+      row.appendChild(rs);
+    }
+    box.appendChild(row);
+    // the sports with other music: all the same - one line; none - said so
+    var ch = ids.filter(function (x) { return musicNow(x); }), sum = el('div', 'ownsum');
+    if (!ch.length) sum.textContent = 'Môn nào cũng đang dùng nhạc mặc định của nó';
+    else if (ch.length === ids.length && ch.every(function (x) { return musicNow(x) === musicNow(ids[0]); })) sum.textContent = 'Mọi môn: ' + musicLabel(musicNow(ids[0]), ids[0]);
+    else {
+      sum.appendChild(document.createTextNode('✎ Đã đổi: '));
+      ch.forEach(function (x) {
+        var mi = mapInfo(x), t = el('button', 'tag' + (x === id ? ' on' : ''), mi.icon + ' ' + musicLabel(musicNow(x), x));
+        t.title = mi.name;
+        t.addEventListener('click', function () { musicSel = x; Snd.click(); buildMusic(); });
+        sum.appendChild(t);
+      });
+    }
+    box.appendChild(sum);
   }
   // a choice made for sport `id` (v: '' for the default): for that sport only, or for every sport?
   function musicChoose(id, v) {
@@ -9093,17 +9141,25 @@
   // - his share of the match: of all its goals, and of the goals he could have stopped (saved / saved + let in);
   // - own goals, per minute and as a share of all the goals;
   // - the result and how clear it was: the margin against all the goals of the match (17-6 is a heavy defeat).
-  // m: { mins: match length, total: all the goals of the match, against: the goals his side let in, n: players rated }
+  // - (v4.6.1) how his side played the match: its shots on target against the other side's, and the time the ball
+  //   was in the other side's half - a side that pinned the other back and shot 36 times to 15 played well even if a
+  //   couple of own goals lost it the match by one (it was rated 5.4 against the winner's 7.0, now 6.7 against 6.3);
+  //   own goals and a narrow defeat cost less than they did.
+  // m: { mins: match length, total: all the goals of the match, against: the goals his side let in, n: players rated,
+  //      on / oppOn: shots on target of his side / of the other side (4 alone: his / the others' on average),
+  //      terr: share of the time the ball was in the other side's half (0-1; null: 4 alone) }
   // (ratings already in the history keep the number they were given)
   function rate(st, result, margin, m) {
     var mins = Math.max(1, m.mins), T = Math.max(4, m.total), n2 = m.n / 2, b = st.blocks || 0;
-    var per = 0.8 * Math.tanh((st.goals + 0.5 * st.saves + 0.3 * b + 0.05 * st.shots) / mins * n2 / 1.8);
-    var share = 1.5 * (st.goals * n2 - 0.45 * m.total) / T;
-    var stop = st.saves + 0.5 * b, keep = 1.5 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
-    var own = st.own * (0.75 / mins + 2.5 * n2 / T);
-    var res = (result > 0 ? 0.65 : 0) + 2 * Math.max(-1, Math.min(1, margin / T));
-    var d = per + share + keep - own + res - 0.65;
-    var r = d >= 0 ? 6 + 4 * Math.tanh(d / 3.8) : 6 + 3 * Math.tanh(d / 3.8);
+    var per = 0.8 * Math.tanh((st.goals + 0.5 * st.saves + 0.3 * b + 0.05 * st.shots) / mins * n2 / 1.6);
+    var share = 0.8 * (st.goals * n2 - 0.45 * m.total) / T;
+    var stop = st.saves + 0.6 * b, keep = 1.7 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
+    var own = st.own * (0.6 / mins + 0.6 * n2 / T);
+    var res = (result > 0 ? 0.55 : 0) + 1.6 * Math.max(-1, Math.min(1, margin / T));
+    var on = m.on || 0, opp = m.oppOn || 0;
+    var dom = 1.6 * (on - opp) / Math.max(12, on + opp) + (m.terr === null || m.terr === undefined ? 0 : 0.8 * (m.terr - 0.5));
+    var d = per + share + keep - own + res + dom - 0.75;
+    var r = d >= 0 ? 6 + 4 * Math.tanh(d / 3.9) : 6 + 3 * Math.tanh(d / 4.1);
     return Math.round(Math.max(3, Math.min(10, r)) * 10) / 10;
   }
   // the match as rate() looks at it, for player (slot) i
@@ -9112,7 +9168,17 @@
     if (G.mode === 'ffa') { tot = s[0] + s[1] + s[2] + s[3]; against = tot - s[i]; }
     else if (G.mode === 'team4') { tot = s[0] + s[2]; against = slotTeam(i) === 0 ? s[2] : s[0]; }
     else { tot = s[0] + s[1]; against = s[1 - i]; }
-    return { mins: (G.matchT || 0) / 60, total: tot, against: against, n: G.ps.length };
+    // (v4.6.1) how his side played: shots on target against the other side's, the ball in the other half
+    var T = G.ts, on = 0, opp = 0, terr = null, id;
+    if (T) {
+      if (G.mode === 'ffa') { for (id = 0; id < 4; id++) if (id === i) on += T.on[id]; else opp += T.on[id] / 3; }
+      else {
+        var me = G.mode === 'team4' ? slotTeam(i) : i, tt = T.terr[0] + T.terr[1];
+        for (id = 0; id < 4; id++) if (slotTeam(id) === me) on += T.on[id]; else opp += T.on[id];
+        if (tt > 0) terr = T.terr[me] / tt;
+      }
+    }
+    return { mins: (G.matchT || 0) / 60, total: tot, against: against, n: G.ps.length, on: on, oppOn: opp, terr: terr };
   }
   // own (side's) score minus the opponent's; with 4 separate players, minus the best of the others
   function marginOf(i) {
@@ -11038,6 +11104,7 @@
     render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
     derbyTop: function (d, side) { return derbyTop(d, side); }, // (for the tests: a derby's top 5 wins of one player)
     rate: function (st, result, margin, m) { return rate(st, result, margin, m); }, // (for the tests: v4.6 ratings)
+    rateMatch: function (i) { return rateMatch(i); },
     // the score and the time / target the highlight shows right now
     hlInfo: function () { var h = G.hlp; return h ? { score: hlScoreAt(h.c, h.k / HL.RATE), info: hlInfoAt(h.c, h.k / HL.RATE), t: h.k / HL.RATE } : null; },
     weather: { trigger: triggerWeather, start: startPhenomenon, strike: doStrike } };

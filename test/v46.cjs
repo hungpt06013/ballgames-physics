@@ -256,19 +256,27 @@ const N = require('../www/net.js');
   {
     // the ratings: by the length of the match
     const r = await page.evaluate(() => {
-      const rt = (g, s, b, sh, o, res, mg, mins, total, against, n) => __api.rate({ goals: g, saves: s, blocks: b, shots: sh, touches: 30, own: o }, res, mg, { mins, total, against, n });
+      // (v4.6.1: with the shots on target of both sides and the territory)
+      const rt = (g, s, b, sh, o, res, mg, mins, total, against, n, on, oppOn, terr) => __api.rate({ goals: g, saves: s, blocks: b, shots: sh, touches: 30, own: o }, res, mg, { mins, total, against, n, on, oppOn, terr });
       return {
-        user: [4, 8, 15].map(m => rt(4, 3, 0, 10, 2, -1, -11, m, 23, 17, 2)),
-        user4: rt(4, 3, 0, 10, 2, -1, -11, 8, 23, 17, 4),
-        winner: rt(9, 4, 1, 14, 0, 1, 9, 2, 11, 1, 2),
-        close: [rt(4, 3, 1, 8, 0, 1, 1, 3, 9, 4, 2), rt(3, 3, 1, 7, 0, -1, -1, 3, 9, 5, 2)],
-        draw: rt(3, 4, 1, 9, 0, 0, 0, 5, 6, 3, 2),
-        long: [rt(5, 4, 2, 15, 1, 1, 2, 3, 12, 5, 2), rt(25, 20, 10, 75, 5, 1, 10, 15, 60, 25, 2)]
+        user: [4, 8, 15].map(m => rt(4, 3, 0, 10, 2, -1, -11, m, 23, 17, 2, 10, 26, 0.38)),
+        user4: rt(4, 3, 0, 10, 2, -1, -11, 8, 23, 17, 4, 20, 50, 0.38),
+        winner: rt(9, 4, 1, 14, 0, 1, 9, 2, 11, 1, 2, 14, 4, 0.66),
+        close: [rt(4, 3, 1, 8, 0, 1, 1, 3, 9, 4, 2, 8, 7, 0.52), rt(3, 3, 1, 7, 0, -1, -1, 3, 9, 5, 2, 7, 8, 0.48)],
+        draw: rt(3, 4, 1, 9, 0, 0, 0, 5, 6, 3, 2, 9, 9, 0.5),
+        long: [rt(5, 4, 2, 15, 1, 1, 2, 3, 12, 5, 2, 15, 12, 0.55), rt(25, 20, 10, 75, 5, 1, 10, 15, 60, 25, 2, 75, 60, 0.55)],
+        // the user's match (v4.6.1): P1 won 6-5 (2 of the 6 the bot's own goals) - 4 goals, 0 saves, 25 blocks, 15 shots,
+        // 1 own goal; the hard bot: 4 goals, 4 saves, 8 blocks, 36 shots, 2 own goals, the ball 83% of the time in P1's half
+        dom: [2.5, 3, 4].map(m => [rt(4, 0, 25, 15, 1, 1, 1, m, 11, 5, 2, 15, 36, 0.17), rt(4, 4, 8, 36, 2, -1, -1, m, 11, 6, 2, 36, 15, 0.83)]),
+        neutral: rt(4, 3, 1, 8, 0, 1, 1, 3, 9, 4, 2)
       };
     });
     check('losing 6-17 with 4 goals, 3 saves and 2 own goals: 4.0-5.0 however long the match', r.user.every(x => x >= 4 && x <= 5) && r.user4 >= 4 && r.user4 <= 5, r.user.join(' / ') + ' (2 vs 2: ' + r.user4 + ')');
     check('...a clear 10-1 winner who scored 9: 8.5-9.5; a close match: about 6 (5.5-7); a draw: about 6', r.winner >= 8.5 && r.winner <= 9.5 && r.close[0] >= 5.5 && r.close[0] <= 7.2 && r.close[1] >= 5.3 && r.close[1] <= 6.5 && Math.abs(r.draw - 6.2) < 0.5, r.winner + ' / ' + r.close.join(', ') + ' / ' + r.draw);
     check('...the same match played five times as long (five times everything): about the same rating', Math.abs(r.long[0] - r.long[1]) < 0.6, r.long.join(' vs '));
+    check('...losing 5-6 having dominated (36 shots on target to 15, 83% in their half): at least 6.5 and above the winner (who is still 6 or more)',
+      r.dom.every(([p1, bot]) => bot >= 6.5 && bot > p1 && p1 >= 6), r.dom.map(x => 'P1 ' + x[0] + ' / bot ' + x[1]).join(' · '));
+    check('...without the shots and territory (no such stats): still a rating', r.neutral >= 5.5 && r.neutral <= 7.5, String(r.neutral));
   }
   {
     // a match ends: ratings shown (from the match's length), the highlights: no bottom caption, ↺ Xem lại in the middle
@@ -276,9 +284,13 @@ const N = require('../www/net.js');
       __api.startMatch({ mode: '2p', slots2: ['b', 'b'], levels2: ['hard', 'easy'], fmt: 'p4', maps: ['soccer'], mods: false, items: false, weather: false });
       for (let i = 0; i < 60 * 600 && __game.state !== 'over'; i++) __api.step(1 / 60);
       const txt = document.querySelector('#resultStats') ? document.querySelector('#resultStats').textContent : '';
-      return { over: __game.state === 'over', nan: /NaN/.test(txt), ratings: (txt.match(/\d,\d/g) || []).slice(0, 4) };
+      const ts = __game.ts, m0 = __api.rateMatch(0), m1 = __api.rateMatch(1), tt = ts.terr[0] + ts.terr[1];
+      const fed = m0.on === ts.on[0] + ts.on[1] && m0.oppOn === ts.on[2] + ts.on[3] && m1.on === m0.oppOn && m1.oppOn === m0.on &&
+        Math.abs(m0.terr - ts.terr[0] / tt) < 1e-9 && Math.abs(m0.terr + m1.terr - 1) < 1e-9;
+      return { over: __game.state === 'over', nan: /NaN/.test(txt), ratings: (txt.match(/\d,\d/g) || []).slice(0, 4), fed, m0: JSON.stringify(m0) };
     });
     check('end of the match: the ratings shown (no NaN)', r.over && !r.nan && r.ratings.length >= 2, r.ratings.join(' '));
+    check('...the rating is given both sides\' shots on target and the territory (v4.6.1)', r.fed, r.m0);
     await page.click('#overTools [data-act="hlWatch"]'); await page.waitForTimeout(200);
     const navs = [];
     for (let k = 0; k < 12; k++) {
@@ -350,10 +362,15 @@ const N = require('../www/net.js');
     const short = wav(6, 'bgp_song.wav'), long = wav(200, 'bgp_long_song.wav');
     await page.evaluate(() => document.querySelector('[data-act="settings"], #settingsBtn') && document.querySelector('[data-act="settings"], #settingsBtn').click());
     await page.waitForTimeout(200);
-    const rows = await page.evaluate(() => ({ rows: document.querySelectorAll('#musicList .own').length, sports: BGP.MAPS.length, first: document.querySelector('#musicList .own small').textContent }));
-    check('⚙️ Cài đặt › 🎵 Nhạc nền: a row for every sport, the default music named', rows.rows >= rows.sports && /mặc định/.test(rows.first), JSON.stringify(rows));
-    const choose = async (row, value, answer) => {
-      await page.evaluate(([row, value]) => { const s = document.querySelectorAll('#musicList .own select')[row]; s.value = value; s.dispatchEvent(new Event('change')); }, [row, value]);
+    // (v4.6.1: one row - the sport picked from a list, then its music - instead of a row for each sport)
+    const rows = await page.evaluate(() => ({ rows: document.querySelectorAll('#musicList .own').length, sports: document.querySelectorAll('#musicList select.sport option').length, all: BGP.MAPS.length,
+      music: document.querySelector('#musicList select.music option:checked').textContent, sum: document.querySelector('#musicList .ownsum').textContent }));
+    check('⚙️ Cài đặt › 🎵 Nhạc nền: one row, every sport in its list, the default music named; nothing changed yet', rows.rows === 1 && rows.sports >= rows.all && /Mặc định/.test(rows.music) && /mặc định/.test(rows.sum), JSON.stringify(rows));
+    const sum = () => page.evaluate(() => document.querySelector('#musicList .ownsum').textContent);
+    const pick = id => page.evaluate(id => { const s = document.querySelector('#musicList select.sport'); s.value = id; s.dispatchEvent(new Event('change')); }, id);
+    const choose = async (sport, value, answer) => {
+      await pick(sport);
+      await page.evaluate(value => { const s = document.querySelector('#musicList select.music'); s.value = value; s.dispatchEvent(new Event('change')); }, value);
       await page.waitForTimeout(100);
       const q = await page.evaluate(() => ({ open: !document.getElementById('dialog').classList.contains('hidden'), btns: [...document.querySelectorAll('#dlgBtns button')].map(b => b.textContent) }));
       if (answer !== undefined) await page.evaluate(i => document.querySelectorAll('#dlgBtns button')[i].click(), answer);
@@ -361,16 +378,18 @@ const N = require('../www/net.js');
       return q;
     };
     const mf = () => page.evaluate(() => JSON.parse(localStorage.getItem('bgp_prefs')).musicFor || {});
-    const ids = await page.evaluate(() => [...document.querySelectorAll('#musicList .own select')].map(s => s.getAttribute('aria-label')));
-    const si = ids.findIndex(x => /Bóng đá$/.test(x)), bi = ids.findIndex(x => /Bóng rổ/.test(x));
+    const si = 'soccer', bi = 'basket';
     const q = await choose(si, 'style:space', 0);
     let m = await mf();
     check('a change asks: "Chỉ môn này" or "Cho mọi môn"', q.open && /Chỉ môn này/.test(q.btns[0]) && /Cho mọi môn/.test(q.btns[1]), q.btns.join(' | '));
     check('...only this sport: soccer gets the space music, the others keep theirs', m.soccer === 'style:space' && Object.keys(m).length === 1, JSON.stringify(m));
+    let sm = await sum();
+    check('...the line under the row lists it', /Đã đổi/.test(sm) && /Không gian/.test(sm), sm);
     await choose(bi, 'off', 1);
     m = await mf();
-    check('...for every sport: all of them without music', Object.keys(m).length >= 8 && Object.values(m).every(v => v === 'off'), Object.keys(m).length + ' sports');
-    await page.evaluate(i => { const row = document.querySelectorAll('#musicList .own')[i]; [...row.querySelectorAll('button')].find(b => /Mặc định/.test(b.textContent)).click(); }, si);
+    sm = await sum();
+    check('...for every sport: all of them without music ("Mọi môn: 🔇 Tắt nhạc")', Object.keys(m).length >= 8 && Object.values(m).every(v => v === 'off') && /Mọi môn: 🔇/.test(sm), Object.keys(m).length + ' sports · ' + sm);
+    await pick(si); await page.click('#musicList .rsb');
     m = await mf();
     check('↺ Mặc định: that sport back to its own music', !('soccer' in m) && m.basket === 'off');
     const style = await page.evaluate(() => {

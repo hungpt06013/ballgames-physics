@@ -126,15 +126,18 @@ const path = require('path');
   }
   r = await rating('bot', [1, 6], [[1, 8, 8, 24, 3], [3, 3, 12, 19, 0]]);
   // (8 real saves count for something since v2.9.1, but a 1–6 loss stays far below the winner)
-  check('lost 1–6 with 3 own goals and 8 saves: well below the winner', r[0] < 7 && r[1] > 9, 'P1 ' + r[0] + ', Bot ' + r[1] + ', MVP ' + r[2]);
+  // (v4.6 / v4.6.1: the rating goes by the match - its length, everybody's share, how each side played - around 6 for
+  // a close match, 8.5-9.5 for a big win with the shots to go with it; these matches are made up without any shots or
+  // territory, so the winners land a little lower than the v2.6 numbers here wanted)
+  check('lost 1–6 with 3 own goals and 8 saves: well below the winner', r[0] < 7 && r[1] > 8 && r[1] - r[0] > 2.5, 'P1 ' + r[0] + ', Bot ' + r[1] + ', MVP ' + r[2]);
   r = await rating('bot', [1, 6], [[1, 1, 8, 24, 3], [3, 3, 12, 19, 0]]);
   check('same match with the real saves only', r[0] < 4.5, 'P1 ' + r[0] + ', Bot ' + r[1]);
   r = await rating('bot', [0, 5], [[0, 0, 1, 10, 0], [5, 0, 9, 20, 0]]);
-  check('lost 0–5 doing little', r[0] < 4.2 && r[1] > 9, 'P1 ' + r[0] + ', Bot ' + r[1]);
+  check('lost 0–5 doing little', r[0] < 4.5 && r[1] > 7.8 && r[1] - r[0] > 3, 'P1 ' + r[0] + ', Bot ' + r[1]);
   r = await rating('team4', [5, 5, 4, 4], [[2, 1, 3, 15, 0], [0, 0, 1, 10, 0], [2, 0, 3, 15, 0], [1, 2, 2, 12, 0]]);
-  check('close 5–4 in 2 vs 2: winners above losers, all near 6–8', r[0] > r[2] && r[1] > 6 && r[2] > 5 && r[0] < 9, r.slice(0, 4).join(' / ') + ', MVP ' + r[4]);
+  check('close 5–4 in 2 vs 2: winners above losers on the whole, the best scorer on top, all near 5–8', r[0] + r[1] > r[2] + r[3] && r[0] === Math.max(...r.slice(0, 4)) && Math.min(...r.slice(0, 4)) > 5 && r[0] < 8.5, r.slice(0, 4).join(' / ') + ', MVP ' + r[4]);
   r = await rating('2p', [3, 3], [[3, 2, 6, 20, 0], [3, 1, 5, 18, 1]], true);
-  check('3–3 draw with a hat-trick: good but not 10, own goal costs', r[0] > 7 && r[0] < 9.2 && r[1] < r[0], r.slice(0, 2).join(' / '));
+  check('3–3 draw with a hat-trick (all his side\'s goals): a draw, about 6–7, own goal costs', r[0] > 6 && r[0] < 7.5 && r[1] < r[0], r.slice(0, 2).join(' / '));
 
   // v2.9.1: a save adds more and an own goal takes less than before (save 0.3 -> 0.4, own goal 0.6 -> 0.45)
   const old = (g, s, sh, t, o, res, m) => { const d = 0.6 * g + 0.3 * s + 0.08 * sh + 0.01 * Math.min(t, 40) - 0.6 * o + (res > 0 ? 0.6 : res < 0 ? -1.2 : 0) + Math.max(-1.8, Math.min(1.8, 0.3 * m)); return Math.round((d >= 0 ? 6 + 4 * Math.tanh(d / 4) : 6 + 3 * Math.tanh(d / 2.5)) * 10) / 10; };

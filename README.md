@@ -1,4 +1,4 @@
-# ⚽ Ballgames Physics – v4.6
+# ⚽ Ballgames Physics – v4.6.1
 
 Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội chỉ **1 nút**.
 
@@ -29,7 +29,7 @@ Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội ch�
 
 ⚖️ **Đầu ván công bằng** (mới ở v4.5): lúc bắt đầu mỗi ván, cầu thủ bên phải đứng và **nghiêng ngược đúng như soi gương** cầu thủ bên trái (bóng thả thẳng xuống giữa sân), nên nếu 2 bên không bấm hay bấm cùng lúc thì 2 bên tới bóng đúng cùng một lúc.
 
-🎵 **Nhạc nền theo từng môn** (mới ở v4.6, ở ⚙️ Cài đặt › 🎵 Nhạc nền): mỗi môn chọn một trong 4 bản nhạc của game (🏟️ Sân vận động · 🏖️ Bãi biển · 🚀 Không gian · ⚔️ Đấu trường), **📁 nhạc của bạn** (tải lên một tệp nhạc tối đa 3 phút, 15 MB, phát lặp lại, lưu trong máy) hoặc 🔇 tắt nhạc. Đổi xong game hỏi **Chỉ môn này** hay **Cho mọi môn**; ▶ nghe thử, ↺ về nhạc mặc định của môn.
+🎵 **Nhạc nền theo từng môn** (mới ở v4.6, ở ⚙️ Cài đặt › 🎵 Nhạc nền): mỗi môn chọn một trong 4 bản nhạc của game (🏟️ Sân vận động · 🏖️ Bãi biển · 🚀 Không gian · ⚔️ Đấu trường), **📁 nhạc của bạn** (tải lên một tệp nhạc tối đa 3 phút, 15 MB, phát lặp lại, lưu trong máy) hoặc 🔇 tắt nhạc. Đổi xong game hỏi **Chỉ môn này** hay **Cho mọi môn**; ▶ nghe thử, ↺ về nhạc mặc định của môn. Từ v4.6.1 phần này và 🎙️ Âm thanh của bạn **gọn trong 1 dòng** (chọn môn / chọn tiếng trong danh sách rồi bấm các nút bên cạnh; dòng nhỏ bên dưới ghi các môn đã đổi nhạc / các tiếng đã thay, chạm để chọn), không còn phải cuộn qua cả chục dòng.
 
 🎵 **Nhạc nền tự tắt** (mới ở v4.3.2) khi tạm dừng trận, sang tab / app khác, về màn hình chính hay tắt màn hình; quay lại là chạy tiếp (đang tạm dừng thì chờ bấm ▶ Tiếp tục).
 
@@ -77,7 +77,7 @@ Menu → **🏆 DERBY** → **➕ Tạo derby mới**: đặt **tên derby**, **
 
 ## 🏆 Sau trận
 - 📊 **Thống kê trận**: kiểm soát bóng · bóng ở phần sân đối phương · sút (trúng đích) · trúng cột / xà · suýt vào · phá bóng
-- Thống kê từng người: ⚽ bàn thắng · 🧤 cứu thua · 🛑 chặn bóng · 🎯 sút trúng đích · 👟 chạm bóng + ⭐ rating + 🏅 MVP. **Rating tính theo thời gian trận** (mới ở v4.6): tính theo việc làm được mỗi phút, phần của mình trong cả trận (bao nhiêu phần số bàn, cứu được bao nhiêu phần bóng vào khung), phản lưới, và thắng / thua đậm cỡ nào so với tổng số bàn – đá lâu không còn ai cũng 9–10 (vd. thua 6-17, ghi 4, cứu 3, phản lưới 2: khoảng 4,4; trận sát nút: quanh 6; thắng 10-1 ghi 9 bàn: khoảng 9). Rating của các trận cũ trong lịch sử giữ nguyên
+- Thống kê từng người: ⚽ bàn thắng · 🧤 cứu thua · 🛑 chặn bóng · 🎯 sút trúng đích · 👟 chạm bóng + ⭐ rating + 🏅 MVP. **Rating tính theo thời gian trận** (mới ở v4.6): tính theo việc làm được mỗi phút, phần của mình trong cả trận (bao nhiêu phần số bàn, cứu được bao nhiêu phần bóng vào khung), phản lưới, thắng / thua đậm cỡ nào so với tổng số bàn, và (v4.6.1) **cả trận bên mình chơi ra sao**: số cú sút trúng đích so với bên kia và thời gian bóng nằm ở phần sân đối phương – đá lâu không còn ai cũng 9–10, thua sát nút mà áp đảo cả trận vẫn được từ 6,5 trở lên (vd. thua 5-6 mà sút trúng đích 36 – 15, bóng 83% thời gian ở sân đối phương: 6,7, người thắng 6,3; thua 6-17, ghi 4, cứu 3, phản lưới 2: khoảng 4,3; trận sát nút: quanh 6; thắng 10-1 ghi 9 bàn: khoảng 9). Rating của các trận cũ trong lịch sử giữ nguyên
 - 🎬 Highlight (bàn thắng, cứu thua, suýt vào) – nút **⏮ Pha trước / Pha sau ⏭** (bàn phím ← →), ở giữa có thêm **↺ Xem lại** pha đang xem (phím R, mới ở v4.6), tải về thành video MP4. Từ v4.6 không còn dòng chữ mô tả pha ở thanh dưới (vẫn có chữ "VÀO!" / "CỨU THUA!" lúc pha diễn ra)
 - ⭐ **Trận yêu thích** (mới ở v4.5): ở màn kết thúc bấm **☆ Thêm vào yêu thích**, hay bấm ngôi sao ở mỗi trận trong 📜 Lịch sử. Trận còn highlight thì game hỏi **có lưu luôn highlight của trận này không** – có thì highlight được **📌 giữ lại**, không bao giờ bị tự xoá (kể cả khi chọn "không giữ highlight" hay đã đủ dung lượng). Lịch sử có thêm tab **⭐ Trận yêu thích (n)**; xoá hết lịch sử thì có ô **giữ lại trận yêu thích**
 - 🎆 **Hiệu ứng ghi bàn theo quả bóng** (mới ở v4.5, bật / tắt ở ⚙️ Cài đặt, mặc định bật): 😀 mặt cười – một đống bóng bay mặt cười bay lên · 🎾 tennis – mưa bóng tennis · 🍉 dưa hấu – đội thua nổ tung thành hạt dưa đen · 🍊 cam – đội thua nổ thành nước cam (cả vũng nước cam dưới sân) · 🌈 cầu vồng – lấp lánh 7 màu ngay chỗ bóng vào · 🎱 bida số 8 – cú phá bi: 15 quả bi có số bay ra từ chỗ bóng vào · 🍩 donut – mưa donut · ❄️ tuyết – tuyết rơi và 1–2 người đội thua thành **người tuyết** · 🔥 lửa – đội thua cháy đen, bốc khói · 👁️ con mắt – đội thua bị **mắt lồi** đảo qua lại, trên trời hiện những con mắt nhìn theo bóng · 🪐 hành tinh – trời tối lại, mưa sao băng · 🪩 disco – đèn disco và khán giả nhảy cổ vũ · 🥇 vàng – đội thua **bị dát vàng** rồi nổ thành đồng xu. Hiệu ứng có cả trong highlight và video

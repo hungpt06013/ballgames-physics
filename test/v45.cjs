@@ -229,8 +229,11 @@ const E = require('../www/engine.js');
   {
     await page.reload(); await page.waitForTimeout(500);
     await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
-    check('settings: a row for each sound (kick, goal, whistle...)', (await page.evaluate(() => document.querySelectorAll('#ownSounds .own').length)) === 10);
-    await page.click('#ownSounds .own:nth-child(1) button:nth-child(3)'); // 🎙️ record the kick (stops by itself at its limit)
+    // (v4.6.1: one row - the sound picked from a list - instead of a row for each)
+    const pickOwn = name => page.evaluate(n => { const s = document.querySelector('#ownSounds select'); s.value = n; s.dispatchEvent(new Event('change')); }, name);
+    check('settings: one row, the sound picked from a list of them all (kick, goal, whistle...)', (await page.evaluate(() => document.querySelectorAll('#ownSounds .own').length === 1 &&
+      document.querySelectorAll('#ownSounds select option').length === 10 && document.querySelector('#ownSounds select').value === 'kick')));
+    await page.click('#ownSounds .recb'); // 🎙️ record the kick (stops by itself at its limit)
     await page.waitForTimeout(3200);
     const kick = await page.evaluate(() => BGAudio.custom.kick ? BGAudio.custom.kick.dur : 0);
     check('recorded from the microphone: kept, cut to its limit (kick: 1.5 s)', kick > 0.05 && kick <= 1.5 + 1e-3, kick.toFixed(2) + ' s · ' + await txt('#toast'));
@@ -241,7 +244,8 @@ const E = require('../www/engine.js');
       buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(len * 2, 40);
       for (let i = 0; i < len; i++) buf.writeInt16LE(i < sr / 2 ? 0 : Math.round(12000 * Math.sin(2 * Math.PI * 440 * i / sr)), 44 + i * 2);
       fs.writeFileSync(wav, buf); }
-    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ownSounds .own:nth-child(2) button:nth-child(4)')]);
+    await pickOwn('cheer');
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ownSounds .upb')]);
     await fc.setFiles(wav); await page.waitForTimeout(1200); fs.unlinkSync(wav);
     const cheer = await page.evaluate(() => { const b = BGAudio.custom.cheer; if (!b) return null; const d = b.data; let pk = 0; for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); return [b.dur, pk, Math.abs(d[0])]; });
     check('uploaded (6 s, the silence first): the silence cut, cut to its limit (goal: 4 s), made louder', cheer && Math.abs(cheer[0] - 4) < 0.01 && cheer[1] > 0.85 && cheer[2] < 0.2,
@@ -255,7 +259,10 @@ const E = require('../www/engine.js');
     });
     check('...used in the highlight videos\' sound too (a different sound from the game\'s own)', Math.abs(en[0][0] - en[1][0]) > 1, en.map(x => x[0].toFixed(0)).join(' vs '));
     await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
-    await page.click('#ownSounds .own:nth-child(2) button:nth-child(5)'); await page.waitForTimeout(300);
+    const tags = await page.evaluate(() => [...document.querySelectorAll('#ownSounds .ownsum .tag')].map(t => t.textContent).join(' | '));
+    check('...the line under it lists them (a tap picks one)', /Sút/.test(tags) && /cổ vũ/.test(tags), tags);
+    await page.evaluate(() => [...document.querySelectorAll('#ownSounds .ownsum .tag')].find(t => /cổ vũ/.test(t.textContent)).click());
+    await page.click('#ownSounds .rsb'); await page.waitForTimeout(300);
     check('"↺ Mặc định": the game\'s own sound back', (await page.evaluate(() => Object.keys(BGAudio.custom).join(','))) === 'kick');
   }
   check('no page errors', !errs.length, errs.slice(0, 3).join(' || '));
