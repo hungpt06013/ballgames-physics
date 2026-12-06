@@ -73,7 +73,7 @@
     for (i = 0; i < w.balls.length; i++) {
       var b = w.balls[i];
       if (live) D.trail(c, live.trails[i] || [], A.P.ballR, w.fx.kick[b.lastTeam] > 0);
-      D.ball(c, b, m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t, shape: A.P.shape, rc: A.P.shapeRc });
+      D.ball(c, b, m.ball, A.P.ballR, { skin: D.skinnable(m.ball) ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t, shape: A.P.shape, rc: A.P.shapeRc });
     }
     D.structures(c, A, 'front', function (side) { return TEAM[1 - side]; });
     D.bigMarks(c, w);

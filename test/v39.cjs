@@ -24,7 +24,7 @@ const SH = path.resolve(__dirname, '../shots_v39');
 
   // the shop has the new things, cheapest first
   const shop = await ev(() => { const S = BGMeta.SHOP, out = {}; for (const k in S) out[k] = { n: S[k].length, sorted: S[k].slice(1).every((it, i, a) => !i || a[i - 1].price <= it.price), free: S[k][0].price === 0 }; return out; });
-  check('shop: 18 hats, 12 hair styles, 12 shirts, 14 balls, cheapest first', shop.hat.n === 18 && shop.hair.n === 12 && shop.shirt.n === 12 && shop.ball.n === 14 && Object.values(shop).every(s => s.sorted && s.free), JSON.stringify(shop));
+  check('shop: 18 hats, 12 hair styles, 12 shirts, 16 balls (v4.7: + wood, glass), cheapest first', shop.hat.n === 18 && shop.hair.n === 12 && shop.shirt.n === 12 && shop.ball.n === 16 && Object.values(shop).every(s => s.sorted && s.free), JSON.stringify(shop));
   // every item drawn (on a player / as the ball) without an error
   const drawn = await ev(() => {
     const cv = document.createElement('canvas'); cv.width = 200; cv.height = 300; const c = cv.getContext('2d'), p = BGP.createWorld('soccer', null, 1).players[0], bad = [];
@@ -32,7 +32,8 @@ const SH = path.resolve(__dirname, '../shots_v39');
     for (const cat of ['hat', 'hair', 'shirt']) for (const it of BGMeta.SHOP[cat]) for (const f of [1, -1]) {
       p.f = f; try { BGDraw.player(c, p, { col: { main: '#ef5b5b', dark: '#c63e44' }, hat: cat === 'hat' ? it.id : 'none', hair: cat === 'hair' ? it.id : 'default', shirt: cat === 'shirt' ? it.id : 'plain', num: 1, face: 'happy', hairCol: '#000', mapId: 'soccer' }); } catch (e) { bad.push(cat + ':' + it.id + ' ' + e); }
     }
-    for (const it of BGMeta.SHOP.ball) try { BGDraw.ball(c, { x: 100, y: 100, ang: 1 }, 'soccer', 24, { skin: it.id, t: 0 }); } catch (e) { bad.push('ball:' + it.id + ' ' + e); }
+    // (v4.7: on every sport's ball)
+    for (const it of BGMeta.SHOP.ball) for (const ty of ['soccer', 'basket', 'football', 'volley', 'beach', 'bomb']) try { BGDraw.ball(c, { x: 100, y: 100, ang: 1 }, ty, 24, { skin: it.id, t: 0 }); } catch (e) { bad.push('ball:' + it.id + ':' + ty + ' ' + e); }
     return bad;
   });
   check('every hat, hair style, shirt and ball is drawn', drawn.length === 0, drawn.join(' | '));
