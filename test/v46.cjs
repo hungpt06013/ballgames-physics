@@ -332,7 +332,9 @@ const N = require('../www/net.js');
       return seen;
     });
     const cap = texts.filter(t => /·/.test(t) && !/MVP/.test(t));
-    check('...no caption under the picture (name · kind of goal; the MVP stays in the top bar)', !cap.length && texts.some(t => /MVP/.test(t)), cap.slice(0, 3).join(' | '));
+    // (v4.7, the player's wish: the top bar no longer shows the MVP nor the clip counter either)
+    check('...no caption under the picture (name · kind of goal); v4.7: no MVP, no clip counter in the top bar', !cap.length && !texts.some(t => /MVP|HIGHLIGHT \d/.test(t)) && texts.length > 0,
+      cap.concat(texts.filter(t => /MVP|HIGHLIGHT \d/.test(t))).slice(0, 3).join(' | '));
     await page.evaluate(() => __api.toMenu());
   }
   {

@@ -2787,6 +2787,18 @@
     // a ball off a bouncy object of a custom sport
     boing: function (v) { if (!this.ok('boing', 0.08)) return; var k = Math.min(1, (v || 600) / 1200); this.tone(160, 520, 0.2, 'sine', 0.1 + 0.15 * k); this.tone(320, 900, 0.12, 'triangle', 0.04, 0.02); },
     coin: function () { if (!this.sfxOn || !this.ac) return; this.tone(midi(83), midi(83), 0.07, 'square', 0.05); this.tone(midi(88), midi(88), 0.18, 'square', 0.05, 0.07); },
+    // (v4.7) the score effects of the glass ball and the wooden one: glass shattering (the crash, then its pieces
+    // tinkling down), wood knocked twice (and the sawdust settling)
+    shatter: function () {
+      if (!this.ok('shatter', 0.3)) return;
+      this.noise(0.45, 0.5, 5000, 0.7, 0, 0.003); this.noise(0.22, 0.35, 2300, 1, 0.005, 0.003);
+      for (var i = 0; i < 9; i++) { var f = 2400 + Math.random() * 3600; this.tone(f, f * 0.97, 0.09 + Math.random() * 0.12, 'sine', 0.05, 0.05 + i * 0.05 + Math.random() * 0.03); }
+    },
+    knock: function () {
+      if (!this.ok('knock', 0.3)) return;
+      for (var i = 0; i < 2; i++) { this.tone(260, 150, 0.12, 'triangle', 0.35, i * 0.11); this.noise(0.06, 0.25, 1100, 2.5, i * 0.11); }
+      this.noise(0.5, 0.12, 600, 0.8, 0.2, 0.08);
+    },
     star: function (i) { if (!this.sfxOn || !this.ac) return; this.tone(midi(76 + i * 4), midi(76 + i * 4), 0.3, 'triangle', 0.15, i * 0.25); },
     beep: function (hi) { if (!this.ok('beep', 0.2)) return; this.tone(hi ? 1320 : 880, hi ? 1320 : 880, hi ? 0.4 : 0.12, 'square', 0.05); },
     // weather / disasters
@@ -3308,7 +3320,9 @@
       { id: 'donut', name: 'Bánh donut', price: 130, icon: '🍩' },
       { id: 'snow', name: 'Bóng tuyết', price: 140, icon: '❄️' },
       { id: 'eye', name: 'Con mắt', price: 160, icon: '👁️' },
-      { id: 'disco', name: 'Bóng disco', price: 250, icon: '🪩' }
+      { id: 'disco', name: 'Bóng disco', price: 250, icon: '🪩' },
+      { id: 'wood', name: 'Bóng gỗ', price: 110, icon: '🪵' },
+      { id: 'glass', name: 'Bóng thủy tinh', price: 180, icon: '🔮' }
     ]
   };
   Object.keys(SHOP).forEach(function (k) { var free = SHOP[k][0]; SHOP[k] = [free].concat(SHOP[k].slice(1).sort(function (a, b) { return a.price - b.price; })); });
@@ -4043,7 +4057,8 @@
     // (v4.5) the score effects of the ball skins: a player turned into a snowman, or gilded
     if (look.snowman) { snowman(c, p, look); return; }
     if (look.gold) col = GOLD_COL;
-    skin = look.gold ? GOLD_SKIN : (look.burnt ? BURNT_SKIN : SKIN);
+    else if (look.wood) col = WOOD_COL; // (v4.7: turned to wood)
+    skin = look.gold ? GOLD_SKIN : (look.wood ? WOOD_SKIN : (look.burnt ? BURNT_SKIN : SKIN));
     c.save();
     c.translate(p.x, p.y); c.rotate(p.a); c.scale(p.f * p.sc, p.sc);
     // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
@@ -4066,6 +4081,7 @@
     var tx = -15, ty = SH_Y - 3, tw = 30, th = HIP_Y - SH_Y + 6;
     rrect(c, tx, ty, tw, th, 11); c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
     shirtPattern(c, look.shirt, col, look.num, tx, ty, tw, th);
+    if (look.wood) { c.save(); rrect(c, tx, ty, tw, th, 11); c.clip(); woodGrain(c, tx, ty, tw, th); c.restore(); }
     rrect(c, -16, HIP_Y - 7, 32, 20, 6); c.fillStyle = look.shorts || col.dark; c.fill(); c.stroke(); // (2 vs 2: the team's shorts)
     // head
     // what the sport puts on the head: a helmet (American football), a headband (basketball), a cap (beach volleyball),
@@ -4075,6 +4091,7 @@
     var hairKind = look.hair || 'default';
     if (!gear && hairKind === 'afro') hairPath(c, 'afro', hx, hy, r, look.hairCol);
     circle(c, hx, hy, r); c.fillStyle = skin; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    if (look.wood) { c.save(); circle(c, hx, hy, r - 1.5); c.clip(); woodGrain(c, hx - r, hy - r, 2 * r, 2 * r); c.restore(); }
     if (gear) {
       c.beginPath(); c.arc(hx - 1, hy - 1, r + 3, Math.PI * 0.62, Math.PI * 2.08); c.closePath();
       c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -4114,6 +4131,16 @@
 
   // ---------- (v4.5) the score effects of the ball skins ----------
   var GOLD_COL = { main: '#f4c430', dark: '#b8860b' }, GOLD_SKIN = '#f7d354';
+  var WOOD_COL = { main: '#c48a52', dark: '#8a5a2e' }, WOOD_SKIN = '#dcae7a';
+  // (v4.7) the grain of the wood over a part of a player turned to wood (in the box x, y, w, h; clipped by the caller)
+  function woodGrain(c, x, y, w, h) {
+    c.strokeStyle = 'rgba(105,58,22,0.5)'; c.lineWidth = 1.6; c.lineCap = 'round';
+    for (var k = 1; k < 5; k++) {
+      var gy = y + h * k / 5; c.beginPath(); c.moveTo(x - 2, gy);
+      c.bezierCurveTo(x + w * 0.3, gy - 4 * Math.sin(k * 1.7), x + w * 0.6, gy + 4 * Math.cos(k * 1.3), x + w + 2, gy + (k % 2 ? 2 : -2)); c.stroke();
+    }
+    c.fillStyle = 'rgba(105,58,22,0.55)'; c.beginPath(); c.ellipse(x + w * 0.66, y + h * 0.42, w * 0.09, h * 0.05, 0.2, 0, TAU); c.fill();
+  }
   // big googly eyes over the face (t: their wobble)
   function googly(c, hx, hy, t) {
     for (var k = 0; k < 2; k++) {
@@ -4226,8 +4253,22 @@
         circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.45); c.fillStyle = '#3f7fd9'; c.fill();
         circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.2); c.fillStyle = INK; c.fill();
         c.restore(); break;
+      case 'shard': // (v4.7) a piece of glass (three shapes), its edges catching the light as it turns
+        var sh = SHARDS[(q.n | 0) % 3];
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.beginPath(); for (i = 0; i < sh.length; i += 2) c[i ? 'lineTo' : 'moveTo'](sh[i] * r, sh[i + 1] * r); c.closePath();
+        c.fillStyle = q.col; c.fill(); c.lineJoin = 'round'; c.lineWidth = 1.5; c.strokeStyle = 'rgba(70,140,180,0.75)'; c.stroke();
+        c.globalAlpha *= 0.4 + 0.6 * Math.abs(Math.sin(q.rot * 1.7)); c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+        line(c, sh[0] * r * 0.8, sh[1] * r * 0.8, sh[2] * r * 0.8, sh[3] * r * 0.8);
+        c.restore(); break;
+      case 'chip': // (v4.7) a chip of wood
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.fillStyle = q.col; c.beginPath(); c.moveTo(-r, -r * 0.3); c.lineTo(r * 0.8, -r * 0.42); c.lineTo(r, r * 0.25); c.lineTo(-r * 0.7, r * 0.38); c.closePath(); c.fill();
+        c.lineWidth = 1.2; c.strokeStyle = '#6b3d16'; c.stroke(); line(c, -r * 0.6, 0, r * 0.6, -r * 0.08);
+        c.restore(); break;
     }
   }
+  var SHARDS = [[-0.7, -0.6, 1, -0.2, -0.1, 0.8], [-0.9, -0.2, 0.2, -0.8, 0.9, 0.4, -0.2, 0.6], [-0.5, -0.9, 0.6, -0.3, 0.3, 0.9, -0.6, 0.2]];
   var POOL_COLS = ['#f2c200', '#1d5fd1', '#d62f2f', '#6a2ea8', '#f2711c', '#1f9a4a', '#8a2b1d', '#1d1d1f'];
   // 🪩 disco: a mirror ball over the pitch, coloured beams sweeping over the stands (k: how strong, 0..1)
   function disco(c, x0, x1, t, k, crowd) {
@@ -4368,6 +4409,18 @@
         }
         c.fillStyle = 'rgba(255,255,255,0.85)'; star(c, -R * 0.4, -R * 0.42, R * 0.2); c.fill();
         c.restore(); break;
+      case 'glass': // (v4.7) a crystal football: its patches frosted into the glass
+        skinBase(c, 'glass', R);
+        c.save(); circle(c, 0, 0, R); c.clip(); c.fillStyle = 'rgba(255,255,255,0.32)'; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = Math.max(1.2, R * 0.05);
+        pentagon(c, 0, 0, R * 0.36, 0); c.stroke();
+        for (q = 0; q < 5; q++) { a = q * TAU / 5 - Math.PI / 2; pentagon(c, Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98, R * 0.32, Math.PI / 5); c.stroke(); }
+        c.restore(); skinTop(c, 'glass', R); break;
+      case 'wood': // (v4.7) turned from wood: its patches burnt in
+        skinBase(c, 'wood', R);
+        c.save(); circle(c, 0, 0, R); c.clip(); c.fillStyle = 'rgba(74,40,14,0.88)';
+        pentagon(c, 0, 0, R * 0.36, 0);
+        for (q = 0; q < 5; q++) { a = q * TAU / 5 - Math.PI / 2; pentagon(c, Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98, R * 0.32, Math.PI / 5); }
+        c.restore(); skinTop(c, 'wood', R); break;
       default:
         c.fillStyle = '#ffffff'; c.fill();
         c.save(); c.clip(); c.fillStyle = INK;
@@ -4376,6 +4429,178 @@
         c.restore();
     }
     void t;
+  }
+  // ---------- (v4.7) the skins on every sport's ball ----------
+  // The skin's own colours and pattern (skinBase), the sport's marks over it in the skin's colour for them (SKIN_MARK:
+  // the basketball's seams, the volleyball's panels, the beach ball's wedges and cap, the American football's laces,
+  // the bomb's cap and fuse) and over those what makes the skin itself (skinTop: a face, the 8, the eye...). The
+  // football keeps its own drawings (soccerSkin): the gold and the crystal ones with their patches, the tennis ball
+  // with its curves.
+  var SKIN_MARK = { smiley: '#a87400', watermelon: '#1d4f1a', rainbow: INK, fire: '#9a2a10', planet: '#ffffff', gold: '#a77a06', tennis: '#ffffff',
+    orange: '#a8560c', eight: '#d8d8d8', donut: '#8f5a24', snow: '#5aa7d0', eye: '#c94a4a', disco: INK, glass: '#ffffff', wood: '#4a2a10' };
+  var RAINBOW6 = ['#ef5b5b', '#f5a524', '#f2d33a', '#4cc36b', '#3fb4ea', '#a66bea'];
+  // (it fills the circle of radius R round 0, 0 and keeps its patterns in it)
+  function skinBase(c, skin, R) {
+    var k, g;
+    circle(c, 0, 0, R);
+    switch (skin) {
+      case 'smiley': c.fillStyle = '#ffd23f'; c.fill(); break;
+      case 'watermelon':
+        c.fillStyle = '#5cbf4a'; c.fill();
+        c.save(); c.clip(); c.strokeStyle = '#2f7d2a'; c.lineWidth = R * 0.21;
+        for (k = -2; k <= 2; k++) { c.beginPath(); c.ellipse(k * R * 0.42, 0, R * 0.18, R * 1.1, 0, 0, TAU); c.stroke(); }
+        c.restore(); break;
+      case 'rainbow':
+        for (k = 0; k < 6; k++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, k * TAU / 6, (k + 1) * TAU / 6); c.closePath(); c.fillStyle = RAINBOW6[k]; c.fill(); }
+        circle(c, 0, 0, R * 0.25); c.fillStyle = '#ffffff'; c.fill(); break;
+      case 'fire':
+        g = c.createRadialGradient(0, 0, 2, 0, 0, R);
+        g.addColorStop(0, '#fff6a0'); g.addColorStop(0.5, '#ffb02e'); g.addColorStop(1, '#e8463c');
+        c.fillStyle = g; c.fill(); break;
+      case 'planet':
+        c.fillStyle = '#3d8fe0'; c.fill();
+        c.save(); c.clip(); c.fillStyle = '#5cc04f';
+        c.beginPath(); c.ellipse(-R * 0.3, -R * 0.2, R * 0.4, R * 0.25, 0.4, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(R * 0.35, R * 0.35, R * 0.3, R * 0.2, -0.3, 0, TAU); c.fill(); c.restore(); break;
+      case 'gold': // (polished: bright in the middle, deeper gold to the edge - an orange it is not)
+        g = c.createRadialGradient(-R * 0.2, -R * 0.25, R * 0.1, 0, 0, R);
+        g.addColorStop(0, '#ffe680'); g.addColorStop(0.6, '#f2c230'); g.addColorStop(1, '#c9930c');
+        c.fillStyle = g; c.fill(); break;
+      case 'tennis': c.fillStyle = '#d6e84a'; c.fill(); break;
+      case 'orange':
+        c.fillStyle = '#f5a524'; c.fill();
+        c.save(); c.clip(); c.fillStyle = 'rgba(190,100,0,0.35)';
+        for (k = 0; k < 14; k++) { circle(c, (hash(k) - 0.5) * 1.7 * R, (hash(k + 40) - 0.5) * 1.7 * R, R * 0.05); c.fill(); }
+        c.restore(); break;
+      case 'eight': c.fillStyle = '#1f1f22'; c.fill(); break;
+      case 'donut':
+        c.fillStyle = '#e0a35c'; c.fill();
+        c.save(); c.clip(); c.beginPath();
+        for (k = 0; k <= 24; k++) { var da = k * TAU / 24, dr = R * (0.8 + 0.07 * Math.sin(k * 2.7)); c[k ? 'lineTo' : 'moveTo'](Math.cos(da) * dr, Math.sin(da) * dr); }
+        c.closePath(); c.fillStyle = '#f37ac1'; c.fill();
+        var sc = ['#ffffff', '#ffd23f', '#3fb4ea', '#4cc36b'];
+        c.lineWidth = Math.max(1.5, R * 0.07); c.lineCap = 'round';
+        for (k = 0; k < 14; k++) { var sa = hash(k + 7) * TAU, sr = R * (0.4 + 0.33 * hash(k + 19)), sx = Math.cos(sa) * sr, sy = Math.sin(sa) * sr, so = hash(k + 3) * 3;
+          c.strokeStyle = sc[k % 4]; line(c, sx - Math.cos(so) * R * 0.08, sy - Math.sin(so) * R * 0.08, sx + Math.cos(so) * R * 0.08, sy + Math.sin(so) * R * 0.08); }
+        c.restore(); break;
+      case 'snow':
+        g = c.createRadialGradient(-R * 0.3, -R * 0.3, 1, 0, 0, R);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#bfe3f5'); c.fillStyle = g; c.fill(); break;
+      case 'eye':
+        c.fillStyle = '#ffffff'; c.fill();
+        c.save(); c.clip(); c.strokeStyle = 'rgba(220,60,60,0.6)'; c.lineWidth = Math.max(1.2, R * 0.05);
+        for (k = 0; k < 6; k++) { var va = k * TAU / 6 + 0.4; c.beginPath(); c.moveTo(Math.cos(va) * R, Math.sin(va) * R);
+          c.quadraticCurveTo(Math.cos(va + 0.3) * R * 0.75, Math.sin(va + 0.3) * R * 0.75, Math.cos(va) * R * 0.55, Math.sin(va) * R * 0.55); c.stroke(); }
+        c.restore(); break;
+      case 'disco':
+        c.fillStyle = '#9aa3ad'; c.fill();
+        c.save(); c.clip();
+        var tl = R * 0.32;
+        for (var ty = -R; ty < R; ty += tl) for (var tx = -R; tx < R; tx += tl) {
+          var lv = Math.floor(150 + 105 * hash(Math.round(tx * 7 + ty * 13)));
+          c.fillStyle = 'rgb(' + lv + ',' + lv + ',' + Math.min(255, lv + 20) + ')'; c.fillRect(tx + 0.6, ty + 0.6, tl - 1.2, tl - 1.2);
+        }
+        c.restore(); break;
+      case 'glass': // see-through, as a marble: the pitch shows through it, darker toward the edge
+        g = c.createRadialGradient(-R * 0.25, -R * 0.3, R * 0.1, 0, 0, R);
+        g.addColorStop(0, 'rgba(235,250,255,0.3)'); g.addColorStop(0.65, 'rgba(160,220,245,0.42)'); g.addColorStop(1, 'rgba(60,140,185,0.8)');
+        c.fillStyle = g; c.fill();
+        c.save(); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = R * 0.09; c.lineCap = 'round'; // (a light caught inside, low on the far side)
+        c.beginPath(); c.arc(0, 0, R * 0.74, 0.35, 1.3); c.stroke();
+        c.restore(); break;
+      case 'wood': // the grain of the wood round a knot
+        c.fillStyle = '#c98d55'; c.fill();
+        c.save(); c.clip(); c.strokeStyle = 'rgba(112,62,24,0.6)'; c.lineWidth = Math.max(1.2, R * 0.06); c.lineCap = 'round';
+        for (k = -3; k <= 3; k++) {
+          var gy = k * R * 0.3; c.beginPath(); c.moveTo(-R * 1.1, gy);
+          c.bezierCurveTo(-R * 0.4, gy - R * 0.16 * Math.sin(k + 1), R * 0.1, gy + R * 0.2 * Math.cos(k), R * 1.1, gy + R * 0.06 * k); c.stroke();
+        }
+        c.fillStyle = '#c98d55'; c.beginPath(); c.ellipse(R * 0.32, R * 0.12, R * 0.24, R * 0.15, 0.25, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = '#6b3d16'; c.beginPath(); c.ellipse(R * 0.32, R * 0.12, R * 0.1, R * 0.06, 0.25, 0, TAU); c.fill();
+        c.restore(); break;
+      default: c.fillStyle = '#ffffff'; c.fill();
+    }
+  }
+  // what makes the skin, over the sport's marks
+  function skinTop(c, skin, R) {
+    var k;
+    switch (skin) {
+      case 'smiley':
+        c.fillStyle = INK; circle(c, -R * 0.35, -R * 0.25, R * 0.12); c.fill(); circle(c, R * 0.35, -R * 0.25, R * 0.12); c.fill();
+        c.lineWidth = Math.max(2, R * 0.12); c.strokeStyle = INK; c.lineCap = 'round'; c.beginPath(); c.arc(0, R * 0.05, R * 0.55, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); break;
+      case 'gold': c.fillStyle = 'rgba(255,255,255,0.6)'; circle(c, -R * 0.35, -R * 0.4, R * 0.18); c.fill(); break;
+      case 'orange':
+        c.fillStyle = 'rgba(255,255,255,0.45)'; circle(c, -R * 0.35, -R * 0.4, R * 0.2); c.fill();
+        c.fillStyle = '#4cc36b'; c.beginPath(); c.ellipse(R * 0.18, -R * 0.72, R * 0.28, R * 0.13, -0.5, 0, TAU); c.fill();
+        c.fillStyle = '#6b4a2b'; circle(c, 0, -R * 0.78, R * 0.08); c.fill(); break;
+      case 'eight':
+        c.fillStyle = '#ffffff'; circle(c, R * 0.12, -R * 0.12, R * 0.45); c.fill();
+        c.fillStyle = INK; c.font = '900 ' + Math.round(R * 0.62) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('8', R * 0.12, -R * 0.08);
+        c.fillStyle = 'rgba(255,255,255,0.3)'; circle(c, -R * 0.45, -R * 0.5, R * 0.14); c.fill(); break;
+      case 'donut': c.fillStyle = '#b97834'; circle(c, 0, 0, R * 0.3); c.fill(); c.fillStyle = '#8f5a24'; circle(c, 0, 0, R * 0.2); c.fill(); break;
+      case 'snow':
+        c.strokeStyle = '#6fb6dc'; c.lineWidth = Math.max(1.5, R * 0.08); c.lineCap = 'round';
+        for (k = 0; k < 3; k++) { var fa = k * Math.PI / 3; line(c, -Math.cos(fa) * R * 0.55, -Math.sin(fa) * R * 0.55, Math.cos(fa) * R * 0.55, Math.sin(fa) * R * 0.55); }
+        for (k = 0; k < 6; k++) { var fb = k * Math.PI / 3, ex = Math.cos(fb) * R * 0.38, ey = Math.sin(fb) * R * 0.38;
+          line(c, ex, ey, ex + Math.cos(fb + 0.7) * R * 0.15, ey + Math.sin(fb + 0.7) * R * 0.15); line(c, ex, ey, ex + Math.cos(fb - 0.7) * R * 0.15, ey + Math.sin(fb - 0.7) * R * 0.15); }
+        break;
+      case 'eye':
+        c.fillStyle = '#3fa0e0'; circle(c, R * 0.15, 0, R * 0.45); c.fill();
+        c.fillStyle = INK; circle(c, R * 0.2, 0, R * 0.22); c.fill();
+        c.fillStyle = '#ffffff'; circle(c, R * 0.05, -R * 0.15, R * 0.09); c.fill(); break;
+      case 'disco': c.fillStyle = 'rgba(255,255,255,0.85)'; star(c, -R * 0.4, -R * 0.42, R * 0.2); c.fill(); break;
+      case 'glass': // the shine on the glass
+        c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(-R * 0.36, -R * 0.42, R * 0.26, R * 0.12, -0.7, 0, TAU); c.fill();
+        circle(c, -R * 0.02, -R * 0.66, R * 0.07); c.fill(); break;
+      case 'wood': c.fillStyle = 'rgba(255,238,205,0.28)'; c.beginPath(); c.ellipse(-R * 0.38, -R * 0.44, R * 0.26, R * 0.11, -0.7, 0, TAU); c.fill(); break; // (the varnish)
+    }
+  }
+  // the bomb's cap, fuse and spark (on its top, turning with it)
+  function bombTop(c, R) {
+    c.fillStyle = '#7a7a7a'; c.fillRect(-7, -R - 8, 14, 10);
+    c.strokeStyle = '#b48a52'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -R - 8); c.quadraticCurveTo(10, -R - 20, 4, -R - 26); c.stroke();
+    var flick = 4 + Math.random() * 4;
+    c.fillStyle = '#ffb02e'; circle(c, 4, -R - 27, flick); c.fill(); c.fillStyle = '#fff6a0'; circle(c, 4, -R - 27, flick * 0.5); c.fill();
+  }
+  // a round ball of a sport (basketball, volleyball, beach ball, bomb) in a skin (turned, round 0, 0; outlined after)
+  function skinRound(c, type, sk, R) {
+    var j, cx;
+    c.save(); circle(c, 0, 0, R); c.clip();
+    skinBase(c, sk, R);
+    c.strokeStyle = SKIN_MARK[sk]; c.lineCap = 'round';
+    if (type === 'basket') {
+      c.lineWidth = Math.max(2, R * 0.09);
+      line(c, -R, 0, R, 0); line(c, 0, -R, 0, R);
+      c.beginPath(); c.arc(-R * 1.25, 0, R * 0.95, -0.9, 0.9); c.stroke();
+      c.beginPath(); c.arc(R * 1.25, 0, R * 0.95, Math.PI - 0.9, Math.PI + 0.9); c.stroke();
+    } else if (type === 'volley') { // its three panels (one lighter, one darker) and the seams between them
+      for (j = 0; j < 2; j++) { c.beginPath(); c.arc(Math.cos(j * TAU / 3) * R * 1.1, Math.sin(j * TAU / 3) * R * 1.1, R * 0.95, 0, TAU); c.fillStyle = j ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.3)'; c.fill(); }
+      c.lineWidth = Math.max(1.5, R * 0.07);
+      for (j = 0; j < 3; j++) { c.beginPath(); c.arc(Math.cos(j * TAU / 3) * R * 1.1, Math.sin(j * TAU / 3) * R * 1.1, R * 0.95, 0, TAU); c.stroke(); }
+      c.beginPath(); for (j = 0; j < 3; j++) { cx = j * TAU / 3 + Math.PI / 3; c.moveTo(0, 0); c.lineTo(Math.cos(cx) * R, Math.sin(cx) * R); } c.stroke();
+    } else if (type === 'beach') { // its six wedges (every other one lighter) and the cap in the middle
+      for (j = 0; j < 6; j += 2) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, j * TAU / 6, (j + 1) * TAU / 6); c.closePath(); c.fillStyle = 'rgba(255,255,255,0.26)'; c.fill(); }
+      c.lineWidth = Math.max(1.5, R * 0.035); c.beginPath();
+      for (j = 0; j < 6; j++) { c.moveTo(0, 0); c.lineTo(Math.cos(j * TAU / 6) * R, Math.sin(j * TAU / 6) * R); } c.stroke();
+      circle(c, 0, 0, R * 0.2); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    } else if (type === 'bomb') { c.fillStyle = 'rgba(255,255,255,0.25)'; circle(c, -R * 0.35, -R * 0.35, R * 0.25); c.fill(); } // (its shine)
+    skinTop(c, sk, R);
+    c.restore();
+    if (type === 'bomb') bombTop(c, R);
+  }
+  // the American football in a skin (turned, round 0, 0): the skin stretched over the oval, the laces in its colour
+  function skinOval(c, sk, R) {
+    c.beginPath(); c.ellipse(0, 0, R * 1.4, R * 0.92, 0, 0, TAU);
+    c.save(); c.clip();
+    c.save(); c.scale(1.4, 0.92); skinBase(c, sk, R); c.restore();
+    c.strokeStyle = SKIN_MARK[sk]; c.lineWidth = 3; c.lineCap = 'round';
+    line(c, -R * 0.45, 0, R * 0.45, 0);
+    for (var k = -2; k <= 2; k++) line(c, k * R * 0.2, -R * 0.18, k * R * 0.2, R * 0.18);
+    line(c, -R * 1.05, -R * 0.42, -R * 1.05, R * 0.42); line(c, R * 1.05, -R * 0.42, R * 1.05, R * 0.42);
+    c.save(); c.scale(1.4, 0.92); skinTop(c, sk, R); c.restore();
+    c.restore();
+    c.beginPath(); c.ellipse(0, 0, R * 1.4, R * 0.92, 0, 0, TAU); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
   }
   // extra: { skin, fuse: seconds or -1, t }
   // (v4.3.1) a custom sport's ball with corners: the shape (as the engine has it: a side at the bottom at angle 0; the
@@ -4403,9 +4628,11 @@
   function ball(c, b, type, R, extra) {
     extra = extra || {};
     if (extra.shape && SHAPE_N[extra.shape]) { shapedBall(c, b, type, R, extra); return; }
+    var sk = type !== 'soccer' && BALL_BASE[type] && SKIN_MARK[extra.skin] ? extra.skin : ''; // (v4.7: a skin on another sport's ball)
     c.save(); c.translate(b.x, b.y);
     if (type === 'football') {
       c.rotate(b.ang);
+      if (sk) { skinOval(c, sk, R); c.restore(); return; }
       c.beginPath(); c.ellipse(0, 0, R * 1.4, R * 0.92, 0, 0, TAU);
       c.fillStyle = '#9a4d22'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
       c.strokeStyle = '#ffffff'; c.lineWidth = 3;
@@ -4416,7 +4643,8 @@
     }
     c.rotate(b.ang);
     circle(c, 0, 0, R);
-    if (type === 'basket') {
+    if (sk) skinRound(c, type, sk, R);
+    else if (type === 'basket') {
       c.fillStyle = '#f08a24'; c.fill();
       c.save(); c.clip(); c.strokeStyle = INK; c.lineWidth = 2.5;
       line(c, -R, 0, R, 0); line(c, 0, -R, 0, R);
@@ -4445,10 +4673,7 @@
     } else if (type === 'bomb') {
       c.fillStyle = '#2b2b2b'; c.fill();
       c.fillStyle = 'rgba(255,255,255,0.25)'; circle(c, -R * 0.35, -R * 0.35, R * 0.25); c.fill();
-      c.fillStyle = '#7a7a7a'; c.fillRect(-7, -R - 8, 14, 10);
-      c.strokeStyle = '#b48a52'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -R - 8); c.quadraticCurveTo(10, -R - 20, 4, -R - 26); c.stroke();
-      var flick = 4 + Math.random() * 4;
-      c.fillStyle = '#ffb02e'; circle(c, 4, -R - 27, flick); c.fill(); c.fillStyle = '#fff6a0'; circle(c, 4, -R - 27, flick * 0.5); c.fill();
+      bombTop(c, R);
     } else if (type === 'plain') {
       // one colour (a custom sport), with a shine
       c.fillStyle = extra.col || '#ff7a3d'; c.fill();
@@ -4618,7 +4843,9 @@
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
     background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
     craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog, rain: rain, rainSplash: rainSplash,
-    fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL
+    fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL,
+    // (v4.7) a sport's ball that shows the ball skins (all but a custom sport's one-colour ball)
+    skinnable: function (type) { return !!BALL_BASE[type]; }
   };
 })();
 
@@ -5770,7 +5997,7 @@
     for (i = 0; i < w.balls.length; i++) {
       var b = w.balls[i];
       if (live) D.trail(c, live.trails[i] || [], A.P.ballR, w.fx.kick[b.lastTeam] > 0);
-      D.ball(c, b, m.ball, A.P.ballR, { skin: m.ball === 'soccer' ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t, shape: A.P.shape, rc: A.P.shapeRc });
+      D.ball(c, b, m.ball, A.P.ballR, { skin: D.skinnable(m.ball) ? Meta.D.ball : 'classic', col: m.ballCol, fuse: A.type === 'bomb' ? w.bombT : -1, t: t, shape: A.P.shape, rc: A.P.shapeRc });
     }
     D.structures(c, A, 'front', function (side) { return TEAM[1 - side]; });
     D.bigMarks(c, w);
@@ -7274,6 +7501,8 @@
   // "4 người": P1-P4, one body each with the name tag over the head, in the 2 vs 2 kits or each in his own colour.
   // Every card is a small tall picture of the match look; tap one to dress that player.
   var profSlot = 0, profPlayers = 2, profFour = 'team4', profTab = 'hat', previewP = null;
+  // (v4.7) choosing the ball: the cards show it as each sport's ball in turn (pvBall: which one now)
+  var PV_BALLS = ['soccer', 'basket', 'football', 'volley', 'beach', 'bomb'], pvBall = 0, pvBallT = 0;
   // (v4.6.1) the two players of a derby (profPlayers 'derby'): keys 'da' / 'db', their outfits and balls kept in the
   // derby itself (profDerby), not in the P1 / P2 profiles
   var profDerby = null;
@@ -7431,11 +7660,11 @@
       D.player(c, p, { col: { main: col.main, dark: col.dark }, shorts: shorts, hat: pr.hat, hair: pr.hair, shirt: pr.shirt, num: two ? b.role + 1 : i + 1, face: 'happy',
         hairCol: b.id % 2 ? '#5b3a1f' : INK, armT: 0.6, mapId: 'soccer' });
     });
-    // choosing the ball: the same ball at everybody's feet
+    // choosing the ball: the same ball at everybody's feet (v4.7: each sport's ball in turn, in the skin)
     if (profTab === 'ball') {
-      var br = two ? 21 : 26, bx = Wc / 2 + face * (two ? 84 : 66);
-      c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); c.ellipse(bx, gy + 2, br, 5, 0, 0, TAU); c.fill();
-      D.ball(c, { x: bx, y: gy - br, ang: 0.3 }, 'soccer', br, { skin: ballOf(key), t: 0 });
+      var bt = PV_BALLS[pvBall], oval = bt === 'football', br = (two ? 21 : 26) * (bt === 'beach' ? 1.2 : (oval ? 0.85 : 1)), bx = Wc / 2 + face * (two ? 84 : 66);
+      c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); c.ellipse(bx, gy + 2, br * (oval ? 1.4 : 1), 5, 0, 0, TAU); c.fill();
+      D.ball(c, { x: bx, y: gy - br * (oval ? 0.92 : 1), ang: oval ? 0 : 0.3 }, bt, br, { skin: ballOf(key), t: 0, fuse: -1 });
     }
     c.font = '900 ' + fs + 'px ' + D.FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     if (two) {
@@ -9712,15 +9941,13 @@
   // the top bar of a highlight is a little taller than a replay's: the names over the score
   var HL_TOP = 13, HL_ROW = 7.6, HL_SCORE = 9.4, HL_NAMES = 4.5;
   function drawHighlightHUD(c, u, cx) {
-    var v = view, h = G.hlp, cl = h.c, N = h.hl.clips.length, pad = 3 * u, named = !!(h.hl.match.names && h.hl.match.names.length);
+    var v = view, h = G.hlp, cl = h.c, pad = 3 * u, named = !!(h.hl.match.names && h.hl.match.names.length);
     replayBars(c, u, HL_TOP * u);
     var ty = HL_ROW * u, by = v.ch - barTextY(u);
-    // top bar: which clip, the names and the score, the time left (or the target) at this moment, the match's MVP
-    // (the ✖ button sits at its right end)
-    var lw = barText(c, '🎬 HIGHLIGHT ' + (h.ci + 1) + '/' + N, pad, ty, 3.8 * u, '#ff5050', 'left');
-    var right = v.cw - pad - (h.exporting ? 0 : Math.max(30, 8 * u) + 2 * u), mvp = h.hl.match.mvp, mw = 0;
-    if (mvp) mw = barText(c, '🏅 MVP: ' + mvp.n + ' · ⭐ ' + fmtRating(mvp.r), right, ty, 3.2 * u, '#ffd23f', 'right');
-    var side = Math.max(pad + lw, v.cw - right + mw) + 2 * u;
+    // top bar: the names and the score, the time left (or the target) at this moment (the ✖ button sits at its right
+    // end). (v4.7, the player's wish: no more "🎬 HIGHLIGHT 3/12" counting the clips at its left, nor the match's MVP at
+    // its right - in the app and in the videos)
+    var right = v.cw - pad - (h.exporting ? 0 : Math.max(30, 8 * u) + 2 * u), side = Math.max(pad, v.cw - right) + 2 * u;
     drawHlScoreboard(c, u, cx, named ? HL_SCORE * u : ty, cl, h.k / HL.RATE, named ? HL_NAMES * u : 0, v.cw - 2 * side);
     // bottom bar: slow motion, the moment itself while it flashes ("CỨU THUA!", "VÀO!" - v4.6: no more line saying
     // what the clip is under it), and the ⏮ / ↺ / ⏭ buttons at its right end (a video shows the game's name there)
@@ -9829,7 +10056,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.6.3';
+  var GAME_VERSION = '4.7.0';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -10864,14 +11091,16 @@
   // effect, live and again when the highlight is played (not in the quick replay): things raining down or floating up,
   // and the side that conceded blown up, charred, gilded, turned into snowmen...
   // G.skinFx = { kind, t, x, y: where the ball went in, pl: what each player has become ('' | 'gone' | 'char' | 'gold' |
-  //   'snow' | 'googly'), plT: since when, rain: how long things rain down, acc, boom }
+  //   'snow' | 'googly' | 'wood'), plT: since when, rain: how long things rain down, acc, boom }
+  // (v4.7) every sport's ball shows the skin, and sets off its effect, as the football does
   var FX_RAIN = { tennis: [2.2, 26], donut: [2.2, 20], snow: [3, 55], planet: [2.6, 14] };
   var BALLOON_COLS = ['#ffd23f', '#ffd23f', '#ffd23f', '#ff8fb1', '#7fd3ff', '#9be37b', '#ffb02e'];
   var RAINBOW = ['#ff4d4d', '#ff9f1c', '#ffe14f', '#5ad65a', '#4fb3ff', '#7d5cff', '#e45cff'];
-  var FX_BOUNCY = { tennis: 0.62, donut: 0.35, ball8: 0.55, seed: 0.25, chunk: 0.2, coin: 0.4 };
+  var FX_BOUNCY = { tennis: 0.62, donut: 0.35, ball8: 0.55, seed: 0.25, chunk: 0.2, coin: 0.4, shard: 0.3, chip: 0.35 };
+  var BALL_ICON = { soccer: '⚽', basket: '🏀', football: '🏈', volley: '🏐', beach: '🎈', bomb: '💣' };
   function ballSkin(w) {
     var m = w && w.arena.map;
-    if (!m || m.ball !== 'soccer') return '';
+    if (!m || !D.skinnable(m.ball)) return ''; // (v4.7: every sport's ball, a custom sport's one-colour ball aside)
     var sk = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
     return sk && sk !== 'classic' ? sk : '';
   }
@@ -10882,21 +11111,24 @@
     return out;
   }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
-  // one player bursts into pieces of a kind ('seed': watermelon, 'drop': orange juice, 'coin': gold)
+  // one player bursts into pieces of a kind ('seed': watermelon, 'drop': orange juice, 'coin': gold, 'shard': glass)
+  var SHARD_COLS = ['rgba(214,243,255,0.85)', 'rgba(178,228,250,0.8)', 'rgba(236,250,255,0.9)', 'rgba(150,212,240,0.8)'];
   function burstPlayer(p, kind) {
     var x = p.x, y = p.y - 20 * p.sc, i, a, sp;
     G.skinFx.pl[p.id] = 'gone';
-    var n = kind === 'seed' ? 34 : (kind === 'drop' ? 46 : 30);
+    var n = kind === 'seed' ? 34 : (kind === 'drop' ? 46 : (kind === 'shard' ? 44 : 30));
     for (i = 0; i < n; i++) {
       a = rnd(-Math.PI, 0) + rnd(-0.4, 0.4); sp = rnd(250, 950);
-      var col = kind === 'drop' ? pick(['#ffa31a', '#ffb733', '#ffc94d', '#ff9100']) : (kind === 'coin' ? '#f4c430' : '#1b1b1b');
-      addPart(x + rnd(-14, 14), y + rnd(-40, 40), Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.6, 2.6), col, kind === 'drop' ? rnd(6, 12) : rnd(7, 11), 1500, kind);
+      var col = kind === 'drop' ? pick(['#ffa31a', '#ffb733', '#ffc94d', '#ff9100']) : (kind === 'coin' ? '#f4c430' : (kind === 'shard' ? pick(SHARD_COLS) : '#1b1b1b'));
+      addPart(x + rnd(-14, 14), y + rnd(-40, 40), Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.6, 2.6), col, kind === 'drop' ? rnd(6, 12) : (kind === 'shard' ? rnd(7, 15) : rnd(7, 11)), 1500, kind);
+      if (kind === 'shard') G.parts[G.parts.length - 1].n = i % 3; // (three shapes of a piece of glass)
     }
     if (kind === 'seed') for (i = 0; i < 10; i++) { a = rnd(-Math.PI, 0); sp = rnd(200, 700); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.4, 2.2), pick(['#ff4f5e', '#ff6b78', '#e8384a']), rnd(10, 16), 1500, 'chunk'); }
     if (kind === 'drop') addPart(x, GROUND - 2, 0, 0, 2.6, 'rgba(255,163,26,0.75)', 80 * p.sc, 0, 'puddle');
     if (kind === 'coin') for (i = 0; i < 16; i++) { a = rnd(0, TAU); sp = rnd(80, 400); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.5, 1), '#fff3a0', rnd(10, 18), 0, 'shine'); }
+    if (kind === 'shard') for (i = 0; i < 14; i++) { a = rnd(0, TAU); sp = rnd(60, 380); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.4, 0.9), '#ffffff', rnd(9, 16), 0, 'shine'); }
     for (i = 0; i < 12; i++) { a = rnd(0, TAU); addPart(x, y, Math.cos(a) * rnd(60, 220), Math.sin(a) * rnd(60, 220), rnd(0.5, 0.9), 'rgba(255,255,255,0.7)', rnd(10, 18), 0, 'smoke'); }
-    sfx('explode');
+    if (kind !== 'shard') sfx('explode');
   }
   function skinFxStart(w, b, team, credit) {
     G.skinFx = null;
@@ -10943,6 +11175,19 @@
       case 'gold':
         los.forEach(function (i) { fx.pl[i] = 'gold'; });
         sfx('coin');
+        break;
+      case 'glass': // (v4.7) the side that conceded shatters into pieces of glass
+        los.forEach(function (i) { burstPlayer(w.players[i], 'shard'); });
+        sfx('shatter');
+        break;
+      case 'wood': // (v4.7) ... or is turned to wood, in a puff of sawdust and chips
+        los.forEach(function (i) {
+          fx.pl[i] = 'wood';
+          var p = w.players[i], y = p.y - 20 * p.sc;
+          for (var k = 0; k < 14; k++) { var q = rnd(0, TAU); addPart(p.x, y, Math.cos(q) * rnd(60, 240), Math.sin(q) * rnd(60, 240), rnd(0.5, 1), 'rgba(226,196,150,0.75)', rnd(10, 18), 0, 'smoke'); }
+          for (k = 0; k < 12; k++) { q = rnd(-Math.PI, 0); var sp = rnd(200, 650); addPart(p.x + rnd(-12, 12), y + rnd(-30, 30), Math.cos(q) * sp, Math.sin(q) * sp, rnd(1.4, 2.2), pick(['#c98d55', '#a86b34', '#ddb07c']), rnd(6, 10), 1500, 'chip'); }
+        });
+        sfx('knock');
         break;
       case 'disco': G.excite = Math.max(G.excite, 1.6); sfx('cheer'); break;
     }
@@ -11153,6 +11398,7 @@
     var sf = G.skinFx ? G.skinFx.pl[i] : '';
     if (sf === 'char') { lk.burnt = true; lk.face = 'dizzy'; lk.col = { main: '#2b2b2b', dark: '#161616' }; lk.shorts = null; lk.hairCol = INK; }
     else if (sf === 'gold') { lk.gold = true; lk.goldT = G.skinFx.t; lk.shorts = null; lk.face = 'dizzy'; }
+    else if (sf === 'wood') { lk.wood = true; lk.shorts = null; lk.face = 'dizzy'; lk.hairCol = '#6b3d16'; } // (v4.7)
     else if (sf === 'snow') { lk.snowman = true; lk.snowT = G.skinFx.t; }
     else if (sf === 'googly') lk.googly = clock;
     return lk;
@@ -11191,9 +11437,9 @@
     for (i = 0; i < w.balls.length; i++) {
       if (wv.bombGone) break;
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
-      var bb = w.balls[i], fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && m.ball === 'soccer');
+      var bb = w.balls[i], skinned = D.skinnable(m.ball), fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && skinned);
       D.trail(c, G.trails[i] || [], R, fire);
-      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
+      D.ball(c, bb, m.ball, R, { skin: skinned ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
     D.structures(c, A, 'front', targetColor, w.balls, w.time);
@@ -11239,7 +11485,7 @@
     var v = view, hidden = playback() ? barH(u) : 4, fs = Math.round(Math.max(14, Math.min(20, 3.2 * u)));
     for (var i = 0; i < 4; i++) {
       var p = w.players[i];
-      if (!p.active) continue;
+      if (!p.active || (G.skinFx && G.skinFx.pl[i] === 'gone')) continue; // (v4.7: burst into pieces - no name over nobody)
       var L = G.looks && G.looks.p[i], col = L ? L.mark : teamCol(p.team);
       var name = G.mode === 'tutorial' || !L ? '' : (L.name !== undefined ? L.name : L.label); // (highlights of older versions: the 4-player labels)
       var top = 1e9, low = -1e9;
@@ -11414,7 +11660,7 @@
       var subTxt = G.modName ? 'Biến thể: ' + G.modName : 'Ván ' + G.round;
       if (!G.modName && A.P.arm) subTxt += ' · ✋ Bấm: vung tay' + (A.farX > 0 ? ' · ném từ sân nhà +2' : ''); // (v4.4)
       var lb = G.looks && G.looks.balls; // (v4.6.1) a derby: whose ball this round is played with (where a ball shows its skin)
-      if (lb && lb[0] !== lb[1] && A.map.ball === 'soccer' && G.derbyNames) subTxt += ' · ⚽ Bóng của ' + G.derbyNames[(Math.max(1, G.round) - 1) % 2];
+      if (lb && lb[0] !== lb[1] && D.skinnable(A.map.ball) && G.derbyNames) subTxt += ' · ' + (BALL_ICON[A.map.ball] || '⚽') + ' Bóng của ' + G.derbyNames[(Math.max(1, G.round) - 1) % 2];
       banner(c, u, cx, v.ch * 0.36, title, subTxt, sc);
     } else if (G.state === 'scored' && (G.scorer >= 0 || G.noPoint)) {
       var t2 = Math.min(1, (1.9 - G.timer) / 0.4), s2 = easeBack(t2);
@@ -11531,6 +11777,8 @@
     lastT = now;
     var t0 = performance.now();
     if (!G.frozen) update(dt); // (frozen: the tests look at one moment)
+    // (v4.7) the players screen, choosing the ball: the next sport's ball on the cards every 1.3 s
+    if (G.screen === 'profiles' && profTab === 'ball' && (pvBallT += dt) > 1.3) { pvBallT = 0; pvBall = (pvBall + 1) % PV_BALLS.length; drawCards(); }
     var t1 = performance.now();
     render(dt);
     var t2 = performance.now();

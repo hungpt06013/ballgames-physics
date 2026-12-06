@@ -81,7 +81,9 @@
       { id: 'donut', name: 'Bánh donut', price: 130, icon: '🍩' },
       { id: 'snow', name: 'Bóng tuyết', price: 140, icon: '❄️' },
       { id: 'eye', name: 'Con mắt', price: 160, icon: '👁️' },
-      { id: 'disco', name: 'Bóng disco', price: 250, icon: '🪩' }
+      { id: 'disco', name: 'Bóng disco', price: 250, icon: '🪩' },
+      { id: 'wood', name: 'Bóng gỗ', price: 110, icon: '🪵' },
+      { id: 'glass', name: 'Bóng thủy tinh', price: 180, icon: '🔮' }
     ]
   };
   Object.keys(SHOP).forEach(function (k) { var free = SHOP[k][0]; SHOP[k] = [free].concat(SHOP[k].slice(1).sort(function (a, b) { return a.price - b.price; })); });

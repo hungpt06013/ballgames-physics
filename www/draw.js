@@ -661,7 +661,8 @@
     // (v4.5) the score effects of the ball skins: a player turned into a snowman, or gilded
     if (look.snowman) { snowman(c, p, look); return; }
     if (look.gold) col = GOLD_COL;
-    skin = look.gold ? GOLD_SKIN : (look.burnt ? BURNT_SKIN : SKIN);
+    else if (look.wood) col = WOOD_COL; // (v4.7: turned to wood)
+    skin = look.gold ? GOLD_SKIN : (look.wood ? WOOD_SKIN : (look.burnt ? BURNT_SKIN : SKIN));
     c.save();
     c.translate(p.x, p.y); c.rotate(p.a); c.scale(p.f * p.sc, p.sc);
     // back arm (v4.4: a player who swings the arms - basketball - has both of them where the physics has them, the
@@ -684,6 +685,7 @@
     var tx = -15, ty = SH_Y - 3, tw = 30, th = HIP_Y - SH_Y + 6;
     rrect(c, tx, ty, tw, th, 11); c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
     shirtPattern(c, look.shirt, col, look.num, tx, ty, tw, th);
+    if (look.wood) { c.save(); rrect(c, tx, ty, tw, th, 11); c.clip(); woodGrain(c, tx, ty, tw, th); c.restore(); }
     rrect(c, -16, HIP_Y - 7, 32, 20, 6); c.fillStyle = look.shorts || col.dark; c.fill(); c.stroke(); // (2 vs 2: the team's shorts)
     // head
     // what the sport puts on the head: a helmet (American football), a headband (basketball), a cap (beach volleyball),
@@ -693,6 +695,7 @@
     var hairKind = look.hair || 'default';
     if (!gear && hairKind === 'afro') hairPath(c, 'afro', hx, hy, r, look.hairCol);
     circle(c, hx, hy, r); c.fillStyle = skin; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    if (look.wood) { c.save(); circle(c, hx, hy, r - 1.5); c.clip(); woodGrain(c, hx - r, hy - r, 2 * r, 2 * r); c.restore(); }
     if (gear) {
       c.beginPath(); c.arc(hx - 1, hy - 1, r + 3, Math.PI * 0.62, Math.PI * 2.08); c.closePath();
       c.fillStyle = col.main; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
@@ -732,6 +735,16 @@
 
   // ---------- (v4.5) the score effects of the ball skins ----------
   var GOLD_COL = { main: '#f4c430', dark: '#b8860b' }, GOLD_SKIN = '#f7d354';
+  var WOOD_COL = { main: '#c48a52', dark: '#8a5a2e' }, WOOD_SKIN = '#dcae7a';
+  // (v4.7) the grain of the wood over a part of a player turned to wood (in the box x, y, w, h; clipped by the caller)
+  function woodGrain(c, x, y, w, h) {
+    c.strokeStyle = 'rgba(105,58,22,0.5)'; c.lineWidth = 1.6; c.lineCap = 'round';
+    for (var k = 1; k < 5; k++) {
+      var gy = y + h * k / 5; c.beginPath(); c.moveTo(x - 2, gy);
+      c.bezierCurveTo(x + w * 0.3, gy - 4 * Math.sin(k * 1.7), x + w * 0.6, gy + 4 * Math.cos(k * 1.3), x + w + 2, gy + (k % 2 ? 2 : -2)); c.stroke();
+    }
+    c.fillStyle = 'rgba(105,58,22,0.55)'; c.beginPath(); c.ellipse(x + w * 0.66, y + h * 0.42, w * 0.09, h * 0.05, 0.2, 0, TAU); c.fill();
+  }
   // big googly eyes over the face (t: their wobble)
   function googly(c, hx, hy, t) {
     for (var k = 0; k < 2; k++) {
@@ -844,8 +857,22 @@
         circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.45); c.fillStyle = '#3f7fd9'; c.fill();
         circle(c, Math.cos(q.rot) * r * 0.35, Math.sin(q.rot) * r * 0.35, r * 0.2); c.fillStyle = INK; c.fill();
         c.restore(); break;
+      case 'shard': // (v4.7) a piece of glass (three shapes), its edges catching the light as it turns
+        var sh = SHARDS[(q.n | 0) % 3];
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.beginPath(); for (i = 0; i < sh.length; i += 2) c[i ? 'lineTo' : 'moveTo'](sh[i] * r, sh[i + 1] * r); c.closePath();
+        c.fillStyle = q.col; c.fill(); c.lineJoin = 'round'; c.lineWidth = 1.5; c.strokeStyle = 'rgba(70,140,180,0.75)'; c.stroke();
+        c.globalAlpha *= 0.4 + 0.6 * Math.abs(Math.sin(q.rot * 1.7)); c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+        line(c, sh[0] * r * 0.8, sh[1] * r * 0.8, sh[2] * r * 0.8, sh[3] * r * 0.8);
+        c.restore(); break;
+      case 'chip': // (v4.7) a chip of wood
+        c.save(); c.translate(x, y); c.rotate(q.rot);
+        c.fillStyle = q.col; c.beginPath(); c.moveTo(-r, -r * 0.3); c.lineTo(r * 0.8, -r * 0.42); c.lineTo(r, r * 0.25); c.lineTo(-r * 0.7, r * 0.38); c.closePath(); c.fill();
+        c.lineWidth = 1.2; c.strokeStyle = '#6b3d16'; c.stroke(); line(c, -r * 0.6, 0, r * 0.6, -r * 0.08);
+        c.restore(); break;
     }
   }
+  var SHARDS = [[-0.7, -0.6, 1, -0.2, -0.1, 0.8], [-0.9, -0.2, 0.2, -0.8, 0.9, 0.4, -0.2, 0.6], [-0.5, -0.9, 0.6, -0.3, 0.3, 0.9, -0.6, 0.2]];
   var POOL_COLS = ['#f2c200', '#1d5fd1', '#d62f2f', '#6a2ea8', '#f2711c', '#1f9a4a', '#8a2b1d', '#1d1d1f'];
   // 🪩 disco: a mirror ball over the pitch, coloured beams sweeping over the stands (k: how strong, 0..1)
   function disco(c, x0, x1, t, k, crowd) {
@@ -986,6 +1013,18 @@
         }
         c.fillStyle = 'rgba(255,255,255,0.85)'; star(c, -R * 0.4, -R * 0.42, R * 0.2); c.fill();
         c.restore(); break;
+      case 'glass': // (v4.7) a crystal football: its patches frosted into the glass
+        skinBase(c, 'glass', R);
+        c.save(); circle(c, 0, 0, R); c.clip(); c.fillStyle = 'rgba(255,255,255,0.32)'; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = Math.max(1.2, R * 0.05);
+        pentagon(c, 0, 0, R * 0.36, 0); c.stroke();
+        for (q = 0; q < 5; q++) { a = q * TAU / 5 - Math.PI / 2; pentagon(c, Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98, R * 0.32, Math.PI / 5); c.stroke(); }
+        c.restore(); skinTop(c, 'glass', R); break;
+      case 'wood': // (v4.7) turned from wood: its patches burnt in
+        skinBase(c, 'wood', R);
+        c.save(); circle(c, 0, 0, R); c.clip(); c.fillStyle = 'rgba(74,40,14,0.88)';
+        pentagon(c, 0, 0, R * 0.36, 0);
+        for (q = 0; q < 5; q++) { a = q * TAU / 5 - Math.PI / 2; pentagon(c, Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98, R * 0.32, Math.PI / 5); }
+        c.restore(); skinTop(c, 'wood', R); break;
       default:
         c.fillStyle = '#ffffff'; c.fill();
         c.save(); c.clip(); c.fillStyle = INK;
@@ -994,6 +1033,178 @@
         c.restore();
     }
     void t;
+  }
+  // ---------- (v4.7) the skins on every sport's ball ----------
+  // The skin's own colours and pattern (skinBase), the sport's marks over it in the skin's colour for them (SKIN_MARK:
+  // the basketball's seams, the volleyball's panels, the beach ball's wedges and cap, the American football's laces,
+  // the bomb's cap and fuse) and over those what makes the skin itself (skinTop: a face, the 8, the eye...). The
+  // football keeps its own drawings (soccerSkin): the gold and the crystal ones with their patches, the tennis ball
+  // with its curves.
+  var SKIN_MARK = { smiley: '#a87400', watermelon: '#1d4f1a', rainbow: INK, fire: '#9a2a10', planet: '#ffffff', gold: '#a77a06', tennis: '#ffffff',
+    orange: '#a8560c', eight: '#d8d8d8', donut: '#8f5a24', snow: '#5aa7d0', eye: '#c94a4a', disco: INK, glass: '#ffffff', wood: '#4a2a10' };
+  var RAINBOW6 = ['#ef5b5b', '#f5a524', '#f2d33a', '#4cc36b', '#3fb4ea', '#a66bea'];
+  // (it fills the circle of radius R round 0, 0 and keeps its patterns in it)
+  function skinBase(c, skin, R) {
+    var k, g;
+    circle(c, 0, 0, R);
+    switch (skin) {
+      case 'smiley': c.fillStyle = '#ffd23f'; c.fill(); break;
+      case 'watermelon':
+        c.fillStyle = '#5cbf4a'; c.fill();
+        c.save(); c.clip(); c.strokeStyle = '#2f7d2a'; c.lineWidth = R * 0.21;
+        for (k = -2; k <= 2; k++) { c.beginPath(); c.ellipse(k * R * 0.42, 0, R * 0.18, R * 1.1, 0, 0, TAU); c.stroke(); }
+        c.restore(); break;
+      case 'rainbow':
+        for (k = 0; k < 6; k++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, k * TAU / 6, (k + 1) * TAU / 6); c.closePath(); c.fillStyle = RAINBOW6[k]; c.fill(); }
+        circle(c, 0, 0, R * 0.25); c.fillStyle = '#ffffff'; c.fill(); break;
+      case 'fire':
+        g = c.createRadialGradient(0, 0, 2, 0, 0, R);
+        g.addColorStop(0, '#fff6a0'); g.addColorStop(0.5, '#ffb02e'); g.addColorStop(1, '#e8463c');
+        c.fillStyle = g; c.fill(); break;
+      case 'planet':
+        c.fillStyle = '#3d8fe0'; c.fill();
+        c.save(); c.clip(); c.fillStyle = '#5cc04f';
+        c.beginPath(); c.ellipse(-R * 0.3, -R * 0.2, R * 0.4, R * 0.25, 0.4, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(R * 0.35, R * 0.35, R * 0.3, R * 0.2, -0.3, 0, TAU); c.fill(); c.restore(); break;
+      case 'gold': // (polished: bright in the middle, deeper gold to the edge - an orange it is not)
+        g = c.createRadialGradient(-R * 0.2, -R * 0.25, R * 0.1, 0, 0, R);
+        g.addColorStop(0, '#ffe680'); g.addColorStop(0.6, '#f2c230'); g.addColorStop(1, '#c9930c');
+        c.fillStyle = g; c.fill(); break;
+      case 'tennis': c.fillStyle = '#d6e84a'; c.fill(); break;
+      case 'orange':
+        c.fillStyle = '#f5a524'; c.fill();
+        c.save(); c.clip(); c.fillStyle = 'rgba(190,100,0,0.35)';
+        for (k = 0; k < 14; k++) { circle(c, (hash(k) - 0.5) * 1.7 * R, (hash(k + 40) - 0.5) * 1.7 * R, R * 0.05); c.fill(); }
+        c.restore(); break;
+      case 'eight': c.fillStyle = '#1f1f22'; c.fill(); break;
+      case 'donut':
+        c.fillStyle = '#e0a35c'; c.fill();
+        c.save(); c.clip(); c.beginPath();
+        for (k = 0; k <= 24; k++) { var da = k * TAU / 24, dr = R * (0.8 + 0.07 * Math.sin(k * 2.7)); c[k ? 'lineTo' : 'moveTo'](Math.cos(da) * dr, Math.sin(da) * dr); }
+        c.closePath(); c.fillStyle = '#f37ac1'; c.fill();
+        var sc = ['#ffffff', '#ffd23f', '#3fb4ea', '#4cc36b'];
+        c.lineWidth = Math.max(1.5, R * 0.07); c.lineCap = 'round';
+        for (k = 0; k < 14; k++) { var sa = hash(k + 7) * TAU, sr = R * (0.4 + 0.33 * hash(k + 19)), sx = Math.cos(sa) * sr, sy = Math.sin(sa) * sr, so = hash(k + 3) * 3;
+          c.strokeStyle = sc[k % 4]; line(c, sx - Math.cos(so) * R * 0.08, sy - Math.sin(so) * R * 0.08, sx + Math.cos(so) * R * 0.08, sy + Math.sin(so) * R * 0.08); }
+        c.restore(); break;
+      case 'snow':
+        g = c.createRadialGradient(-R * 0.3, -R * 0.3, 1, 0, 0, R);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#bfe3f5'); c.fillStyle = g; c.fill(); break;
+      case 'eye':
+        c.fillStyle = '#ffffff'; c.fill();
+        c.save(); c.clip(); c.strokeStyle = 'rgba(220,60,60,0.6)'; c.lineWidth = Math.max(1.2, R * 0.05);
+        for (k = 0; k < 6; k++) { var va = k * TAU / 6 + 0.4; c.beginPath(); c.moveTo(Math.cos(va) * R, Math.sin(va) * R);
+          c.quadraticCurveTo(Math.cos(va + 0.3) * R * 0.75, Math.sin(va + 0.3) * R * 0.75, Math.cos(va) * R * 0.55, Math.sin(va) * R * 0.55); c.stroke(); }
+        c.restore(); break;
+      case 'disco':
+        c.fillStyle = '#9aa3ad'; c.fill();
+        c.save(); c.clip();
+        var tl = R * 0.32;
+        for (var ty = -R; ty < R; ty += tl) for (var tx = -R; tx < R; tx += tl) {
+          var lv = Math.floor(150 + 105 * hash(Math.round(tx * 7 + ty * 13)));
+          c.fillStyle = 'rgb(' + lv + ',' + lv + ',' + Math.min(255, lv + 20) + ')'; c.fillRect(tx + 0.6, ty + 0.6, tl - 1.2, tl - 1.2);
+        }
+        c.restore(); break;
+      case 'glass': // see-through, as a marble: the pitch shows through it, darker toward the edge
+        g = c.createRadialGradient(-R * 0.25, -R * 0.3, R * 0.1, 0, 0, R);
+        g.addColorStop(0, 'rgba(235,250,255,0.3)'); g.addColorStop(0.65, 'rgba(160,220,245,0.42)'); g.addColorStop(1, 'rgba(60,140,185,0.8)');
+        c.fillStyle = g; c.fill();
+        c.save(); c.clip(); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = R * 0.09; c.lineCap = 'round'; // (a light caught inside, low on the far side)
+        c.beginPath(); c.arc(0, 0, R * 0.74, 0.35, 1.3); c.stroke();
+        c.restore(); break;
+      case 'wood': // the grain of the wood round a knot
+        c.fillStyle = '#c98d55'; c.fill();
+        c.save(); c.clip(); c.strokeStyle = 'rgba(112,62,24,0.6)'; c.lineWidth = Math.max(1.2, R * 0.06); c.lineCap = 'round';
+        for (k = -3; k <= 3; k++) {
+          var gy = k * R * 0.3; c.beginPath(); c.moveTo(-R * 1.1, gy);
+          c.bezierCurveTo(-R * 0.4, gy - R * 0.16 * Math.sin(k + 1), R * 0.1, gy + R * 0.2 * Math.cos(k), R * 1.1, gy + R * 0.06 * k); c.stroke();
+        }
+        c.fillStyle = '#c98d55'; c.beginPath(); c.ellipse(R * 0.32, R * 0.12, R * 0.24, R * 0.15, 0.25, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = '#6b3d16'; c.beginPath(); c.ellipse(R * 0.32, R * 0.12, R * 0.1, R * 0.06, 0.25, 0, TAU); c.fill();
+        c.restore(); break;
+      default: c.fillStyle = '#ffffff'; c.fill();
+    }
+  }
+  // what makes the skin, over the sport's marks
+  function skinTop(c, skin, R) {
+    var k;
+    switch (skin) {
+      case 'smiley':
+        c.fillStyle = INK; circle(c, -R * 0.35, -R * 0.25, R * 0.12); c.fill(); circle(c, R * 0.35, -R * 0.25, R * 0.12); c.fill();
+        c.lineWidth = Math.max(2, R * 0.12); c.strokeStyle = INK; c.lineCap = 'round'; c.beginPath(); c.arc(0, R * 0.05, R * 0.55, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); break;
+      case 'gold': c.fillStyle = 'rgba(255,255,255,0.6)'; circle(c, -R * 0.35, -R * 0.4, R * 0.18); c.fill(); break;
+      case 'orange':
+        c.fillStyle = 'rgba(255,255,255,0.45)'; circle(c, -R * 0.35, -R * 0.4, R * 0.2); c.fill();
+        c.fillStyle = '#4cc36b'; c.beginPath(); c.ellipse(R * 0.18, -R * 0.72, R * 0.28, R * 0.13, -0.5, 0, TAU); c.fill();
+        c.fillStyle = '#6b4a2b'; circle(c, 0, -R * 0.78, R * 0.08); c.fill(); break;
+      case 'eight':
+        c.fillStyle = '#ffffff'; circle(c, R * 0.12, -R * 0.12, R * 0.45); c.fill();
+        c.fillStyle = INK; c.font = '900 ' + Math.round(R * 0.62) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('8', R * 0.12, -R * 0.08);
+        c.fillStyle = 'rgba(255,255,255,0.3)'; circle(c, -R * 0.45, -R * 0.5, R * 0.14); c.fill(); break;
+      case 'donut': c.fillStyle = '#b97834'; circle(c, 0, 0, R * 0.3); c.fill(); c.fillStyle = '#8f5a24'; circle(c, 0, 0, R * 0.2); c.fill(); break;
+      case 'snow':
+        c.strokeStyle = '#6fb6dc'; c.lineWidth = Math.max(1.5, R * 0.08); c.lineCap = 'round';
+        for (k = 0; k < 3; k++) { var fa = k * Math.PI / 3; line(c, -Math.cos(fa) * R * 0.55, -Math.sin(fa) * R * 0.55, Math.cos(fa) * R * 0.55, Math.sin(fa) * R * 0.55); }
+        for (k = 0; k < 6; k++) { var fb = k * Math.PI / 3, ex = Math.cos(fb) * R * 0.38, ey = Math.sin(fb) * R * 0.38;
+          line(c, ex, ey, ex + Math.cos(fb + 0.7) * R * 0.15, ey + Math.sin(fb + 0.7) * R * 0.15); line(c, ex, ey, ex + Math.cos(fb - 0.7) * R * 0.15, ey + Math.sin(fb - 0.7) * R * 0.15); }
+        break;
+      case 'eye':
+        c.fillStyle = '#3fa0e0'; circle(c, R * 0.15, 0, R * 0.45); c.fill();
+        c.fillStyle = INK; circle(c, R * 0.2, 0, R * 0.22); c.fill();
+        c.fillStyle = '#ffffff'; circle(c, R * 0.05, -R * 0.15, R * 0.09); c.fill(); break;
+      case 'disco': c.fillStyle = 'rgba(255,255,255,0.85)'; star(c, -R * 0.4, -R * 0.42, R * 0.2); c.fill(); break;
+      case 'glass': // the shine on the glass
+        c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(-R * 0.36, -R * 0.42, R * 0.26, R * 0.12, -0.7, 0, TAU); c.fill();
+        circle(c, -R * 0.02, -R * 0.66, R * 0.07); c.fill(); break;
+      case 'wood': c.fillStyle = 'rgba(255,238,205,0.28)'; c.beginPath(); c.ellipse(-R * 0.38, -R * 0.44, R * 0.26, R * 0.11, -0.7, 0, TAU); c.fill(); break; // (the varnish)
+    }
+  }
+  // the bomb's cap, fuse and spark (on its top, turning with it)
+  function bombTop(c, R) {
+    c.fillStyle = '#7a7a7a'; c.fillRect(-7, -R - 8, 14, 10);
+    c.strokeStyle = '#b48a52'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -R - 8); c.quadraticCurveTo(10, -R - 20, 4, -R - 26); c.stroke();
+    var flick = 4 + Math.random() * 4;
+    c.fillStyle = '#ffb02e'; circle(c, 4, -R - 27, flick); c.fill(); c.fillStyle = '#fff6a0'; circle(c, 4, -R - 27, flick * 0.5); c.fill();
+  }
+  // a round ball of a sport (basketball, volleyball, beach ball, bomb) in a skin (turned, round 0, 0; outlined after)
+  function skinRound(c, type, sk, R) {
+    var j, cx;
+    c.save(); circle(c, 0, 0, R); c.clip();
+    skinBase(c, sk, R);
+    c.strokeStyle = SKIN_MARK[sk]; c.lineCap = 'round';
+    if (type === 'basket') {
+      c.lineWidth = Math.max(2, R * 0.09);
+      line(c, -R, 0, R, 0); line(c, 0, -R, 0, R);
+      c.beginPath(); c.arc(-R * 1.25, 0, R * 0.95, -0.9, 0.9); c.stroke();
+      c.beginPath(); c.arc(R * 1.25, 0, R * 0.95, Math.PI - 0.9, Math.PI + 0.9); c.stroke();
+    } else if (type === 'volley') { // its three panels (one lighter, one darker) and the seams between them
+      for (j = 0; j < 2; j++) { c.beginPath(); c.arc(Math.cos(j * TAU / 3) * R * 1.1, Math.sin(j * TAU / 3) * R * 1.1, R * 0.95, 0, TAU); c.fillStyle = j ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.3)'; c.fill(); }
+      c.lineWidth = Math.max(1.5, R * 0.07);
+      for (j = 0; j < 3; j++) { c.beginPath(); c.arc(Math.cos(j * TAU / 3) * R * 1.1, Math.sin(j * TAU / 3) * R * 1.1, R * 0.95, 0, TAU); c.stroke(); }
+      c.beginPath(); for (j = 0; j < 3; j++) { cx = j * TAU / 3 + Math.PI / 3; c.moveTo(0, 0); c.lineTo(Math.cos(cx) * R, Math.sin(cx) * R); } c.stroke();
+    } else if (type === 'beach') { // its six wedges (every other one lighter) and the cap in the middle
+      for (j = 0; j < 6; j += 2) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, j * TAU / 6, (j + 1) * TAU / 6); c.closePath(); c.fillStyle = 'rgba(255,255,255,0.26)'; c.fill(); }
+      c.lineWidth = Math.max(1.5, R * 0.035); c.beginPath();
+      for (j = 0; j < 6; j++) { c.moveTo(0, 0); c.lineTo(Math.cos(j * TAU / 6) * R, Math.sin(j * TAU / 6) * R); } c.stroke();
+      circle(c, 0, 0, R * 0.2); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    } else if (type === 'bomb') { c.fillStyle = 'rgba(255,255,255,0.25)'; circle(c, -R * 0.35, -R * 0.35, R * 0.25); c.fill(); } // (its shine)
+    skinTop(c, sk, R);
+    c.restore();
+    if (type === 'bomb') bombTop(c, R);
+  }
+  // the American football in a skin (turned, round 0, 0): the skin stretched over the oval, the laces in its colour
+  function skinOval(c, sk, R) {
+    c.beginPath(); c.ellipse(0, 0, R * 1.4, R * 0.92, 0, 0, TAU);
+    c.save(); c.clip();
+    c.save(); c.scale(1.4, 0.92); skinBase(c, sk, R); c.restore();
+    c.strokeStyle = SKIN_MARK[sk]; c.lineWidth = 3; c.lineCap = 'round';
+    line(c, -R * 0.45, 0, R * 0.45, 0);
+    for (var k = -2; k <= 2; k++) line(c, k * R * 0.2, -R * 0.18, k * R * 0.2, R * 0.18);
+    line(c, -R * 1.05, -R * 0.42, -R * 1.05, R * 0.42); line(c, R * 1.05, -R * 0.42, R * 1.05, R * 0.42);
+    c.save(); c.scale(1.4, 0.92); skinTop(c, sk, R); c.restore();
+    c.restore();
+    c.beginPath(); c.ellipse(0, 0, R * 1.4, R * 0.92, 0, 0, TAU); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
   }
   // extra: { skin, fuse: seconds or -1, t }
   // (v4.3.1) a custom sport's ball with corners: the shape (as the engine has it: a side at the bottom at angle 0; the
@@ -1021,9 +1232,11 @@
   function ball(c, b, type, R, extra) {
     extra = extra || {};
     if (extra.shape && SHAPE_N[extra.shape]) { shapedBall(c, b, type, R, extra); return; }
+    var sk = type !== 'soccer' && BALL_BASE[type] && SKIN_MARK[extra.skin] ? extra.skin : ''; // (v4.7: a skin on another sport's ball)
     c.save(); c.translate(b.x, b.y);
     if (type === 'football') {
       c.rotate(b.ang);
+      if (sk) { skinOval(c, sk, R); c.restore(); return; }
       c.beginPath(); c.ellipse(0, 0, R * 1.4, R * 0.92, 0, 0, TAU);
       c.fillStyle = '#9a4d22'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
       c.strokeStyle = '#ffffff'; c.lineWidth = 3;
@@ -1034,7 +1247,8 @@
     }
     c.rotate(b.ang);
     circle(c, 0, 0, R);
-    if (type === 'basket') {
+    if (sk) skinRound(c, type, sk, R);
+    else if (type === 'basket') {
       c.fillStyle = '#f08a24'; c.fill();
       c.save(); c.clip(); c.strokeStyle = INK; c.lineWidth = 2.5;
       line(c, -R, 0, R, 0); line(c, 0, -R, 0, R);
@@ -1063,10 +1277,7 @@
     } else if (type === 'bomb') {
       c.fillStyle = '#2b2b2b'; c.fill();
       c.fillStyle = 'rgba(255,255,255,0.25)'; circle(c, -R * 0.35, -R * 0.35, R * 0.25); c.fill();
-      c.fillStyle = '#7a7a7a'; c.fillRect(-7, -R - 8, 14, 10);
-      c.strokeStyle = '#b48a52'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -R - 8); c.quadraticCurveTo(10, -R - 20, 4, -R - 26); c.stroke();
-      var flick = 4 + Math.random() * 4;
-      c.fillStyle = '#ffb02e'; circle(c, 4, -R - 27, flick); c.fill(); c.fillStyle = '#fff6a0'; circle(c, 4, -R - 27, flick * 0.5); c.fill();
+      bombTop(c, R);
     } else if (type === 'plain') {
       // one colour (a custom sport), with a shine
       c.fillStyle = extra.col || '#ff7a3d'; c.fill();
@@ -1236,6 +1447,8 @@
     line: line, circle: circle, rrect: rrect, outlined: outlined, hash: hash, textOutlined: textOutlined, emoji: emoji, star: star,
     background: background, structures: structures, shields: shields, magnet: magnet, bigMarks: bigMarks, powerIcons: powerIcons, objects: objects, shade: shade, player: player, ball: ball, trail: trail, item: item,
     craters: craters, tornado: tornado, lightningWarn: lightningWarn, bolt: bolt, fog: fog, rain: rain, rainSplash: rainSplash,
-    fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL
+    fxPart: fxPart, disco: disco, skyEyes: skyEyes, night: night, GOLD_COL: GOLD_COL,
+    // (v4.7) a sport's ball that shows the ball skins (all but a custom sport's one-colour ball)
+    skinnable: function (type) { return !!BALL_BASE[type]; }
   };
 })();

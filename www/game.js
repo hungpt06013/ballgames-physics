@@ -700,6 +700,8 @@
   // "4 người": P1-P4, one body each with the name tag over the head, in the 2 vs 2 kits or each in his own colour.
   // Every card is a small tall picture of the match look; tap one to dress that player.
   var profSlot = 0, profPlayers = 2, profFour = 'team4', profTab = 'hat', previewP = null;
+  // (v4.7) choosing the ball: the cards show it as each sport's ball in turn (pvBall: which one now)
+  var PV_BALLS = ['soccer', 'basket', 'football', 'volley', 'beach', 'bomb'], pvBall = 0, pvBallT = 0;
   // (v4.6.1) the two players of a derby (profPlayers 'derby'): keys 'da' / 'db', their outfits and balls kept in the
   // derby itself (profDerby), not in the P1 / P2 profiles
   var profDerby = null;
@@ -857,11 +859,11 @@
       D.player(c, p, { col: { main: col.main, dark: col.dark }, shorts: shorts, hat: pr.hat, hair: pr.hair, shirt: pr.shirt, num: two ? b.role + 1 : i + 1, face: 'happy',
         hairCol: b.id % 2 ? '#5b3a1f' : INK, armT: 0.6, mapId: 'soccer' });
     });
-    // choosing the ball: the same ball at everybody's feet
+    // choosing the ball: the same ball at everybody's feet (v4.7: each sport's ball in turn, in the skin)
     if (profTab === 'ball') {
-      var br = two ? 21 : 26, bx = Wc / 2 + face * (two ? 84 : 66);
-      c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); c.ellipse(bx, gy + 2, br, 5, 0, 0, TAU); c.fill();
-      D.ball(c, { x: bx, y: gy - br, ang: 0.3 }, 'soccer', br, { skin: ballOf(key), t: 0 });
+      var bt = PV_BALLS[pvBall], oval = bt === 'football', br = (two ? 21 : 26) * (bt === 'beach' ? 1.2 : (oval ? 0.85 : 1)), bx = Wc / 2 + face * (two ? 84 : 66);
+      c.fillStyle = 'rgba(0,0,0,0.16)'; c.beginPath(); c.ellipse(bx, gy + 2, br * (oval ? 1.4 : 1), 5, 0, 0, TAU); c.fill();
+      D.ball(c, { x: bx, y: gy - br * (oval ? 0.92 : 1), ang: oval ? 0 : 0.3 }, bt, br, { skin: ballOf(key), t: 0, fuse: -1 });
     }
     c.font = '900 ' + fs + 'px ' + D.FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     if (two) {
@@ -3138,15 +3140,13 @@
   // the top bar of a highlight is a little taller than a replay's: the names over the score
   var HL_TOP = 13, HL_ROW = 7.6, HL_SCORE = 9.4, HL_NAMES = 4.5;
   function drawHighlightHUD(c, u, cx) {
-    var v = view, h = G.hlp, cl = h.c, N = h.hl.clips.length, pad = 3 * u, named = !!(h.hl.match.names && h.hl.match.names.length);
+    var v = view, h = G.hlp, cl = h.c, pad = 3 * u, named = !!(h.hl.match.names && h.hl.match.names.length);
     replayBars(c, u, HL_TOP * u);
     var ty = HL_ROW * u, by = v.ch - barTextY(u);
-    // top bar: which clip, the names and the score, the time left (or the target) at this moment, the match's MVP
-    // (the ✖ button sits at its right end)
-    var lw = barText(c, '🎬 HIGHLIGHT ' + (h.ci + 1) + '/' + N, pad, ty, 3.8 * u, '#ff5050', 'left');
-    var right = v.cw - pad - (h.exporting ? 0 : Math.max(30, 8 * u) + 2 * u), mvp = h.hl.match.mvp, mw = 0;
-    if (mvp) mw = barText(c, '🏅 MVP: ' + mvp.n + ' · ⭐ ' + fmtRating(mvp.r), right, ty, 3.2 * u, '#ffd23f', 'right');
-    var side = Math.max(pad + lw, v.cw - right + mw) + 2 * u;
+    // top bar: the names and the score, the time left (or the target) at this moment (the ✖ button sits at its right
+    // end). (v4.7, the player's wish: no more "🎬 HIGHLIGHT 3/12" counting the clips at its left, nor the match's MVP at
+    // its right - in the app and in the videos)
+    var right = v.cw - pad - (h.exporting ? 0 : Math.max(30, 8 * u) + 2 * u), side = Math.max(pad, v.cw - right) + 2 * u;
     drawHlScoreboard(c, u, cx, named ? HL_SCORE * u : ty, cl, h.k / HL.RATE, named ? HL_NAMES * u : 0, v.cw - 2 * side);
     // bottom bar: slow motion, the moment itself while it flashes ("CỨU THUA!", "VÀO!" - v4.6: no more line saying
     // what the clip is under it), and the ⏮ / ↺ / ⏭ buttons at its right end (a video shows the game's name there)
@@ -3255,7 +3255,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.6.3';
+  var GAME_VERSION = '4.7.0';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -4290,14 +4290,16 @@
   // effect, live and again when the highlight is played (not in the quick replay): things raining down or floating up,
   // and the side that conceded blown up, charred, gilded, turned into snowmen...
   // G.skinFx = { kind, t, x, y: where the ball went in, pl: what each player has become ('' | 'gone' | 'char' | 'gold' |
-  //   'snow' | 'googly'), plT: since when, rain: how long things rain down, acc, boom }
+  //   'snow' | 'googly' | 'wood'), plT: since when, rain: how long things rain down, acc, boom }
+  // (v4.7) every sport's ball shows the skin, and sets off its effect, as the football does
   var FX_RAIN = { tennis: [2.2, 26], donut: [2.2, 20], snow: [3, 55], planet: [2.6, 14] };
   var BALLOON_COLS = ['#ffd23f', '#ffd23f', '#ffd23f', '#ff8fb1', '#7fd3ff', '#9be37b', '#ffb02e'];
   var RAINBOW = ['#ff4d4d', '#ff9f1c', '#ffe14f', '#5ad65a', '#4fb3ff', '#7d5cff', '#e45cff'];
-  var FX_BOUNCY = { tennis: 0.62, donut: 0.35, ball8: 0.55, seed: 0.25, chunk: 0.2, coin: 0.4 };
+  var FX_BOUNCY = { tennis: 0.62, donut: 0.35, ball8: 0.55, seed: 0.25, chunk: 0.2, coin: 0.4, shard: 0.3, chip: 0.35 };
+  var BALL_ICON = { soccer: '⚽', basket: '🏀', football: '🏈', volley: '🏐', beach: '🎈', bomb: '💣' };
   function ballSkin(w) {
     var m = w && w.arena.map;
-    if (!m || m.ball !== 'soccer') return '';
+    if (!m || !D.skinnable(m.ball)) return ''; // (v4.7: every sport's ball, a custom sport's one-colour ball aside)
     var sk = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
     return sk && sk !== 'classic' ? sk : '';
   }
@@ -4308,21 +4310,24 @@
     return out;
   }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
-  // one player bursts into pieces of a kind ('seed': watermelon, 'drop': orange juice, 'coin': gold)
+  // one player bursts into pieces of a kind ('seed': watermelon, 'drop': orange juice, 'coin': gold, 'shard': glass)
+  var SHARD_COLS = ['rgba(214,243,255,0.85)', 'rgba(178,228,250,0.8)', 'rgba(236,250,255,0.9)', 'rgba(150,212,240,0.8)'];
   function burstPlayer(p, kind) {
     var x = p.x, y = p.y - 20 * p.sc, i, a, sp;
     G.skinFx.pl[p.id] = 'gone';
-    var n = kind === 'seed' ? 34 : (kind === 'drop' ? 46 : 30);
+    var n = kind === 'seed' ? 34 : (kind === 'drop' ? 46 : (kind === 'shard' ? 44 : 30));
     for (i = 0; i < n; i++) {
       a = rnd(-Math.PI, 0) + rnd(-0.4, 0.4); sp = rnd(250, 950);
-      var col = kind === 'drop' ? pick(['#ffa31a', '#ffb733', '#ffc94d', '#ff9100']) : (kind === 'coin' ? '#f4c430' : '#1b1b1b');
-      addPart(x + rnd(-14, 14), y + rnd(-40, 40), Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.6, 2.6), col, kind === 'drop' ? rnd(6, 12) : rnd(7, 11), 1500, kind);
+      var col = kind === 'drop' ? pick(['#ffa31a', '#ffb733', '#ffc94d', '#ff9100']) : (kind === 'coin' ? '#f4c430' : (kind === 'shard' ? pick(SHARD_COLS) : '#1b1b1b'));
+      addPart(x + rnd(-14, 14), y + rnd(-40, 40), Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.6, 2.6), col, kind === 'drop' ? rnd(6, 12) : (kind === 'shard' ? rnd(7, 15) : rnd(7, 11)), 1500, kind);
+      if (kind === 'shard') G.parts[G.parts.length - 1].n = i % 3; // (three shapes of a piece of glass)
     }
     if (kind === 'seed') for (i = 0; i < 10; i++) { a = rnd(-Math.PI, 0); sp = rnd(200, 700); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(1.4, 2.2), pick(['#ff4f5e', '#ff6b78', '#e8384a']), rnd(10, 16), 1500, 'chunk'); }
     if (kind === 'drop') addPart(x, GROUND - 2, 0, 0, 2.6, 'rgba(255,163,26,0.75)', 80 * p.sc, 0, 'puddle');
     if (kind === 'coin') for (i = 0; i < 16; i++) { a = rnd(0, TAU); sp = rnd(80, 400); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.5, 1), '#fff3a0', rnd(10, 18), 0, 'shine'); }
+    if (kind === 'shard') for (i = 0; i < 14; i++) { a = rnd(0, TAU); sp = rnd(60, 380); addPart(x, y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.4, 0.9), '#ffffff', rnd(9, 16), 0, 'shine'); }
     for (i = 0; i < 12; i++) { a = rnd(0, TAU); addPart(x, y, Math.cos(a) * rnd(60, 220), Math.sin(a) * rnd(60, 220), rnd(0.5, 0.9), 'rgba(255,255,255,0.7)', rnd(10, 18), 0, 'smoke'); }
-    sfx('explode');
+    if (kind !== 'shard') sfx('explode');
   }
   function skinFxStart(w, b, team, credit) {
     G.skinFx = null;
@@ -4369,6 +4374,19 @@
       case 'gold':
         los.forEach(function (i) { fx.pl[i] = 'gold'; });
         sfx('coin');
+        break;
+      case 'glass': // (v4.7) the side that conceded shatters into pieces of glass
+        los.forEach(function (i) { burstPlayer(w.players[i], 'shard'); });
+        sfx('shatter');
+        break;
+      case 'wood': // (v4.7) ... or is turned to wood, in a puff of sawdust and chips
+        los.forEach(function (i) {
+          fx.pl[i] = 'wood';
+          var p = w.players[i], y = p.y - 20 * p.sc;
+          for (var k = 0; k < 14; k++) { var q = rnd(0, TAU); addPart(p.x, y, Math.cos(q) * rnd(60, 240), Math.sin(q) * rnd(60, 240), rnd(0.5, 1), 'rgba(226,196,150,0.75)', rnd(10, 18), 0, 'smoke'); }
+          for (k = 0; k < 12; k++) { q = rnd(-Math.PI, 0); var sp = rnd(200, 650); addPart(p.x + rnd(-12, 12), y + rnd(-30, 30), Math.cos(q) * sp, Math.sin(q) * sp, rnd(1.4, 2.2), pick(['#c98d55', '#a86b34', '#ddb07c']), rnd(6, 10), 1500, 'chip'); }
+        });
+        sfx('knock');
         break;
       case 'disco': G.excite = Math.max(G.excite, 1.6); sfx('cheer'); break;
     }
@@ -4579,6 +4597,7 @@
     var sf = G.skinFx ? G.skinFx.pl[i] : '';
     if (sf === 'char') { lk.burnt = true; lk.face = 'dizzy'; lk.col = { main: '#2b2b2b', dark: '#161616' }; lk.shorts = null; lk.hairCol = INK; }
     else if (sf === 'gold') { lk.gold = true; lk.goldT = G.skinFx.t; lk.shorts = null; lk.face = 'dizzy'; }
+    else if (sf === 'wood') { lk.wood = true; lk.shorts = null; lk.face = 'dizzy'; lk.hairCol = '#6b3d16'; } // (v4.7)
     else if (sf === 'snow') { lk.snowman = true; lk.snowT = G.skinFx.t; }
     else if (sf === 'googly') lk.googly = clock;
     return lk;
@@ -4617,9 +4636,9 @@
     for (i = 0; i < w.balls.length; i++) {
       if (wv.bombGone) break;
       var skin = !G.demo && G.looks ? G.looks.ball : Meta.D.ball;
-      var bb = w.balls[i], fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && m.ball === 'soccer');
+      var bb = w.balls[i], skinned = D.skinnable(m.ball), fire = w.fx.kick[bb.lastTeam] > 0 || (skin === 'fire' && skinned);
       D.trail(c, G.trails[i] || [], R, fire);
-      D.ball(c, bb, m.ball, R, { skin: m.ball === 'soccer' ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
+      D.ball(c, bb, m.ball, R, { skin: skinned ? skin : 'classic', fuse: A.type === 'bomb' ? w.bombT : -1, t: clock, col: m.ballCol, shape: A.P.shape, rc: A.P.shapeRc,
         zap: wv.zapBall === i ? wv.zap : 0 });
     }
     D.structures(c, A, 'front', targetColor, w.balls, w.time);
@@ -4665,7 +4684,7 @@
     var v = view, hidden = playback() ? barH(u) : 4, fs = Math.round(Math.max(14, Math.min(20, 3.2 * u)));
     for (var i = 0; i < 4; i++) {
       var p = w.players[i];
-      if (!p.active) continue;
+      if (!p.active || (G.skinFx && G.skinFx.pl[i] === 'gone')) continue; // (v4.7: burst into pieces - no name over nobody)
       var L = G.looks && G.looks.p[i], col = L ? L.mark : teamCol(p.team);
       var name = G.mode === 'tutorial' || !L ? '' : (L.name !== undefined ? L.name : L.label); // (highlights of older versions: the 4-player labels)
       var top = 1e9, low = -1e9;
@@ -4840,7 +4859,7 @@
       var subTxt = G.modName ? 'Biến thể: ' + G.modName : 'Ván ' + G.round;
       if (!G.modName && A.P.arm) subTxt += ' · ✋ Bấm: vung tay' + (A.farX > 0 ? ' · ném từ sân nhà +2' : ''); // (v4.4)
       var lb = G.looks && G.looks.balls; // (v4.6.1) a derby: whose ball this round is played with (where a ball shows its skin)
-      if (lb && lb[0] !== lb[1] && A.map.ball === 'soccer' && G.derbyNames) subTxt += ' · ⚽ Bóng của ' + G.derbyNames[(Math.max(1, G.round) - 1) % 2];
+      if (lb && lb[0] !== lb[1] && D.skinnable(A.map.ball) && G.derbyNames) subTxt += ' · ' + (BALL_ICON[A.map.ball] || '⚽') + ' Bóng của ' + G.derbyNames[(Math.max(1, G.round) - 1) % 2];
       banner(c, u, cx, v.ch * 0.36, title, subTxt, sc);
     } else if (G.state === 'scored' && (G.scorer >= 0 || G.noPoint)) {
       var t2 = Math.min(1, (1.9 - G.timer) / 0.4), s2 = easeBack(t2);
@@ -4957,6 +4976,8 @@
     lastT = now;
     var t0 = performance.now();
     if (!G.frozen) update(dt); // (frozen: the tests look at one moment)
+    // (v4.7) the players screen, choosing the ball: the next sport's ball on the cards every 1.3 s
+    if (G.screen === 'profiles' && profTab === 'ball' && (pvBallT += dt) > 1.3) { pvBallT = 0; pvBall = (pvBall + 1) % PV_BALLS.length; drawCards(); }
     var t1 = performance.now();
     render(dt);
     var t2 = performance.now();

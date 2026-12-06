@@ -90,6 +90,18 @@
     // a ball off a bouncy object of a custom sport
     boing: function (v) { if (!this.ok('boing', 0.08)) return; var k = Math.min(1, (v || 600) / 1200); this.tone(160, 520, 0.2, 'sine', 0.1 + 0.15 * k); this.tone(320, 900, 0.12, 'triangle', 0.04, 0.02); },
     coin: function () { if (!this.sfxOn || !this.ac) return; this.tone(midi(83), midi(83), 0.07, 'square', 0.05); this.tone(midi(88), midi(88), 0.18, 'square', 0.05, 0.07); },
+    // (v4.7) the score effects of the glass ball and the wooden one: glass shattering (the crash, then its pieces
+    // tinkling down), wood knocked twice (and the sawdust settling)
+    shatter: function () {
+      if (!this.ok('shatter', 0.3)) return;
+      this.noise(0.45, 0.5, 5000, 0.7, 0, 0.003); this.noise(0.22, 0.35, 2300, 1, 0.005, 0.003);
+      for (var i = 0; i < 9; i++) { var f = 2400 + Math.random() * 3600; this.tone(f, f * 0.97, 0.09 + Math.random() * 0.12, 'sine', 0.05, 0.05 + i * 0.05 + Math.random() * 0.03); }
+    },
+    knock: function () {
+      if (!this.ok('knock', 0.3)) return;
+      for (var i = 0; i < 2; i++) { this.tone(260, 150, 0.12, 'triangle', 0.35, i * 0.11); this.noise(0.06, 0.25, 1100, 2.5, i * 0.11); }
+      this.noise(0.5, 0.12, 600, 0.8, 0.2, 0.08);
+    },
     star: function (i) { if (!this.sfxOn || !this.ac) return; this.tone(midi(76 + i * 4), midi(76 + i * 4), 0.3, 'triangle', 0.15, i * 0.25); },
     beep: function (hi) { if (!this.ok('beep', 0.2)) return; this.tone(hi ? 1320 : 880, hi ? 1320 : 880, hi ? 0.4 : 0.12, 'square', 0.05); },
     // weather / disasters
