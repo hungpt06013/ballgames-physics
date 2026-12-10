@@ -106,7 +106,8 @@ console.log('--- built situations ---');
 }
 {
   // frozen (❄️ / struck by lightning): no jump, not even from a press just before
-  const s = alone('soccer');
+  const s = alone('soccer', null, { jumpDelay: 0.06 });
+  s.p.y -= 20; E.shapes(s.p); s.p.cT = s.p.gT = 0.25; s.p.vy = 100;
   const r = s.run(0.5, (t) => { if (t > 0.02 && t < 0.03) s.w.fx.freeze[s.p.team] = 2; return t < 0.02; });
   check('frozen right after pressing: no jump', r.jumps.length === 0, JSON.stringify(r.jumps));
 }

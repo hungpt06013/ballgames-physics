@@ -227,6 +227,53 @@
   }
   #coach small { display: block; font-weight: 700; font-size: calc(3 * var(--u)); color: var(--muted); margin-top: calc(0.6 * var(--u)); }
 
+  /* Sân tập (Training Ground) */
+  .trainGrid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.6 * var(--u)); margin-top: calc(1.4 * var(--u)); }
+  @media (max-width: 640px) { .trainGrid { grid-template-columns: 1fr; } }
+  .trainCard {
+    background: var(--soft); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u));
+    padding: calc(1.8 * var(--u)) calc(2 * var(--u)); display: flex; flex-direction: column; gap: calc(1 * var(--u));
+  }
+  .trainHead { display: flex; align-items: center; justify-content: space-between; gap: calc(1 * var(--u)); font-weight: 900; font-size: calc(4 * var(--u)); }
+  .trainBest { font-size: calc(2.9 * var(--u)); font-weight: 800; background: var(--gold-soft); border: calc(0.4 * var(--u)) solid var(--ink); border-radius: 99px; padding: calc(0.3 * var(--u)) calc(1.4 * var(--u)); white-space: nowrap; }
+  .trainDesc { font-weight: 700; font-size: calc(3 * var(--u)); color: var(--muted); line-height: 1.35; flex: 1; }
+  .trainBtns { display: flex; flex-wrap: wrap; gap: calc(0.8 * var(--u)); margin-top: calc(0.4 * var(--u)); }
+  .trainBtns .btn { font-size: calc(3.2 * var(--u)); padding: calc(0.9 * var(--u)) calc(1.8 * var(--u)); flex: 1; min-width: 42%; }
+  #trainHud { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+  #trainTop {
+    position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%);
+    display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: calc(1.2 * var(--u));
+    max-width: 94vw; pointer-events: auto;
+  }
+  .trainPill {
+    background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: 99px;
+    padding: calc(0.7 * var(--u)) calc(2.2 * var(--u)); font-weight: 900; font-size: calc(3.3 * var(--u));
+    box-shadow: 0 calc(0.5 * var(--u)) 0 var(--ink); white-space: nowrap;
+  }
+  #trainTop .btn, #trainTop .chip {
+    font-size: calc(3.2 * var(--u)); padding: calc(0.7 * var(--u)) calc(2 * var(--u)); border-radius: 99px;
+    box-shadow: 0 calc(0.5 * var(--u)) 0 var(--ink);
+  }
+  #trainTip {
+    position: fixed; left: 50%; top: calc(12 * var(--u)); transform: translateX(-50%);
+    background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(2.4 * var(--u));
+    padding: calc(0.8 * var(--u)) calc(2.4 * var(--u)); font-weight: 800; font-size: calc(3.2 * var(--u));
+    text-align: center; max-width: 88vw; pointer-events: none; box-shadow: 0 calc(0.5 * var(--u)) 0 var(--ink);
+  }
+  #trainFreeBar {
+    position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+    background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u));
+    padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); box-shadow: 0 calc(0.7 * var(--u)) 0 var(--ink);
+    pointer-events: auto; display: flex; flex-direction: column; gap: calc(0.8 * var(--u)); width: min(56vw, calc(66 * var(--u)));
+  }
+  .tfRow { display: flex; align-items: center; gap: calc(1 * var(--u)); font-weight: 800; font-size: calc(2.9 * var(--u)); }
+  .tfRow span { min-width: calc(15 * var(--u)); white-space: nowrap; }
+  .tfRow input[type=range] { flex: 1; accent-color: var(--green-d); }
+  .tfRow b { min-width: calc(9 * var(--u)); text-align: right; }
+  .tfActions { display: flex; gap: calc(1 * var(--u)); align-items: center; flex-wrap: wrap; }
+  .tfActions .btn { flex: 1; font-size: calc(3.3 * var(--u)); padding: calc(0.9 * var(--u)) calc(1.6 * var(--u)); }
+  .tfActions .chip { font-size: calc(3 * var(--u)); padding: calc(0.8 * var(--u)) calc(1.4 * var(--u)); }
+
 
   /* dialogs, messages */
   #dialog { z-index: 20; }
@@ -433,11 +480,29 @@
   <svg viewBox="0 0 24 24" fill="none" stroke="#8fa4b8" stroke-width="4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
 </button>
 <div id="coach" class="hidden"></div>
+<div id="trainHud" class="hidden">
+  <div id="trainTop">
+    <span class="trainPill" id="trainStat"></span>
+    <span class="trainPill" id="trainBestPill"></span>
+    <div id="trainSubSeg" class="seg hidden"></div>
+    <button class="btn green" id="trainRetry">↺ Thử lại nhanh</button>
+  </div>
+  <div id="trainTip"></div>
+  <div id="trainFreeBar" class="hidden">
+    <div class="tfActions">
+      <button class="btn green" id="trainCallBall">⚽ Gọi bóng</button>
+      <button class="chip on" id="trainGoalTog">🥅 Khung: Bật</button>
+    </div>
+    <div class="tfRow"><span>Độ cao</span><input type="range" id="tfH" min="60" max="600" step="10" value="260"><b id="tfHv">260</b></div>
+    <div class="tfRow"><span>Góc bắn</span><input type="range" id="tfAng" min="-45" max="75" step="5" value="25"><b id="tfAngv">25°</b></div>
+    <div class="tfRow"><span>Tốc độ</span><input type="range" id="tfSpd" min="200" max="1400" step="25" value="700"><b id="tfSpdv">700</b></div>
+  </div>
+</div>
 
 <div id="menu" class="overlay">
   <div class="logo" aria-hidden="true"><div class="lball"></div><div class="lleg"></div><div class="lname">BALLGAMES<br>PHYSICS</div></div>
   <div class="panel">
-    <div class="topbar"><span>Chọn chế độ <small class="verTag" id="menuVer"></small></span><span class="topRight"><button class="chip upd hidden" id="updBtn">🆕 Cập nhật</button><button class="chip" id="themeBtn" aria-label="Sáng / tối">🌙</button><span class="coins" id="menuCoins">🪙 0</span></span></div>
+    <div class="topbar"><span>Chọn chế độ <small class="verTag" id="menuVer"></small></span><span class="topRight"><button class="chip upd hidden" id="updBtn">🆕 Cập nhật</button><button class="chip" id="soundBtn" aria-label="Âm thanh">🔊</button><button class="chip" id="themeBtn" aria-label="Sáng / tối">🌙</button><span class="coins" id="menuCoins">🪙 0</span></span></div>
     <div class="modes">
       <button class="btn mode red" data-act="setup" data-mode="2p">👥 2 NGƯỜI<small>mỗi đội 1 nút</small></button>
       <button class="btn mode blue" data-act="setup" data-mode="bot">🤖 ĐẤU BOT<small>bạn vs máy</small></button>
@@ -448,14 +513,15 @@
     </div>
     <div class="icons">
       <button class="btn" data-act="shop">🛒<small>Cửa hàng</small></button>
-      <button class="btn" data-act="profiles">👤<small>Người chơi</small></button>
+      <button class="btn" data-act="profiles">👤<small>Trang phục</small></button>
       <button class="btn" data-act="stats">📊<small>Thống kê</small></button>
       <button class="btn" data-act="history">📜<small>Lịch sử</small></button>
+      <button class="btn" data-act="training">🏋<small>Sân tập</small></button>
       <button class="btn" data-act="derby">🏆<small>Derby</small></button>
       <button class="btn" data-act="tutorial">🎓<small>Hướng dẫn</small></button>
       <button class="btn" data-act="help">❓<small>Cách chơi</small></button>
       <button class="btn" data-act="settings">⚙️<small>Cài đặt</small></button>
-      <button class="btn" data-act="sound" id="soundBtn">🔊<small>Âm thanh</small></button>
+
     </div>
   </div>
 </div>
@@ -513,6 +579,8 @@
       <p class="hint" id="onRules"></p>
       <div class="tools stickyBar">
         <button class="btn" id="onLeave">← Rời phòng</button>
+        <button class="btn" data-act="profiles">👤 Trang phục</button>
+        <button class="btn" data-act="shop">🛒 Cửa hàng</button>
         <button class="btn" id="onRulesBtn">⚙️ Luật trận</button>
         <button class="btn green" id="onGo">▶ BẮT ĐẦU</button>
       </div>
@@ -709,6 +777,15 @@
     <div class="hbar"><span class="hint"></span><button class="btn green" id="dNew">➕ Tạo derby mới</button></div>
     <div id="dList"></div>
     <div class="tools stickyBar"><button class="btn green" data-act="back">✔ Xong</button></div>
+  </div>
+</div>
+
+<div id="training" class="overlay dim hidden">
+  <div class="panel wide">
+    <h2>🏋 Sân tập kỹ năng</h2>
+    <p class="hint center">Luyện phản xạ và kỹ thuật tự do · Không lưu vào Lịch sử, không tính rating hay chuỗi thắng/thua.</p>
+    <div class="trainGrid" id="trainList"></div>
+    <div class="tools stickyBar"><button class="btn" data-act="back">← Quay lại</button></div>
   </div>
 </div>
 

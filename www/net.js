@@ -32,7 +32,8 @@
   // 6: v4.3.2 (the giant ball's goal 480 high); 7: v4.4 (basketball with the hands, 2-point baskets, inbounds);
   // 8: v4.5 (volleyball served lower, the bump on your own side, every round started mirror-symmetric);
   // 9: v4.6 (no more inbounds, the ball on the floor scooped up, no jumps in mid-air, tiring standing still, rain)
-  var VERSION = 9;
+  // 10: v4.7.1 (strict no mid-air jump, instant ground jump, no back-sticking on downward jump)
+  var VERSION = 10;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased

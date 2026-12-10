@@ -41,9 +41,9 @@
   // the calm crowd is drawn once into an offscreen canvas; only a cheering crowd is animated per frame
   // (a few of them: the game's screen and the editor's picture of a custom sport draw different crowds at once)
   var crowdCache = [];
-  function crowd(c, m, x0, x1, t, excite) {
+  function crowd(c, m, x0, x1, t, excite, mood) {
     var top = GROUND - 205;
-    if (excite < 0.05 && typeof document !== 'undefined') {
+    if (excite < 0.05 && (!mood || mood.t <= 0) && typeof document !== 'undefined') {
       var k = c.getTransform ? c.getTransform().a : 1, y0 = top - 30, h = GROUND - y0;
       var key = m.id + '|' + (m.dark ? 1 : 0) + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3), hit = null;
       for (var q = 0; q < crowdCache.length; q++) if (crowdCache[q].key === key) { hit = crowdCache[q]; crowdCache.splice(q, 1); break; }
@@ -61,10 +61,10 @@
       c.drawImage(hit.cv, x0, y0, x1 - x0, h);
       return;
     }
-    crowdDraw(c, m, x0, x1, t, excite);
+    crowdDraw(c, m, x0, x1, t, excite, mood);
   }
-  function crowdDraw(c, m, x0, x1, t, excite) {
-    var top = GROUND - 205, i, r;
+  function crowdDraw(c, m, x0, x1, t, excite, mood) {
+    var top = GROUND - 205, i, r, mid = 900;
     c.save();
     c.globalAlpha = m.dark ? 0.35 : 0.55;
     c.fillStyle = '#c9d6dc';
@@ -73,13 +73,34 @@
       var y = top + 22 + r * 42;
       for (var x = Math.floor(x0 / 34) * 34 + (r % 2) * 17; x < x1; x += 34) {
         i = Math.round(x / 17) * 7 + r * 131;
-        var hop = Math.max(0, Math.sin(t * (7 + hash(i) * 3) + i)) * (2 + excite * 16);
+        var side = x < mid ? 'left' : 'right';
+        var st = (mood && mood.t > 0) ? mood[side] : 'idle';
+        var hop = 0;
+        if (st === 'celebrate') hop = Math.abs(Math.sin(t * (10 + hash(i) * 4) + i)) * 20;
+        else if (st === 'sad') hop = -3 - Math.abs(Math.sin(t * 2 + i)) * 2;
+        else if (st === 'shock') hop = Math.sin(t * 14 + i) * 2;
+        else if (st === 'relief') hop = Math.max(0, Math.sin(t * (5 + hash(i) * 2) + i)) * 6;
+        else if (st === 'applaud') hop = Math.max(0, Math.sin(t * (7 + hash(i) * 2) + i)) * 8;
+        else hop = Math.max(0, Math.sin(t * (7 + hash(i) * 3) + i)) * (2 + excite * 16);
         c.fillStyle = CROWD_COLS[Math.floor(hash(i) * CROWD_COLS.length)];
         rrect(c, x - 10, y - hop + 8, 20, 26, 7); c.fill();
-        c.fillStyle = hash(i + 3) < 0.5 ? '#f8e2c0' : '#d9a776';
+        var skin = hash(i + 3) < 0.5 ? '#f8e2c0' : '#d9a776';
+        c.fillStyle = skin;
         circle(c, x, y - hop, 9); c.fill();
-        if (excite > 0.3 && hash(i + 9) < 0.5) { // arms up when the crowd goes wild
-          c.strokeStyle = c.fillStyle; c.lineWidth = 4;
+        c.strokeStyle = skin; c.lineWidth = 4;
+        if (st === 'celebrate') {
+          line(c, x - 9, y - hop + 12, x - 15, y - hop - 14); line(c, x + 9, y - hop + 12, x + 15, y - hop - 14);
+        } else if (st === 'sad') {
+          line(c, x - 9, y - hop + 12, x - 12, y - hop + 24); line(c, x + 9, y - hop + 12, x + 12, y - hop + 24);
+        } else if (st === 'shock') {
+          line(c, x - 9, y - hop + 12, x - 11, y - hop - 2); line(c, x + 9, y - hop + 12, x + 11, y - hop - 2);
+          c.fillStyle = '#333'; circle(c, x, y - hop + 3, 2.5); c.fill();
+        } else if (st === 'applaud') {
+          var clap = Math.abs(Math.sin(t * 14 + i)) * 6;
+          line(c, x - 9, y - hop + 12, x - 2 - clap, y - hop + 8); line(c, x + 9, y - hop + 12, x + 2 + clap, y - hop + 8);
+        } else if (st === 'relief') {
+          line(c, x - 9, y - hop + 12, x - 13, y - hop - 6); line(c, x + 9, y - hop + 12, x + 13, y - hop - 6);
+        } else if (excite > 0.3 && hash(i + 9) < 0.5) { // arms up when the crowd goes wild
           line(c, x - 9, y - hop + 12, x - 14, y - hop - 10); line(c, x + 9, y - hop + 12, x + 14, y - hop - 10);
         }
       }
@@ -169,9 +190,9 @@
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x0, GROUND, x1 - x0, 5);
   }
 
-  function background(c, m, x0, x1, bottom, t, excite) {
+  function background(c, m, x0, x1, bottom, t, excite, crowdMood) {
     skyDeco(c, m, x0, x1, t);
-    if (m.crowd) crowd(c, m, x0, x1, t, excite || 0);
+    if (m.crowd) crowd(c, m, x0, x1, t, excite || 0, crowdMood);
     ground(c, m, x0, x1, bottom);
   }
 
@@ -302,6 +323,8 @@
   }
   // (balls, t: the balls and the world time - the nets of the hoops move with the ball)
   function structures(c, A, layer, colorOf, balls, t) {
+    if (A.noGoal) return;
+    switch (A.type) {
     switch (A.type) {
       case 'goal': if (layer === 'back') { drawGoal(c, A, 0, colorOf(0)); drawGoal(c, A, 1, colorOf(1)); } break;
       case 'hoop': drawHoop(c, A, 0, layer, colorOf(0), balls, t); drawHoop(c, A, 1, layer, colorOf(1), balls, t); break;

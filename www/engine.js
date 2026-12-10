@@ -66,7 +66,7 @@
   // jumps are aimed JUMP_LEAN further forward than the body
   // and never tilted more than JUMP_TILT from straight up: a player leaning a lot still really jumps (it was a dive
   // along the ground, more and more so up to about 57°, then lying down hopped straight up again)
-  var LEAN0 = -0.01, JUMP_LEAN = 0.11, JUMP_TILT = 0.6, JUMP_SPIN = 1.0;
+  var LEAN0 = -0.01, JUMP_LEAN = 0.11, JUMP_TILT = 0.6, JUMP_SPIN = 0.8;
   // holding the button: after HOLD_TIRE s the raised leg tires (trembles and sinks), by HOLD_MAX s it is down and the
   // hold no longer counts (no kick, no turning in the air) until the button is let go
   var HOLD_TIRE = 1, HOLD_MAX = 5, LEG_SHAKE = 0.06;
@@ -327,7 +327,7 @@
   }
 
   var DEFAULT_SETTINGS = { jump: 1, gravity: 1, bounce: 1, kick: 1, ballSize: 1, speed: 1,
-    jumpDelay: 0.06, tapLen: 0.08, beginner: false, powerups: true, modifiers: true, bombTime: BOMB_TIME };
+    jumpDelay: 0, tapLen: 0.08, beginner: false, powerups: true, modifiers: true, bombTime: BOMB_TIME };
 
   function seg(x1, y1, x2, y2, r) { return boxSeg({ x1: x1, y1: y1, x2: x2, y2: y2, r: r }); }
   // (v4.5) the box round a segment with its thickness (and a pixel more): whatever is further than that from the box
@@ -356,13 +356,13 @@
       kickE: Math.min(0.98, m.kickE * (0.75 + 0.25 * num(s.kick, 1))),
       liftSin: Math.sin(m.lift), liftCos: Math.cos(m.lift),
       oval: m.ball === 'football',
-      jumpDelay: Math.max(0, Math.min(0.15, num(s.jumpDelay, 0.06))),
+      jumpDelay: Math.max(0, Math.min(0.15, num(s.jumpDelay, 0))),
       floorE: mods.trampoline ? 0.82 : 0,
       pscale: (mods.giant ? 1.3 : (mods.tiny ? 0.72 : 1)) * (m.pScale || 1),
       arm: m.limb === 'arm' // (v4.4: the press swings the arms)
     };
-    var A = { map: m, type: m.type, P: P, segs: [], mods: mods, outX: -1, outE: 0,
-      split: m.type === 'volley' || m.type === 'bomb',
+    var A = { map: m, type: m.type, P: P, segs: [], mods: mods, outX: -1, outE: 0, noGoal: !!mods.noGoal,
+      split: !mods.noGoal && (m.type === 'volley' || m.type === 'bomb'),
       timeScale: mods.slowmo ? 0.6 : 1, shield: [null, null], wallX: 0, objs: [],
       // a custom sport with 1 player a side (only in the 2-player modes: the 4-player ones always have 4)
       solo: !!m.solo && !!s.allowSolo,
@@ -378,7 +378,9 @@
     // how far the bot extrapolates the ball's flight: longer when it falls slowly
     A.futureT = Math.min(2.2, Math.max(1.1, 1.1 * Math.sqrt(1600 / P.gBall)));
     var segs = A.segs;
-    if (m.type === 'goal') {
+    if (A.noGoal) {
+      // free practice with goal/target disabled: open pitch, no scoring structures
+    } else if (m.type === 'goal') {
       var gh = Math.min(GOAL_MAX, m.goalH * (beg ? 1.2 : 1));
       // the ball is never taller than half the goal: a ball size from the settings that would make it bigger is
       // quietly brought down to that (only the giant ball at its bigger sizes)
@@ -459,7 +461,7 @@
       var cx = q.side ? W - o.x : o.x, cy = o.y, ang = (q.side ? 180 - o.ang : o.ang) * Math.PI / 180, vx = 0, vy = 0, w = 0;
       if (o.mv === 'updown') { cy -= o.amp * sn; vy = -o.amp * om * cs; }
       else if (o.mv === 'leftright') { cx += dir * o.amp * sn; vx = dir * o.amp * om * cs; }
-      else if (o.mv === 'spin') { ang += dir * om * t; w = dir * om; }
+      else if (o.mv === 'spin') { ang -= dir * om * t; w = -dir * om; }
       var hl = o.k === 'bar' ? Math.max(0, o.len / 2 - o.r) : 0, ux = Math.cos(ang) * hl, uy = -Math.sin(ang) * hl;
       s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy; s.vx = vx; s.vy = vy; s.w = -w;
       q.hl = hl; q.ux = ux; q.uy = uy; // (kept for moveObjs: a bar that doesn't turn keeps these)
@@ -478,7 +480,7 @@
       if (o !== o0) { o0 = o; om = o.spd * 2 * Math.PI / 3; if (o.mv !== 'spin') { sn = Math.sin(om * t); cs = Math.cos(om * t); } }
       if (o.mv === 'updown') { cy -= o.amp * sn; s.vy = -o.amp * om * cs; }
       else if (o.mv === 'leftright') { cx += dir * o.amp * sn; s.vx = dir * o.amp * om * cs; }
-      else { var ang = (q.side ? 180 - o.ang : o.ang) * Math.PI / 180 + dir * om * t; ux = Math.cos(ang) * q.hl; uy = -Math.sin(ang) * q.hl; }
+      else { var ang = (q.side ? 180 - o.ang : o.ang) * Math.PI / 180 - dir * om * t; ux = Math.cos(ang) * q.hl; uy = -Math.sin(ang) * q.hl; }
       s.x1 = cx - ux; s.y1 = cy - uy; s.x2 = cx + ux; s.y2 = cy + uy; s.cx = cx; s.cy = cy;
       boxSeg(s);
     }
@@ -649,7 +651,8 @@
     var ja = Math.abs(p.a) < 1.0 ? Math.max(-JUMP_TILT, Math.min(JUMP_TILT, p.a + p.f * JUMP_LEAN)) : p.a;
     // a jump starts from the player's own control: the spin of getting up (or of a knock) is not carried into the
     // air (v4.3: a player swinging back up from 60-90° who pressed then flew on round onto his other side)
-    if (p.w > JUMP_SPIN) p.w = JUMP_SPIN; else if (p.w < -JUMP_SPIN) p.w = -JUMP_SPIN;
+    var maxW = p.riseT > 0 ? JUMP_SPIN * 0.5 : JUMP_SPIN;
+    if (p.w > maxW) p.w = maxW; else if (p.w < -maxW) p.w = -maxW;
     var jx = Math.sin(ja), jy = -Math.cos(ja);
     // jumping while lying down hops straight up and turns the player back onto the feet
     if (jy > -0.55) { jx *= 0.35; jy = -0.95; p.w -= p.a * 3; p.riseT = RISE_TIME; } else p.riseT = 0;
@@ -737,7 +740,8 @@
   // press: the button is down
   function control(w, p, press, P, dt) {
     var f = p.f;
-    var touching = p.cT < 0.07;
+    var grounded = p.cT < 0.07;
+    var canJump = grounded || (p.cT < JUMP_GRACE && !p.upHop);
     if (p.jumpCd > 0) p.jumpCd -= dt;
     if (p.popT > 0) p.popT -= dt;
     if (p.riseT > 0) p.riseT -= dt;
@@ -745,22 +749,17 @@
     if (w.arena.map.tire === true) idleTire(p, press, dt);
     var edge = press && !p.prev;
     var act = press && p.holdT < HOLD_MAX; // the press counts (kick, jump, turning in the air)
-    // every press jumps: at once if he can (on something, or off it less than JUMP_GRACE s), else as soon as he can
-    // within JUMP_KEEP s (pressed a moment before landing, or just after a jump). (v4.6: never in the air - a press
-    // during the little hop of a fallen player getting up by himself waits for him to land, however long that takes,
-    // and jumps then; it used to jump at once, in mid-air)
-    if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0 && !(p.upHop && !touching)) p.jumpKeep -= dt;
-    if (touching) p.upHop = false;
-    // the leg swings first and the hop follows a moment later, so the foot can
-    // sweep a ball lying at the player's feet before the body leaves the ground
-    if (p.jumpKeep > 0 && p.cT < JUMP_GRACE && p.jumpCd <= 0 && p.jumpT <= 0) {
+    // every press jumps: at once if on the ground, or if just off it (< JUMP_GRACE s, not flying up), else as soon
+    // as he can within JUMP_KEEP s. (v4.6: never in mid-air - a press during upHop waits for landing)
+    if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0 && !(p.upHop && !grounded)) p.jumpKeep -= dt;
+    if (grounded) p.upHop = false;
+    if (p.jumpKeep > 0 && canJump && p.jumpCd <= 0 && p.jumpT <= 0) {
       p.jumpKeep = 0;
-      if (P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
+      if (!grounded && P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
     }
-    // ...and then it always comes (it was pressed on the ground: neither a little bounce nor getting up cancels it)
     if (p.jumpT > 0) {
       p.jumpT -= dt;
-      if (p.jumpT <= 0) jump(w, p, P);
+      if (p.jumpT <= 0 && !p.upHop) jump(w, p, P);
     }
     p.prev = press; p.press = act;
     // a held leg tires after HOLD_TIRE s: it trembles and sinks, and is back down at HOLD_MAX s
@@ -791,7 +790,7 @@
       p.slide -= p.slide * (P.mu < 0.5 ? 0.9 : RAIN_SLIDE_DECAY) * dt;
       p.downT = 0;
       if (Math.abs(p.a) < 0.35) p.riseT = 0; // back on the feet (a foot dragging during the hop doesn't count)
-    } else if (touching) {
+    } else if (grounded) {
       p.air = true;
       p.w += ((Math.abs(p.a) > 1.1 ? 40 : 55) * err - 6 * p.w) * dt;
       if (Math.abs(p.a) > 0.75) {
@@ -844,7 +843,7 @@
     shiftPlayer(p, nx * pen * 0.7, ny * pen * 0.7);
     if (nx > 0.6) p.blk |= 1; else if (nx < -0.6) p.blk |= 2; // a wall / post on his left (1) or right (2),
     if (ny < -0.6) p.blk |= 4; // the ground (or a crossbar) under him (4)
-    if (ny < -0.6) { p.cT = 0; if (j === 0 || (j === NS - 1 && !p.arm)) p.gT = 0; }
+    if (ny < -0.6 && !vmin) { p.cT = 0; if (j === 0 || (j === NS - 1 && !p.arm)) p.gT = 0; }
   }
 
   function closest(s, px, py, out) {
@@ -1247,11 +1246,12 @@
       else if (j >= NB && kicking && ny > -P.liftSin) { kx = p.f * P.liftCos; ky = -P.liftSin; }
       else if (popping && lower) {
         // taking off with the ball at the feet flicks it up: forward at the kick angle,
-        // or almost straight up when it lies behind the player
+        // or almost straight up when it lies behind the player (only near the ground, not when tilting/falling)
         if (nx * p.f >= 0) { if (ny > -P.liftSin) { kx = p.f * P.liftCos; ky = -P.liftSin; } }
-        else if (ny > -POP_SIN) { kx = -p.f * POP_COS; ky = -POP_SIN; }
+        else if (ny > -POP_SIN && p.vy <= 0 && Math.abs(p.a) < 0.9 && b.y > GROUND - 100 * p.sc) { kx = -p.f * POP_COS; ky = -POP_SIN; }
       }
       var vn = rvx * kx + rvy * ky;
+      if (vn >= 0 && (kx !== nx || ky !== ny)) { kx = nx; ky = ny; vn = rvx * nx + rvy * ny; }
       if (vn < 0) {
         nx = kx; ny = ky;
         var rn = rx * ny - ry * nx;
@@ -1267,6 +1267,13 @@
         volleyBump(w, b, p);
         touched(w, b, p, kind);
         if (w.events && jn > 250) w.events.push({ t: kind, x: cx, y: cy, v: jn, team: p.team, id: p.id, boost: boost > 1 });
+      } else if (pen > 0 && j < NB && nx * p.f < 0 && p.cT > 0.05 && (p.vy > 0 || p.a * p.f > 0.2)) {
+        // ball resting on a jumping/downward-tilting player's back: push it off naturally instead of sticking
+        var push = Math.max(0, 70 - vn);
+        if (push > 0) {
+          b.vx += nx * push; b.vy += ny * push;
+          touched(w, b, p, 'body');
+        }
       }
       if (pen > 0) {
         var sx = b.x - p.sx[j], sy = b.y - p.sy[j];
@@ -1571,6 +1578,7 @@
   // who scores this step (team or -1); also fills w.credit (player id or -1) and w.scoreBall
   function scoreCheck(w) {
     var A = w.arena, i, b;
+    if (w.noScore || A.noGoal) return -1;
     if (A.type === 'bomb') {
       w.bombT -= DT;
       if (w.bombT <= 0) {
@@ -1945,7 +1953,7 @@
     groundAt: groundAt, craterDepth: craterDepth, isBicycle: isBicycle, isDunk: isDunk, farShot: farShot,
     ARM_H: ARM_H, ARM: ARM, ARM_REST: ARM_REST, ARM_UP: ARM_UP,
     buildArena: buildArena, twoBallGap: twoBallGap, createWorld: createWorld, resetRound: resetRound, step: step, stepPlayers: stepPlayers,
-    shapes: shapes, setScale: setScale, copyWorld: copyWorld, emptyWorld: emptyWorld, ballFuture: ballFuture, ballNear: ballNear, scoreGap: scoreGap,
+    shapes: shapes, setScale: setScale, copyWorld: copyWorld, emptyWorld: emptyWorld, ballFuture: ballFuture, ballNear: ballNear, scoreGap: scoreGap, rand: rand,
     Bot: Bot
   };
 });

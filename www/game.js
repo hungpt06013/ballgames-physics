@@ -12,7 +12,7 @@
   var SCORE_WORDS = { goal: 'VÀOOO!', hoop: 'VÀO RỔ!', posts: 'QUA CỘT!', volley: 'ĂN ĐIỂM!', bomb: 'BÙM!' };
   var FLASH_WORDS = { goal: 'VÀO! ✔', hoop: 'VÀO RỔ! ✔', posts: 'QUA CỘT! ✔', volley: 'CHẠM SÂN!', bomb: 'BÙM!' };
   var NO_SCORER = '#aab4bf';
-  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'derby', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
+  var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'derby', 'training', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
   var ED = window.BGEditor; // the custom sports (editor.js): made, kept and edited there
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
@@ -97,7 +97,7 @@
     state: 'menu', prev: 'play', mode: 'bot', me: 0, cfg: null, score: [0, 0], world: null, bot: null, bots: [null, null, null, null],
     demo: true, demoCtl: null, demoNext: 0, queue: [], qi: 0, timer: 0, fade: 0, fadeDir: 0, scorer: -1, credit: -1,
     shake: 0, acc: 0, trails: [[], []], parts: [], armT: [0, 0, 0, 0], pressed: [false, false, false, false], round: 0,
-    note: '', noteT: 0, botMs: 0, botWin: 0, perfUpd: 0, perfRen: 0, excite: 0, clock: 0, golden: false, roundT: 0,
+    note: '', noteT: 0, botMs: 0, botWin: 0, perfUpd: 0, perfRen: 0, excite: 0, crowdMood: null, clock: 0, golden: false, roundT: 0,
     word: '', sub: '', hold: [0, 0, 0, 0], tut: null, earned: 0,
     replay: null, modName: '', wx: null, noPoint: '', wxv: { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false }, rwxv: null, screenFlash: 0
   };
@@ -105,7 +105,7 @@
   // two teams of 2 vs 2 / the sides of 4 players
   function teamCol(t) { var s = G.looks && G.looks.side; return !G.demo && s && s[t] ? s[t] : DEF_TEAM[t]; }
   function is4(mode) { return mode === 'ffa' || mode === 'team4'; }
-  function soloish(mode) { return mode === 'bot' || mode === 'tutorial'; }
+  function soloish(mode) { return mode === 'bot' || mode === 'tutorial' || mode === 'training'; }
   function slotTeam(i) { return i < 2 ? 0 : 1; }
   // a player's own colour (his button, his score with 4 players): the shirt he wears - in 2 vs 2 too, where only the
   // shorts and the goals are the team's
@@ -268,6 +268,7 @@
     $('hlClose').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
     $('hlNav').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
     $('coach').classList.toggle('hidden', !(G.mode === 'tutorial' && id === null && G.state !== 'menu'));
+    $('trainHud').classList.toggle('hidden', !(G.mode === 'training' && id === null && G.state !== 'menu'));
     G.screen = id;
   }
   function refreshMenu() {
@@ -294,7 +295,7 @@
     segSelect('sideSeg', prefs.side);
     segSelect('lvlSeg', prefs.level); segSelect('fmtType', prefs.fmtType);
     var fv = $('fmtValue'), pts = prefs.fmtType === 'p';
-    fv.min = pts ? 1 : 0.5; fv.max = pts ? 99 : 60; fv.step = pts ? 1 : 0.5;
+    fv.min = pts ? 1 : 0.5; fv.max = pts ? 9999 : 60; fv.step = pts ? 1 : 0.5;
     if (document.activeElement !== fv) fv.value = pts ? prefs.fmtPoints : prefs.fmtMinutes;
     $('fmtUnit').textContent = pts ? 'điểm thì thắng' : 'phút';
     $('rowBomb').classList.toggle('hidden', !prefs.maps.some(function (id) { return E.MAP_BY_ID[id] && E.MAP_BY_ID[id].type === 'bomb'; }));
@@ -357,7 +358,7 @@
   function readFormat(commit) {
     var fv = $('fmtValue'), v = parseFloat(String(fv.value).replace(',', '.'));
     if (!isFinite(v)) { if (commit) refreshSetup(); return; }
-    if (prefs.fmtType === 'p') prefs.fmtPoints = clampNum(v, 1, 99, 1); else prefs.fmtMinutes = clampNum(v, 0.5, 60, 0.5);
+    if (prefs.fmtType === 'p') prefs.fmtPoints = clampNum(v, 1, 9999, 1); else prefs.fmtMinutes = clampNum(v, 0.5, 60, 0.5);
     savePrefs();
     if (commit) fv.value = prefs.fmtType === 'p' ? prefs.fmtPoints : prefs.fmtMinutes;
   }
@@ -427,6 +428,7 @@
   $('tgDark').addEventListener('click', function () { toggleTheme(); Snd.click(); });
   $('tgAskDress').addEventListener('click', function () { prefs.askDress = !prefs.askDress; savePrefs(); Snd.click(); buildSettings(); });
   $('tgSkinFx').addEventListener('click', function () { prefs.skinFx = prefs.skinFx === false; savePrefs(); Snd.click(); buildSettings(); });
+  $('soundBtn').addEventListener('click', function () { prefs.sound = !prefs.sound; Snd.sfxOn = prefs.sound; savePrefs(); Snd.init(); Snd.click(); refreshMenu(); });
   $('themeBtn').addEventListener('click', function () { toggleTheme(); Snd.init(); Snd.click(); });
   $('tgSfx').addEventListener('click', function () { prefs.sound = !prefs.sound; Snd.sfxOn = prefs.sound; savePrefs(); buildSettings(); refreshMenu(); });
 
@@ -928,6 +930,7 @@
       case 'profiles': G.dressThen = null; G.profFrom = G.screen; if (profPlayers === 'derby') profPlayers = 2; buildProfiles(); show('profiles'); break;
       case 'stats': buildStats(); show('stats'); break;
       case 'history': buildHistory(); show('history'); break;
+      case 'training': buildTraining(); show('training'); break;
       case 'derby': buildDerbies(); show('derby'); break;
       case 'hlWatch': if (G.lastHL) playHighlight(G.lastHL, 'over'); break;
       case 'hlExport': if (G.lastHL) exportHighlight(G.lastHL, 'over'); break;
@@ -950,6 +953,7 @@
   function backFromScreen() {
     if (G.screen === 'editor' && ED) { ED.back(); return; }
     if (G.screen === 'shop' && G.shopFrom === 'profiles') { buildProfiles(); show('profiles'); return; }
+    if (G.screen === 'shop' && G.shopFrom === 'online') { G.shopFrom = null; netLookChanged(); openOnline(); return; }
     if (G.screen === 'setup' && G.netRules) { netRulesDone(); return; }
     if (G.screen === 'profiles' && G.profFrom === 'online') { G.profFrom = null; netLookChanged(); openOnline(); return; }
     // (v4.6.1) a derby's outfits: back to the derbies (or to the match setup / on into the match, below)
@@ -1019,7 +1023,7 @@
     return b;
   }
   function fmtString() {
-    return prefs.fmtType === 't' ? 't' + Math.round(clampNum(prefs.fmtMinutes, 0.5, 60, 0.5) * 60) : 'p' + clampNum(prefs.fmtPoints, 1, 99, 1);
+    return prefs.fmtType === 't' ? 't' + Math.round(clampNum(prefs.fmtMinutes, 0.5, 60, 0.5) * 60) : 'p' + clampNum(prefs.fmtPoints, 1, 9999, 1);
   }
   // cfg: { mode, level, fmt ('p5' = first to 5, 't120' = 120 s), maps, mods, modList, items, itemList, weather, wxList, bombTime, beginner, slots }
   // Start pressed in the match setup: a match with people in it first asks whether to change the players' names /
@@ -1078,16 +1082,17 @@
   function derbyBall(looks, round) { return looks.balls[(Math.max(1, round) - 1) % 2]; }
   function restart() {
     if (G.mode === 'tutorial') { startTutorial(); return; }
+    if (G.mode === 'training') { startTraining(G.train ? G.train.drill : 'goalline', G.train ? G.train.sub : null); return; }
     if (G.net && G.net.host) { netStartMatch(); return; } // (online: the room as it is now, bots for those who left)
     startMatch(G.cfg);
   }
   function startRound(serve) {
     G.round++; G.skinFx = null;
     if (G.looks && G.looks.balls) G.looks.ball = derbyBall(G.looks, G.round); // (v4.6.1: a derby's two balls in turn)
-    var id = G.queue[G.qi], mods = G.mode === 'tutorial' ? {} : pickMods(id);
+    var id = G.queue[G.qi], mods = G.mode === 'tutorial' ? {} : (G.mode === 'training' ? (G.train && G.train.drill === 'free' && !G.train.goalOn ? { noGoal: true } : {}) : pickMods(id));
     G.world = newWorld(id, serve, is4(G.mode) && G.round % 2 === 0, mods);
     var mk = Object.keys(mods)[0];
-    G.modName = mk ? E.MODS[mk].icon + ' ' + E.MODS[mk].name : '';
+    G.modName = mk && E.MODS[mk] ? E.MODS[mk].icon + ' ' + E.MODS[mk].name : '';
     if (G.ts && SHOT_TYPES[G.world.arena.type]) G.ts.shotRounds++; // (shots and clearances only where there is a goal to shoot at)
     G.roundMods = mods; G.clipDone = false; G.missDrop = null; G.hlw = G.hlm ? newWatch() : null; G.psT = [-9, -9, -9, -9]; G.pressT = [-9, -9, -9, -9];
     G.cf = G.hlw ? new CfLog() : null;
@@ -1096,7 +1101,7 @@
     G.bots.forEach(function (b) { if (b) b.reset(); });
     G.state = 'intro'; G.timer = 1.6; G.trails = [[], []]; G.scorer = -1; G.credit = -1; G.acc = 0; G.roundT = 0; G.flash = null;
     G.noPoint = ''; G.screenFlash = 0;
-    G.wx = G.cfg && G.cfg.weather && G.mode !== 'tutorial' ? newWeather(G.cfg.wxList) : null;
+    G.wx = G.cfg && G.cfg.weather && G.mode !== 'tutorial' && G.mode !== 'training' ? newWeather(G.cfg.wxList) : null;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
     // a tap's minimum hold is measured in world time, which restarts with every round
     for (var i = 0; i < 4; i++) { G.hold[i] = 0; latch[i] = false; }
@@ -1146,7 +1151,7 @@
     if (G.wx) G.wx.zap = null;
     var com = commentary(w, team);
     G.word = com.word; G.sub = com.sub;
-    if (G.mode === 'tutorial') return;
+    if (G.mode === 'tutorial' || G.mode === 'training') return;
     hlScored(team);
     var human = !soloish(G.mode) || team === G.me;
     G.scoreBefore = G.score.slice();
@@ -1163,6 +1168,7 @@
       if (soloish(G.mode)) { G.earned += 2; }
     }
     G.state = 'scored'; G.timer = 1.9; G.shake = com.dunk ? 1.7 : 1; G.excite = 1;
+    G.crowdMood = team === 0 ? { left: 'celebrate', right: 'sad', t: 2.4 } : { left: 'sad', right: 'celebrate', t: 2.4 };
     G.rec.mark(w, team);
     var A0 = w.arena.type;
     if (b.lastTeam >= 0 && b.lastTeam !== team && A0 !== 'volley' && A0 !== 'bomb') statAdd(b.lastPid, 'own'); else statAdd(G.credit, 'goals');
@@ -1294,7 +1300,7 @@
   function toMenu() {
     if (G.cfg && G.cfg.test && ED) ED.restore(); // (after a test match: the saved version of the sport is the one played again)
     netClose();
-    G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null; G.derbyNames = null; G.skinFx = null;
+    G.state = 'menu'; resetBots(); G.mode = '2p'; G.hlm = null; G.hlw = null; G.ps = null; G.derbyNames = null; G.skinFx = null; G.train = null;
     startDemo(); refreshMenu(); show('menu');
     G.fade = 1; G.fadeDir = -1;
   }
@@ -1531,6 +1537,7 @@
   // ▶ BẮT ĐẦU in the room: a match for the people in it, bots in the other places
   function netStartMatch() {
     var n = G.net, ns = netSlots(n.mode), slots = [], levels = [];
+    n.me = myLook();
     for (var i = 0; i < 4; i++) { var s = n.slots[i]; slots.push(i < ns && s.who ? 'h' : 'b'); levels.push(s.bot || 'normal'); }
     n.slot = netSlotOf('host');
     var cfg = { mode: n.mode, online: true };
@@ -1563,7 +1570,7 @@
   // (from startRound) a new round for everybody
   function netRound(id, mods) {
     var n = G.net;
-    var m = E.MAP_BY_ID[id], info = { map: id, mods: mods, settings: matchSettings(), rate: netRate(), modName: G.modName };
+    var m = E.MAP_BY_ID[id], info = { map: id, mods: mods, settings: matchSettings(), rate: netRate(), modName: G.modName, looks: G.looks };
     if (m && m.custom) info.def = m.def; // (a custom sport: the guests play it from its definition)
     n.sess.round(G.round, G.world, info);
     n.statusT = 0;
@@ -1773,9 +1780,14 @@
   }
   function netGuestRound(m) {
     var n = G.net, info = m.info || {};
+    if (info.looks) G.looks = netCleanLooks(info.looks);
     n.mirW = netMakeWorld(info); n.dispW = netMakeWorld(info); n.mirOk = false; n.dispOk = false;
     try { BGNet.decode(n.mirW, BGNet.fromText(m.d)); n.mirOk = true; } catch (e) { /* a broken message */ }
-    G.world = n.sess.base; G.view = null; G.round = m.r;
+    if (n.mirOk) {
+      E.copyWorld(n.dispW, n.mirW); n.dispOk = true;
+      for (var i = 0; i < 4; i++) if (n.dispW.players[i].active) E.shapes(n.dispW.players[i]);
+    }
+    G.world = n.dispOk ? n.dispW : n.sess.base; G.view = null; G.round = m.r;
     G.modName = cleanText(info.modName); G.trails = [[], []]; G.roundT = 0;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
     var mm = n.mirW.arena.map;
@@ -1813,6 +1825,7 @@
     var press = G.netPress = n.slot >= 0 && G.state === 'play' && G.world ? humanPress(n.slot, G.world) : false;
     s.frame(dt, now, press);
     if (G.state === 'paused' || G.state === 'over') return; // (the picture stands still)
+    if (s.playing && G.state === 'intro') G.state = 'play';
     if (G.state === 'play' && s.playing && s.base && n.viewW) {
       G.view = s.view(dt, n.viewW); G.world = G.view;
       var ev = s.pred.takeEvents();
@@ -1935,6 +1948,305 @@
     }
     setCoach();
   }
+
+  // ---------- Sân tập (Training Ground) ----------
+  var TRAIN_DRILLS = [
+    { id: 'goalline', icon: '🧤', title: 'Cứu thua trên vạch vôi', map: 'soccer',
+      desc: 'Bóng bắn về khung thành với nhiều góc độ, độ xoáy & tốc độ khác nhau. Bật nhảy cản phá trước khi bóng lọt lưới!',
+      tip: 'Canh nhịp bật nhảy cản bóng — không để lọt lưới!',
+      btns: [{ id: 'goalline', label: '▶ Tập ngay' }] },
+    { id: 'bicycle', icon: '🚲', title: 'Xe đạp chổng ngược', map: 'soccer',
+      desc: 'Bóng bổng vừa tầm để tập giữ nút lộn người móc bóng trên không vào lưới đối phương.',
+      tip: 'Bấm nhảy rồi GIỮ nút để lộn người móc bóng!',
+      btns: [{ id: 'bicycle', label: '▶ Tập ngay' }] },
+    { id: 'signature', icon: '🎯', title: 'Kỹ thuật đặc trưng từng môn', map: 'soccer',
+      desc: 'Chọn nhanh kỹ thuật riêng: Sút bổng qua đầu (Bóng đá), Đỡ bước 1 (Bóng chuyền), Úp rổ & Ném +2 từ sân nhà (Bóng rổ).',
+      tip: 'Thực hiện đúng kỹ thuật để ghi chuỗi!',
+      btns: [
+        { id: 'chip', label: '⚽ Sút bổng qua đầu' },
+        { id: 'receive', label: '🏐 Đỡ bước 1' },
+        { id: 'basket_tech', label: '🏀 Úp rổ & Ném +2' }
+      ] },
+    { id: 'free', icon: '⚽', title: 'Tập tự do', map: 'soccer',
+      desc: 'Sân trống không đối thủ (bật/tắt khung thành tùy ý), tự bấm gọi bóng & chỉnh độ cao, góc bắn, tốc độ bóng.',
+      tip: 'Chỉnh thông số bên dưới rồi bấm ⚽ Gọi bóng!',
+      btns: [{ id: 'free', label: '▶ Vào sân tự do' }] }
+  ];
+  var trainBest = store('trainingBest') || {};
+  function saveTrainBest() { store('trainingBest', trainBest); }
+  function trainBestKey(drill, sub) { return drill === 'basket_tech' ? 'basket_' + (sub || 'dunk') : drill; }
+  function buildTraining() {
+    var box = $('trainList'); box.innerHTML = '';
+    TRAIN_DRILLS.forEach(function (d) {
+      var card = document.createElement('div'); card.className = 'trainCard';
+      var bestTxt = '';
+      if (d.id === 'signature') {
+        var b1 = trainBest.chip || 0, b2 = trainBest.receive || 0, b3 = Math.max(trainBest.basket_dunk || 0, trainBest.basket_two || 0);
+        bestTxt = '🏆 ' + b1 + ' / ' + b2 + ' / ' + b3;
+      } else if (d.id === 'free') {
+        bestTxt = 'Tự do';
+      } else {
+        bestTxt = '🏆 Kỷ lục: ' + (trainBest[d.id] || 0);
+      }
+      card.innerHTML = '<div class="trainHead"><span>' + d.icon + ' ' + d.title + '</span><span class="trainBest">' + bestTxt + '</span></div>' +
+        '<div class="trainDesc">' + d.desc + '</div><div class="trainBtns"></div>';
+      var btns = card.querySelector('.trainBtns');
+      d.btns.forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.className = 'btn ' + (d.id === 'free' ? 'blue' : 'green');
+        btn.textContent = b.label;
+        btn.addEventListener('click', function () { Snd.init(); Snd.click(); startTraining(b.id, b.id === 'basket_tech' ? 'dunk' : ''); });
+        btns.appendChild(btn);
+      });
+      box.appendChild(card);
+    });
+  }
+  function trainMapFor(drill) {
+    if (drill === 'receive') return 'volley';
+    if (drill === 'basket_tech') return 'basket';
+    return 'soccer';
+  }
+  function startTraining(drill, sub) {
+    Snd.init();
+    musicPreviewEnd();
+    var mapId = trainMapFor(drill);
+    var prev = G.train;
+    var goalOn = prev && prev.drill === 'free' && drill === 'free' ? prev.goalOn : true;
+    var freeH = prev ? prev.freeH : 260, freeAng = prev ? prev.freeAng : 25, freeSpd = prev ? prev.freeSpd : 700;
+    G.cfg = { mode: 'training', level: 'easy', fmt: 'p99', maps: [mapId], mods: false, items: false, beginner: false, slots: ['h', 'h', 'h', 'h'] };
+    G.mode = 'training'; G.me = 0; G.demo = false; G.round = 0; G.score = [0, 0]; G.target = 0; G.clock = 0; G.earned = 0;
+    G.hlm = null; G.hlw = null; G.rec = null; G.cf = null; G.matchT = 0; G.ps = null; G.ts = null; G.derbyNames = null;
+    G.train = {
+      drill: drill, sub: sub || (drill === 'basket_tech' ? 'dunk' : ''),
+      streak: 0, score: 0, attempts: 0, phase: 'active', repT: 0, waitT: 0,
+      touched: false, touchT: 0, maxAng: 0, goalOn: goalOn,
+      freeH: freeH, freeAng: freeAng, freeSpd: freeSpd
+    };
+    resetBots();
+    G.looks = matchLooks();
+    G.queue = [mapId]; G.qi = 0;
+    clearInput(); Snd.quiet = false;
+    startRound(-1);
+    G.state = 'play'; G.timer = 0;
+    setupTrainRep(G.world);
+    updateTrainHud();
+    G.fade = 1; G.fadeDir = -1;
+    show(null);
+  }
+  function resetPlayerTrain(p, x, f) {
+    p.active = true; p.x = x; p.y = GROUND - COM_H * p.sc; p.vx = 0; p.vy = 0; p.a = 0; p.w = 0; p.f = f;
+    p.leg = p.arm ? E.ARM_REST : E.LEG_REST; p.legW = 0; p.prev = p.press = false;
+    p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
+    p.idleT = 0; p.crouch = 0; p.holdT = 0;
+    E.shapes(p);
+  }
+  function setupTrainRep(w) {
+    var tr = G.train; if (!tr || !w) return;
+    tr.phase = 'active'; tr.repT = 0; tr.waitT = 0; tr.touched = false; tr.touchT = 0; tr.maxAng = 0;
+    var p = w.players[0], b = w.ball, A = w.arena;
+    for (var i = 0; i < 4; i++) {
+      w.players[i].active = (i === 0) || (tr.drill === 'chip' && i === 2);
+      if (!w.players[i].active) { w.players[i].x = -2000 - i * 300; w.players[i].y = GROUND - COM_H; }
+    }
+    G.trails = [[], []];
+    b.outT = 0; b.stillT = 0; b.over = -1; b.lastBy[0] = b.lastBy[1] = -1; b.touchT[0] = b.touchT[1] = -1; b.lastTeam = -1; b.lastPid = -1; b.lastKind = ''; b.lastAir = false;
+    if (tr.drill === 'goalline') {
+      resetPlayerTrain(p, 225, 1);
+      b.x = b.prevX = 980 + E.rand(w) * 280;
+      b.y = b.prevY = 220 + E.rand(w) * 300;
+      var tx = 125, ty = GROUND - 50 - E.rand(w) * 235, ft = 0.68 + E.rand(w) * 0.42;
+      b.vx = ((tx - b.x) / ft) * (1 + 0.5 * A.P.ballDrag * ft);
+      b.vy = (ty - b.y - 0.5 * A.P.gBall * ft * ft) / ft;
+      b.spin = (E.rand(w) - 0.5) * 32;
+    } else if (tr.drill === 'bicycle') {
+      resetPlayerTrain(p, 640, 1);
+      b.x = b.prevX = 920 + E.rand(w) * 140;
+      b.y = b.prevY = GROUND - 220 - E.rand(w) * 100;
+      var bft = 0.95 + E.rand(w) * 0.2;
+      b.vx = (690 - b.x) / bft;
+      b.vy = (GROUND - 285 - b.y - 0.5 * A.P.gBall * bft * bft) / bft;
+      b.spin = 0;
+    } else if (tr.drill === 'chip') {
+      resetPlayerTrain(p, 500, 1);
+      resetPlayerTrain(w.players[2], 1280, -1);
+      b.x = b.prevX = 585; b.y = b.prevY = GROUND - A.P.ballR;
+      b.vx = 30; b.vy = 0; b.spin = 0;
+    } else if (tr.drill === 'receive') {
+      resetPlayerTrain(p, 420, 1);
+      b.x = b.prevX = 1140 + E.rand(w) * 160;
+      b.y = b.prevY = 230 + E.rand(w) * 110;
+      var rtx = 320 + E.rand(w) * 240, rty = GROUND - 28, rft = 1.05 + E.rand(w) * 0.25;
+      b.vx = (rtx - b.x) / rft;
+      b.vy = (rty - b.y - 0.5 * A.P.gBall * rft * rft) / rft;
+      b.spin = 0;
+    } else if (tr.drill === 'basket_tech') {
+      if (tr.sub === 'two') {
+        resetPlayerTrain(p, 540, 1);
+        b.x = b.prevX = 625; b.y = b.prevY = GROUND - 230;
+        b.vx = -20; b.vy = 0; b.spin = 0;
+      } else {
+        resetPlayerTrain(p, 1040, 1);
+        b.x = b.prevX = 1150; b.y = b.prevY = GROUND - 340;
+        b.vx = 60; b.vy = -260; b.spin = 0;
+      }
+    } else if (tr.drill === 'free') {
+      resetPlayerTrain(p, 400, 1);
+      spawnFreeBall(w);
+    }
+  }
+  function spawnFreeBall(w) {
+    var tr = G.train; if (!tr || !w) return;
+    var b = w.ball, rad = tr.freeAng * Math.PI / 180;
+    b.x = b.prevX = 1320;
+    b.y = b.prevY = Math.max(80, GROUND - tr.freeH);
+    b.vx = -tr.freeSpd * Math.cos(rad);
+    b.vy = -tr.freeSpd * Math.sin(rad);
+    b.spin = 0; b.outT = 0; b.stillT = 0;
+    G.trails = [[], []];
+  }
+  function trainResult(ok, msg) {
+    var tr = G.train; if (!tr || tr.phase === 'done') return;
+    tr.phase = 'done'; tr.waitT = 1.05; tr.attempts++;
+    if (ok === true) {
+      tr.streak++; tr.score++;
+      var k = trainBestKey(tr.drill, tr.sub);
+      if (tr.streak > (trainBest[k] || 0)) { trainBest[k] = tr.streak; saveTrainBest(); }
+      Snd.star(Math.min(2, tr.streak - 1));
+    } else if (ok === false) {
+      tr.streak = 0;
+      Snd.click();
+    }
+    G.note = msg; G.noteT = 1.05;
+    updateTrainHud();
+  }
+  function trainingTick(dt, w, sc) {
+    var tr = G.train; if (!tr || !w) return;
+    var b = w.ball, p = w.players[0];
+    b.outT = 0; b.stillT = 0;
+    if (tr.drill === 'chip' && w.players[2].active) {
+      var gk = w.players[2];
+      gk.x = 1280; gk.vx = 0; gk.a = 0; gk.w = 0; gk.f = -1;
+      E.shapes(gk);
+    }
+    if (tr.phase === 'done') {
+      tr.waitT -= dt;
+      if (tr.waitT <= 0) { setupTrainRep(w); updateTrainHud(); }
+      return;
+    }
+    tr.repT += dt;
+    if (b.lastPid === 0 && !tr.touched) { tr.touched = true; tr.touchT = tr.repT; }
+    if (tr.drill === 'bicycle' && p.cT > 0.05) tr.maxAng = Math.max(tr.maxAng || 0, Math.abs(p.a));
+    if (tr.drill === 'goalline') {
+      if (sc === 1) trainResult(false, '✖ Lọt lưới!');
+      else if (tr.touched && (b.x > 520 || (b.vx > 160 && b.x > 180) || (Math.hypot(b.vx, b.vy) < 85 && b.x >= 165 && tr.repT - tr.touchT > 0.35) || (tr.repT - tr.touchT > 1.8 && b.x >= 165)))
+        trainResult(true, '🧤 CỨU THUA! +1');
+      else if (!tr.touched && tr.repT > 2.6)
+        trainResult(null, '↻ Bóng ra ngoài — thử pha mới!');
+    } else if (tr.drill === 'bicycle') {
+      if (sc === 0) {
+        if ((b.lastAir && Math.abs(p.a) >= 2.0) || tr.maxAng >= 2.0) trainResult(true, '🚲 XE ĐẠP CHỔNG NGƯỢC! +1');
+        else trainResult(false, '👍 Vào lưới nhưng chưa lộn xe đạp!');
+      } else if (tr.repT > 4.2 || (b.y > GROUND - 30 && Math.abs(b.vy) < 40 && tr.repT > 1.8)) {
+        trainResult(false, '✖ Hụt bóng — thử lại!');
+      }
+    } else if (tr.drill === 'chip') {
+      if (sc === 0) trainResult(true, '⚽ SÚT BỔNG QUA ĐẦU! +1');
+      else if (b.lastTeam === 1 || tr.repT > 4.5 || (tr.touched && b.x > 1340 && b.vx < 0))
+        trainResult(false, '✖ Thủ môn cản được rồi!');
+    } else if (tr.drill === 'receive') {
+      if (sc === 1) trainResult(false, '✖ Bóng chạm cát rồi!');
+      else if (sc === 0 || (tr.touched && (b.x > W / 2 || (tr.repT - tr.touchT > 0.65 && b.y < GROUND - 140))))
+        trainResult(true, '🏐 ĐỠ BƯỚC 1 CHUẨN! +1');
+    } else if (tr.drill === 'basket_tech') {
+      if (sc === 0) {
+        if (tr.sub === 'two') {
+          if (w.scorePts === 2) trainResult(true, '🎯 NÉM +2 TỪ SÂN NHÀ! +1');
+          else trainResult(false, '👍 Vào rổ +1 — hãy đứng sau vạch giữa sân!');
+        } else {
+          var rimY = w.arena.rimY, rimX = W - w.arena.rimFront;
+          var isDunk = b.lastTeam === 0 && b.lastKind === 'arm' && (w.time - b.touchT[0]) <= 0.8 && b.y <= rimY + 5 && b.x >= rimX - 70;
+          if (isDunk) trainResult(true, '💥 ÚP RỔ! +1');
+          else trainResult(false, '👍 Vào rổ — hãy bật gần vành để ÚP RỔ!');
+        }
+      } else if (tr.repT > 5.0) {
+        trainResult(false, '✖ Hết lượt — thử lại!');
+      }
+    } else if (tr.drill === 'free') {
+      if (sc >= 0) {
+        tr.score++; tr.phase = 'done'; tr.waitT = 0.85;
+        G.note = '⚽ VÀO!'; G.noteT = 0.85;
+        Snd.whistle();
+        updateTrainHud();
+      }
+    }
+  }
+  function updateTrainHud() {
+    var tr = G.train; if (!tr) return;
+    var best = trainBest[trainBestKey(tr.drill, tr.sub)] || 0;
+    if (tr.drill === 'free') {
+      $('trainStat').textContent = '⚽ Tập tự do · Vào: ' + tr.score;
+      $('trainBestPill').classList.add('hidden');
+    } else {
+      $('trainStat').textContent = '🔥 Chuỗi: ' + tr.streak + ' · Điểm: ' + tr.score;
+      $('trainBestPill').textContent = '🏆 Kỷ lục: ' + best;
+      $('trainBestPill').classList.remove('hidden');
+    }
+    var tip = '';
+    for (var i = 0; i < TRAIN_DRILLS.length; i++) if (TRAIN_DRILLS[i].id === tr.drill) tip = TRAIN_DRILLS[i].tip;
+    if (tr.drill === 'chip') tip = 'Sút bổng qua đầu thủ môn (x = 1280) vào lưới!';
+    else if (tr.drill === 'receive') tip = 'Đỡ bước 1 không để bóng chạm cát sân nhà!';
+    else if (tr.drill === 'basket_tech') tip = tr.sub === 'two' ? 'Ném từ sau vạch giữa sân để ghi +2 điểm!' : 'Bật nhảy sát rổ để ÚP RỔ 💥!';
+    $('trainTip').textContent = tip;
+    var subSeg = $('trainSubSeg');
+    if (tr.drill === 'basket_tech') {
+      subSeg.classList.remove('hidden');
+      subSeg.innerHTML = '<button class="' + (tr.sub === 'dunk' ? 'on' : '') + '" data-tsub="dunk">💥 Úp rổ</button>' +
+        '<button class="' + (tr.sub === 'two' ? 'on' : '') + '" data-tsub="two">🎯 Ném +2</button>';
+    } else {
+      subSeg.classList.add('hidden'); subSeg.innerHTML = '';
+    }
+    $('trainFreeBar').classList.toggle('hidden', tr.drill !== 'free');
+    if (tr.drill === 'free') {
+      $('tfH').value = tr.freeH; $('tfHv').textContent = tr.freeH;
+      $('tfAng').value = tr.freeAng; $('tfAngv').textContent = tr.freeAng + '°';
+      $('tfSpd').value = tr.freeSpd; $('tfSpdv').textContent = tr.freeSpd;
+      $('trainGoalTog').textContent = tr.goalOn ? '🥅 Khung: Bật' : '🥅 Khung: Tắt';
+      $('trainGoalTog').classList.toggle('on', tr.goalOn);
+    }
+  }
+  $('trainRetry').addEventListener('click', function () {
+    Snd.init(); Snd.click();
+    if (!G.train || !G.world) return;
+    setupTrainRep(G.world);
+    updateTrainHud();
+  });
+  $('trainSubSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tsub]'); if (!b || !G.train) return;
+    Snd.init(); Snd.click();
+    G.train.sub = b.dataset.tsub;
+    G.train.streak = 0;
+    setupTrainRep(G.world);
+    updateTrainHud();
+  });
+  $('trainCallBall').addEventListener('click', function () {
+    Snd.init(); Snd.click();
+    if (G.train && G.world) spawnFreeBall(G.world);
+  });
+  $('trainGoalTog').addEventListener('click', function () {
+    Snd.init(); Snd.click();
+    if (!G.train) return;
+    G.train.goalOn = !G.train.goalOn;
+    startTraining('free', '');
+  });
+  [['tfH', 'freeH', 'tfHv', ''], ['tfAng', 'freeAng', 'tfAngv', '°'], ['tfSpd', 'freeSpd', 'tfSpdv', '']].forEach(function (cfg) {
+    var el = $(cfg[0]);
+    el.addEventListener('input', function () {
+      if (!G.train) return;
+      G.train[cfg[1]] = +el.value;
+      $(cfg[2]).textContent = el.value + cfg[3];
+    });
+    el.addEventListener('change', function () { el.blur(); });
+  });
 
   function demoController(team) {
     var until = 0, seen = -1, delay = 0.15;
@@ -2449,6 +2761,7 @@
     var clip = makeClip(from, rec.frameAt(m.at + CLIP_POST, from, r.newest), [{ t: m.at, kind: 'miss', bi: m.bi, by: m.by, team: m.team, beauty: beauty }],
       [[Math.max(m.shot - 0.35, m.at - 1.2), m.at + 0.6]], {});
     if (clip) fileClip(clip);
+    if (G.state === 'play' && !G.demo) G.crowdMood = m.team === 0 ? { left: 'shock', right: 'relief', t: 1.8 } : { left: 'relief', right: 'shock', t: 1.8 };
   }
   // a finished save or miss clip goes into its list. One that took in a save counts as a save: two saves or more
   // are always kept, of the single ones the most dangerous third; of the misses the best fifth.
@@ -2478,6 +2791,7 @@
     statAdd(s.by, 'saves');
     // (v4.4) basketball: a block is called out as it happens
     if (G.world && G.world.arena.P.arm && G.state === 'play' && !G.demo && s.by >= 0) { G.note = '✋ ' + whoName(s.by) + ' CHẶN BÓNG!'; G.noteT = 1.4; }
+    if (G.state === 'play' && !G.demo) G.crowdMood = s.def === 0 ? { left: 'applaud', right: 'idle', t: 1.8 } : { left: 'idle', right: 'applaud', t: 1.8 };
     if (g && g.def === s.def && s.t - g.last <= SAVE_CHAIN) { g.saves.push(s); g.last = s.t; return; }
     closeGroup(true);
     S.group = { def: s.def, saves: [s], last: s.t };
@@ -2498,7 +2812,8 @@
     var clip = makeClip(from, rec.frameAt(last.t + CLIP_POST, from, r.newest),
       g.saves.map(function (s) { return { t: s.t, kind: 'save', bi: s.bi, by: s.by, team: s.def, danger: s.danger }; }),
       g.saves.map(function (s) { return [Math.max(Math.max(s.shot, s.t - 3) - 0.35, s.t - 1), s.t + 0.6]; }), {});
-    if (clip) fileClip(clip); // it may have taken in an earlier clip it overlapped
+    if (clip) fileClip(clip);
+    if (G.state === 'play' && !G.demo) G.crowdMood = m.team === 0 ? { left: 'shock', right: 'relief', t: 1.8 } : { left: 'relief', right: 'shock', t: 1.8 }; // it may have taken in an earlier clip it overlapped
   }
   function recRange() { var n = G.rec.n; return { oldest: Math.max(n - RB + 1, 0), newest: n - 1 }; }
   function clipLen(c) { return c.frames.length / FS / HL.RATE; }
@@ -3255,7 +3570,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.7.0';
+  var GAME_VERSION = '4.7.1';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -4179,13 +4494,14 @@
     handleEvents(w, quiet);
     if (!G.demo) weatherStep(w);
     if (G.mode === 'tutorial') tutorialTick(DT, w);
+    else if (G.mode === 'training') trainingTick(DT, w, sc);
     if (!G.demo && G.rec && (G.state === 'play' || G.state === 'scored')) G.rec.push(w);
     if (G.hlw && G.state === 'play') watchSaves(w);
     if (G.ts && G.state === 'play') statsStep(w);
     if (G.ps && G.state === 'play') countTouches(w);
     if (!quiet) pushTrails(w);
     w.events.length = 0;
-    if (sc >= 0 && (G.state === 'play' || G.demo) && G.mode !== 'tutorial') onScore(sc);
+    if (sc >= 0 && (G.state === 'play' || G.demo) && G.mode !== 'tutorial' && G.mode !== 'training') onScore(sc);
   }
   function pushTrails(w) {
     for (var bi = 0; bi < w.balls.length && bi < 2; bi++) {
@@ -4218,6 +4534,7 @@
     Snd.hold('pause', G.state === 'paused');
     G.shake = Math.max(0, G.shake - dt * 2.5);
     G.excite = Math.max(0, G.excite - dt * 0.45);
+    if (G.crowdMood) { G.crowdMood.t -= dt; if (G.crowdMood.t <= 0) G.crowdMood = null; }
     if (G.noteT > 0) G.noteT -= dt;
     if (G.state === 'play' || G.state === 'scored' || playback()) weatherFrame(dt);
     updateParticles(dt);
@@ -4659,10 +4976,15 @@
   }
   function scorePill(c, x, y, w, h, u, col, value, tag) {
     D.rrect(c, x, y, w, h, 3 * u); c.fillStyle = col.main; c.fill(); c.lineWidth = Math.max(2.5, u * 0.6); c.strokeStyle = INK; c.stroke();
+    var s = String(value), len = s.length;
     if (tag) {
-      D.textOutlined(c, tag, x + w * 0.3, y + h / 2 + u * 0.3, 3.4 * u, '#ffffff', INK);
-      D.textOutlined(c, String(value), x + w * 0.7, y + h / 2 + u * 0.4, 7 * u, '#ffffff', INK);
-    } else D.textOutlined(c, String(value), x + w / 2, y + h / 2 + u * 0.4, 8 * u, '#ffffff', INK);
+      var fs = (len >= 4 ? 4.9 : len === 3 ? 5.8 : 7) * u;
+      D.textOutlined(c, tag, x + w * 0.28, y + h / 2 + u * 0.3, 3.4 * u, '#ffffff', INK);
+      D.textOutlined(c, s, x + w * 0.68, y + h / 2 + u * 0.4, fs, '#ffffff', INK);
+    } else {
+      var fs2 = (len >= 4 ? 5.8 : len === 3 ? 6.8 : 8) * u;
+      D.textOutlined(c, s, x + w / 2, y + h / 2 + u * 0.4, fs2, '#ffffff', INK);
+    }
   }
   function tag(c, x, y, txt, col, fs) {
     var tw = c.measureText(txt).width, pw = tw + fs * 0.9, ph = fs * 1.4;
@@ -4674,7 +4996,7 @@
   function hudTop(u) { return Math.max(8, u * 2); }
   function edgeY(x, u) {
     if (playback()) return barH(u) + 4; // under the replay's black bar
-    var half = is4(G.mode) ? 38 * u : 22 * u + (G.mode === 'tutorial' ? 0 : Math.max(sideW[0], sideW[1]) + 2 * u); // (the scoreboard, with the names)
+    var half = is4(G.mode) ? 38 * u : 22 * u + (G.mode === 'tutorial' || G.mode === 'training' ? 0 : Math.max(sideW[0], sideW[1]) + 2 * u); // (the scoreboard, with the names)
     return Math.abs(x - view.cw / 2) < half ? hudTop(u) + 11 * u + 7 * u : 3;
   }
   // over each player a small name (everybody wears his own colour, so the name is all that is needed), with a small
@@ -4686,7 +5008,7 @@
       var p = w.players[i];
       if (!p.active || (G.skinFx && G.skinFx.pl[i] === 'gone')) continue; // (v4.7: burst into pieces - no name over nobody)
       var L = G.looks && G.looks.p[i], col = L ? L.mark : teamCol(p.team);
-      var name = G.mode === 'tutorial' || !L ? '' : (L.name !== undefined ? L.name : L.label); // (highlights of older versions: the 4-player labels)
+      var name = G.mode === 'tutorial' || G.mode === 'training' || !L ? '' : (L.name !== undefined ? L.name : L.label); // (highlights of older versions: the 4-player labels)
       var top = 1e9, low = -1e9;
       for (var j = 0; j < E.NS; j++) { top = Math.min(top, p.sy[j] - p.rad[j]); low = Math.max(low, p.sy[j] + p.rad[j]); }
       var sx = v.ox + p.x * v.s, sy = v.oy + top * v.s;
@@ -4735,7 +5057,7 @@
   var REDROP_WARN = 3;
   function redrops() {
     var w = G.world, out = [];
-    if (!w || G.demo || G.mode === 'tutorial' || G.state !== 'play') return out;
+    if (!w || G.demo || G.mode === 'tutorial' || G.mode === 'training' || G.state !== 'play') return out;
     for (var i = 0; i < w.balls.length; i++) {
       var b = w.balls[i], left = Infinity;
       // a ball just flying over a goal for a moment is no warning (v4.6: basketball too again - no more inbounds)
@@ -4788,23 +5110,26 @@
     if (G.state === 'replay') { drawReplayHUD(c, u, cx); drawPlayerMarks(c, u, w); drawBallArrows(c, u, A, w); return; }
     if (G.state === 'highlight') { drawHighlightHUD(c, u, cx); drawPlayerMarks(c, u, w); drawBallArrows(c, u, A, w); return; }
     // scoreboard
-    if (G.mode === 'tutorial') {
-      // the coach box takes the place of the scoreboard
+    if (G.mode === 'tutorial' || G.mode === 'training') {
+      // the coach / training bar takes the place of the scoreboard
     } else if (is4(G.mode)) {
-      var pw = 15 * u, gap = 1.5 * u;
+      var maxS4 = Math.max(G.score[0], G.score[1], G.score[2], G.score[3]);
+      var pw = (maxS4 >= 1000 ? 21 : maxS4 >= 100 ? 18 : 15) * u, gap = 1.5 * u;
       for (i = 0; i < 4; i++) {
         var px = i < 2 ? cx - 4 * u - (2 - i) * pw - (1 - i) * gap : cx + 4 * u + (i - 2) * (pw + gap);
         scorePill(c, px, top, pw, bh, u, slotColor(i), G.score[i], 'P' + (i + 1));
       }
     } else {
-      scorePill(c, cx - 18 * u, top, 15 * u, bh, u, teamCol(0), G.score[0]);
-      scorePill(c, cx + 3 * u, top, 15 * u, bh, u, teamCol(1), G.score[1]);
+      var maxS2 = Math.max(G.score[0], G.score[1]);
+      var pw2 = (maxS2 >= 1000 ? 23 : maxS2 >= 100 ? 19 : 15) * u;
+      scorePill(c, cx - 3 * u - pw2, top, pw2, bh, u, teamCol(0), G.score[0]);
+      scorePill(c, cx + 3 * u, top, pw2, bh, u, teamCol(1), G.score[1]);
       // who plays: the names beside the scores (a bot by its level)
-      var names = sideNames(), room = cx - 26 * u;
-      sideW[0] = barText(c, names[0], cx - 19.5 * u, top + bh / 2, 3.8 * u, '#ffffff', 'right', room);
-      sideW[1] = barText(c, names[1], cx + 19.5 * u, top + bh / 2, 3.8 * u, '#ffffff', 'left', room);
+      var names = sideNames(), room = cx - (11 * u + pw2);
+      sideW[0] = barText(c, names[0], cx - (4.5 * u + pw2), top + bh / 2, 3.8 * u, '#ffffff', 'right', room);
+      sideW[1] = barText(c, names[1], cx + (4.5 * u + pw2), top + bh / 2, 3.8 * u, '#ffffff', 'left', room);
     }
-    if (G.mode !== 'tutorial') {
+    if (G.mode !== 'tutorial' && G.mode !== 'training') {
       D.textOutlined(c, A.map.icon, cx, top + bh / 2, 5 * u, '#ffffff', 'rgba(0,0,0,0)');
       var info = G.target ? 'Chạm ' + G.target : (G.golden ? '⭐ BÀN VÀNG' : '⏱ ' + fmtClock(G.clock));
       var wxIcons = '';
@@ -4837,7 +5162,7 @@
     } else {
       var r = Math.max(34, 12.5 * u);
       var me = G.mode === 'bot' ? G.me : 0, mx = me ? v.cw - r * 0.82 : r * 0.82; // (the player's button on his side)
-      if (!(G.mode === '2p' && G.bots[me])) drawButton(c, teamCol(me), G.mode === 'tutorial' ? '●' : String(G.score[me]), mx, v.ch - r * 0.82, r, G.pressed[me * 2], me ? -1 : 1, -1);
+      if (!(G.mode === '2p' && G.bots[me])) drawButton(c, teamCol(me), G.mode === 'tutorial' || G.mode === 'training' ? '●' : String(G.score[me]), mx, v.ch - r * 0.82, r, G.pressed[me * 2], me ? -1 : 1, -1);
       if (G.mode === '2p' && !G.bots[1]) drawButton(c, teamCol(1), String(G.score[1]), v.cw - r * 0.82, v.ch - r * 0.82, r, G.pressed[2], -1, -1);
     }
     c.globalAlpha = 1;
@@ -4876,7 +5201,7 @@
     drawRedropWarning(c, u, cx);
     if (G.noteT > 0 && G.note && G.state !== 'intro') {
       var s3 = easeBack(Math.min(1, (1.4 - G.noteT) / 0.3));
-      c.save(); c.translate(cx, v.ch * (G.state === 'scored' || G.mode === 'tutorial' ? 0.62 : 0.3)); c.scale(Math.max(0, s3), Math.max(0, s3));
+      c.save(); c.translate(cx, v.ch * (G.state === 'scored' || G.mode === 'tutorial' || G.mode === 'training' ? 0.62 : 0.3)); c.scale(Math.max(0, s3), Math.max(0, s3));
       D.textOutlined(c, G.note, 0, 0, 7 * u, '#ffd23f', INK);
       c.restore();
     }
@@ -4935,7 +5260,7 @@
     if (G.shake > 0) { shx = (Math.random() - 0.5) * 16 * G.shake; shy = (Math.random() - 0.5) * 10 * G.shake; }
     c.setTransform(v.dpr * v.s, 0, 0, v.dpr * v.s, v.dpr * (v.ox + shx), v.dpr * (v.oy + shy));
     var x0 = -v.ox / v.s - 30, x1 = (v.cw - v.ox) / v.s + 30, bottom = (v.ch - v.oy) / v.s + 30;
-    D.background(c, m, x0, x1, bottom, clock, G.excite);
+    D.background(c, m, x0, x1, bottom, clock, G.excite, G.crowdMood);
     if (w && G.skinFx) skinFxBack(c, x0, x1, w);
     if (isDark()) { var top = -v.oy / v.s - 30; c.fillStyle = 'rgba(6, 12, 32, 0.38)'; c.fillRect(x0, top, x1 - x0, bottom - top); }
     // (v4.6) rain: live from the world, in a replay or highlight from its frames
@@ -5000,7 +5325,7 @@
   requestAnimationFrame(frame);
   window.__game = G;
   // for the automated tests: step the game without waiting for the screen
-  window.__api = { startMatch: startMatch, startTutorial: startTutorial, toMenu: toMenu, endMatch: endMatch, onScore: onScore,
+  window.__api = { startMatch: startMatch, startTutorial: startTutorial, startTraining: startTraining, toMenu: toMenu, endMatch: endMatch, onScore: onScore,
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
     render: function (dt) { render(dt); }, // (for the tests: one picture, at once)
     derbyTop: function (d, side) { return derbyTop(d, side); }, // (for the tests: a derby's top 5 wins of one player)
