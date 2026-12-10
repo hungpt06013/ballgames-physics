@@ -492,7 +492,7 @@
       id: id, team: team, role: role, f: team === 0 ? 1 : -1, active: true,
       x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1, arm: false,
       phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, upHop: false, air: false, slide: 0,
-      idleT: 0, crouch: 0, leanOnce: null,
+      idleT: 0, crouch: 0, leanOnce: null, tireT: null,
       holdT: 0, blk: 0,
       sc: 1, baseSc: 1, invM: 0, invI: 0, rad: new Float64Array(NS),
       sx: new Float64Array(NS), sy: new Float64Array(NS),
@@ -573,7 +573,7 @@
       p.vx = p.vy = 0; p.a = 0; p.w = 0;
       p.leg = p.arm ? ARM_REST : LEG_REST; p.legW = 0; p.prev = p.press = false;
       p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
-      p.idleT = 0; p.crouch = 0; p.leanOnce = null;
+      p.idleT = 0; p.crouch = 0; p.leanOnce = null; p.tireT = null;
       p.holdT = 0;
       p.phase = (p.role === 0 ? 0 : 1.9) + sway[p.role] + (p.team === 0 ? 0 : Math.PI);
       if (!p.active) { p.x = -2000 - i * 300; p.y = GROUND - COM_H; }
@@ -733,8 +733,10 @@
 
   // (v4.6) tiring standing still: how long the button has been up, how far down he is (0-1 of CROUCH_D)
   function idleTire(p, press, dt) {
+    if (p.tireT !== null && p.tireT < 0) { p.idleT = 0; p.crouch = 0; return; }
+    var wait = (p.tireT !== null && p.tireT >= 0) ? p.tireT : IDLE_T;
     p.idleT = press ? 0 : p.idleT + dt;
-    var k = Math.max(0, Math.min(1, (p.idleT - IDLE_T) / IDLE_SINK));
+    var k = Math.max(0, Math.min(1, (p.idleT - wait) / IDLE_SINK));
     p.crouch = k * k * (3 - 2 * k); // (a press: 0 at once)
   }
   // press: the button is down
@@ -1618,7 +1620,7 @@
     d.x = s.x; d.y = s.y; d.vx = s.vx; d.vy = s.vy; d.a = s.a; d.w = s.w;
     d.leg = s.leg; d.legW = s.legW; d.phase = s.phase; d.prev = s.prev; d.press = s.press;
     d.gT = s.gT; d.cT = s.cT; d.jumpCd = s.jumpCd; d.jumpT = s.jumpT; d.jumpKeep = s.jumpKeep; d.popT = s.popT; d.downT = s.downT; d.riseT = s.riseT; d.upHop = s.upHop; d.air = s.air; d.slide = s.slide;
-    d.holdT = s.holdT; d.idleT = s.idleT; d.crouch = s.crouch; d.leanOnce = s.leanOnce;
+    d.holdT = s.holdT; d.idleT = s.idleT; d.crouch = s.crouch; d.leanOnce = s.leanOnce; d.tireT = s.tireT;
     d.active = s.active; d.role = s.role; d.baseSc = s.baseSc;
     if (d.sc !== s.sc || d.arm !== s.arm) { d.arm = s.arm; setScale(d, s.sc); }
   }

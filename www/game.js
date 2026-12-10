@@ -1984,7 +1984,7 @@
     ballXMin: 850, ballXMax: 1300, ballYMin: 140, ballYMax: 460,
     ballSpdMin: 850, ballSpdMax: 1250, ballAngMin: 5, ballAngMax: 30,
     ballX: 1100, ballY: 380, ballSpd: 950, ballAng: 15,
-    leanDir: 1, leanDeg: 15,
+    leanDir: 1, leanDeg: 15, crouchOn: false, crouchT: 3.0,
     oppCnt: 0, oppBot: false, oppX: 1325, oppX2: 1050, oppSc: 1.0,
     cfgHidden: false, graphHidden: false
   };
@@ -2012,6 +2012,8 @@
     c.ballAng = clampVal(c.ballAng === undefined ? 15 : +c.ballAng, -45, 60);
     c.leanDir = c.leanDir === -1 ? -1 : 1;
     c.leanDeg = clampVal(c.leanDeg === undefined ? 15 : +c.leanDeg, 0, 45);
+    c.crouchOn = !!c.crouchOn;
+    c.crouchT = Math.round(clampVal(c.crouchT === undefined ? 3.0 : +c.crouchT, 0, 15) * 2) / 2;
     c.oppCnt = c.oppCnt === 1 || c.oppCnt === 2 ? c.oppCnt : 0;
     c.oppBot = !!c.oppBot;
     c.oppX = clampVal(+c.oppX || 1325, 750, 1450);
@@ -2080,7 +2082,7 @@
     p.active = true; p.x = x; p.y = GROUND - COM_H * p.sc; p.vx = 0; p.vy = 0; p.a = 0; p.w = 0; p.f = f;
     p.leg = p.arm ? E.ARM_REST : E.LEG_REST; p.legW = 0; p.prev = p.press = false;
     p.gT = p.cT = 0; p.jumpCd = 0; p.jumpT = 0; p.jumpKeep = 0; p.popT = 0; p.downT = 0; p.riseT = 0; p.upHop = false; p.air = false; p.slide = 0;
-    p.idleT = 0; p.crouch = 0; p.holdT = 0; p.leanOnce = null;
+    p.idleT = 0; p.crouch = 0; p.holdT = 0; p.leanOnce = null; p.tireT = null;
     E.shapes(p);
   }
   function hidePlayerTrain(p, i) {
@@ -2107,6 +2109,7 @@
         E.shapes(p3);
       }
     } else hidePlayerTrain(p3, 3);
+    p2.tireT = p3.tireT = tr.crouchOn ? tr.crouchT : -1;
     syncTrainBot();
   }
   function setupTrainRep(w) {
@@ -2118,9 +2121,9 @@
     p.phase = (tr.leanDir < 0 ? Math.PI : 0) - w.time * 2.1;
     p.leanOnce = { t0: w.time, dir: tr.leanDir, amp: (tr.leanDeg / 1.42) * Math.PI / 180 };
     hidePlayerTrain(w.players[1], 1);
-    if (tr.oppCnt >= 1) { resetPlayerTrain(w.players[2], tr.oppX, -1, tr.oppSc); w.players[2].phase = Math.PI - w.time * 2.1; }
+    if (tr.oppCnt >= 1) { resetPlayerTrain(w.players[2], tr.oppX, -1, tr.oppSc); w.players[2].phase = Math.PI - w.time * 2.1; w.players[2].tireT = tr.crouchOn ? tr.crouchT : -1; }
     else hidePlayerTrain(w.players[2], 2);
-    if (tr.oppCnt >= 2) { resetPlayerTrain(w.players[3], tr.oppX2, -1, tr.oppSc); w.players[3].phase = -w.time * 2.1; }
+    if (tr.oppCnt >= 2) { resetPlayerTrain(w.players[3], tr.oppX2, -1, tr.oppSc); w.players[3].phase = -w.time * 2.1; w.players[3].tireT = tr.crouchOn ? tr.crouchT : -1; }
     else hidePlayerTrain(w.players[3], 3);
     syncTrainBot();
     if (G.bot) G.bot.reset();
@@ -2258,6 +2261,12 @@
     $('tsAng').value = tr.ballAng; $('tsAngv').textContent = tr.ballAng + '°';
     Array.prototype.forEach.call($('tsLeanDir').children, function (b) { b.classList.toggle('on', +b.dataset.ld === tr.leanDir); });
     $('tsLeanDeg').value = tr.leanDeg; $('tsLeanDegv').textContent = tr.leanDeg + '°';
+    var cb = $('tsCrouchOn');
+    cb.classList.toggle('on', tr.crouchOn);
+    cb.textContent = tr.crouchOn ? '🪑 Có ngồi' : '🪑 Không ngồi';
+    cb.classList.toggle('hidden', tr.oppCnt === 0);
+    $('tsCrouchTRow').classList.toggle('hidden', tr.oppCnt === 0 || !tr.crouchOn);
+    $('tsCrouchT').value = tr.crouchT; $('tsCrouchTv').textContent = tr.crouchT.toFixed(1) + 's';
     Array.prototype.forEach.call($('tsOppCnt').children, function (b) { b.classList.toggle('on', +b.dataset.oc === tr.oppCnt); });
     var botBtn = $('tsOppBot');
     botBtn.classList.toggle('on', tr.oppBot);
@@ -2309,6 +2318,13 @@
     if (G.world) setupTrainRep(G.world);
     updateTrainHud();
   });
+  $('tsCrouchOn').addEventListener('click', function () {
+    Snd.init(); Snd.click(); this.blur();
+    if (!G.train) return;
+    G.train.crouchOn = !G.train.crouchOn;
+    if (G.world) G.world.players[2].tireT = G.world.players[3].tireT = G.train.crouchOn ? G.train.crouchT : -1;
+    saveTrainCfg(); updateTrainHud();
+  });
   $('tsOppCnt').addEventListener('click', function (e) {
     var b = e.target.closest('[data-oc]'); if (!b || !G.train) return;
     Snd.init(); Snd.click(); b.blur();
@@ -2347,6 +2363,7 @@
     ['tsSpd', 'ballSpd', 'tsSpdv', '', 'randSpd'],
     ['tsAng', 'ballAng', 'tsAngv', '°', 'randAng'],
     ['tsLeanDeg', 'leanDeg', 'tsLeanDegv', '°', null],
+    ['tsCrouchT', 'crouchT', 'tsCrouchTv', 's', null],
     ['tsOppX', 'oppX', 'tsOppXv', '', null],
     ['tsOppX2', 'oppX2', 'tsOppX2v', '', null],
     ['tsOppSc', 'oppSc', 'tsOppScv', 'x', null]
@@ -2358,7 +2375,7 @@
       if (cfg[1] === 'oppSc') val = Math.round(val * 10) / 10;
       G.train[cfg[1]] = val;
       if (cfg[4]) G.train[cfg[4]] = false;
-      if (cfg[1] === 'oppX' || cfg[1] === 'oppX2' || cfg[1] === 'oppSc') applyTrainOpponents(G.world);
+      if (cfg[1] === 'oppX' || cfg[1] === 'oppX2' || cfg[1] === 'oppSc' || cfg[1] === 'crouchT') applyTrainOpponents(G.world);
       saveTrainCfg(); updateTrainHud();
     });
     el.addEventListener('change', function () { el.blur(); });

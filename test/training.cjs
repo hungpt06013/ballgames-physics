@@ -20,7 +20,7 @@ var trainBlock = html.slice(html.indexOf('id="training"'), html.indexOf('id="vot
 assert(trainBlock.indexOf('stickyBar') > 0, 'Training overlay must have stickyBar');
 ['trainHud', 'trainHeader', 'trainRetry', 'trainCfgTog', 'trainGraphTog', 'trainHelp', 'trainSaveBar', 'tsRandPos', 'tsRandSpd', 'tsRandAng',
   'tsBallXMin', 'tsBallXMax', 'tsBallYMin', 'tsBallYMax', 'tsSpdMin', 'tsSpdMax', 'tsAngMin', 'tsAngMax',
-  'tsBallX', 'tsBallY', 'tsSpd', 'tsAng', 'tsLeanDir', 'tsLeanDeg',
+  'tsBallX', 'tsBallY', 'tsSpd', 'tsAng', 'tsLeanDir', 'tsLeanDeg', 'tsCrouchOn', 'tsCrouchT',
   'tsOppCnt', 'tsOppBot', 'tsOppX', 'tsOppX2', 'tsOppSc'].forEach(function (id) {
   assert(html.indexOf('id="' + id + '"') > 0, 'Missing element #' + id);
 });
@@ -263,6 +263,15 @@ assert.strictEqual(G.world.players[2].x, 1350);
 assert.strictEqual(G.world.players[3].x, 980);
 assert(Math.abs(G.world.players[2].sc - 1.4) < 1e-6);
 assert(Math.abs(G.world.players[3].sc - 1.4) < 1e-6);
+
+// Opponent crouch toggle & delay
+assert.strictEqual(G.train.crouchOn, false, 'Crouch off by default');
+els.tsCrouchOn.dispatchEvent({ type: 'click' });
+assert.strictEqual(G.train.crouchOn, true, 'Crouch toggled on');
+G.train.crouchT = 0.5;
+els.trainRetry.dispatchEvent({ type: 'click' });
+api.step(1 / 60, 90);
+assert(G.world.players[2].crouch > 0.2, 'Opponent should crouch after crouchT, got ' + G.world.players[2].crouch);
 
 // Deterministic initial lean across consecutive resets (never random)
 var bLeft = makeEl(); bLeft.dataset.ld = '-1';
