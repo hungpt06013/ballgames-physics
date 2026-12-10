@@ -1618,8 +1618,10 @@
         // lying: if the righting torque lifts the player off the ground, keep steering upright
         if (Math.abs(p.a) > 1.2) p.riseT = RISE_TIME;
         if (p.downT > GETUP_DELAY && !(p.jumpT > 0)) { // (not with a jump of his on its way: that gets him up)
-          // lying (even upside down): hop up, spinning just enough to come down on the feet
-          p.vy = -P.jump * 0.6; p.vx *= 0.3;
+          // lying (even upside down): hop up toward the fallen feet's x, spinning just enough to come down on the feet
+          p.vy = -P.jump * 0.6;
+          var hopT = Math.max(0.25, (1.2 * P.jump) / Math.max(100, P.g));
+          p.vx = Math.max(-280, Math.min(280, (p.sx[0] - p.x) / hopT));
           p.w = Math.max(-12, Math.min(12, err * 5));
           p.downT = 0; p.cT = p.gT = 1; p.riseT = RISE_TIME; p.upHop = true;
         }
@@ -3805,7 +3807,6 @@
   // (balls, t: the balls and the world time - the nets of the hoops move with the ball)
   function structures(c, A, layer, colorOf, balls, t) {
     if (A.noGoal) return;
-    switch (A.type) {
     switch (A.type) {
       case 'goal': if (layer === 'back') { drawGoal(c, A, 0, colorOf(0)); drawGoal(c, A, 1, colorOf(1)); } break;
       case 'hoop': drawHoop(c, A, 0, layer, colorOf(0), balls, t); drawHoop(c, A, 1, layer, colorOf(1), balls, t); break;

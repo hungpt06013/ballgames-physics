@@ -325,7 +325,6 @@
   function structures(c, A, layer, colorOf, balls, t) {
     if (A.noGoal) return;
     switch (A.type) {
-    switch (A.type) {
       case 'goal': if (layer === 'back') { drawGoal(c, A, 0, colorOf(0)); drawGoal(c, A, 1, colorOf(1)); } break;
       case 'hoop': drawHoop(c, A, 0, layer, colorOf(0), balls, t); drawHoop(c, A, 1, layer, colorOf(1), balls, t); break;
       case 'posts': if (layer === 'back') { drawPosts(c, A, 0, colorOf(0)); drawPosts(c, A, 1, colorOf(1)); } break;
