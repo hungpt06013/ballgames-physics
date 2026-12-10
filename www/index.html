@@ -228,8 +228,7 @@
   #coach small { display: block; font-weight: 700; font-size: calc(3 * var(--u)); color: var(--muted); margin-top: calc(0.6 * var(--u)); }
 
   /* Sân tập (Training Ground) */
-  .trainGrid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(1.6 * var(--u)); margin-top: calc(1.4 * var(--u)); }
-  @media (max-width: 640px) { .trainGrid { grid-template-columns: 1fr; } }
+  .trainGrid { display: grid; grid-template-columns: 1fr; gap: calc(1.6 * var(--u)); margin-top: calc(1.4 * var(--u)); }
   .trainCard {
     background: var(--soft); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u));
     padding: calc(1.8 * var(--u)) calc(2 * var(--u)); display: flex; flex-direction: column; gap: calc(1 * var(--u));
@@ -260,19 +259,21 @@
     padding: calc(0.8 * var(--u)) calc(2.4 * var(--u)); font-weight: 800; font-size: calc(3.2 * var(--u));
     text-align: center; max-width: 88vw; pointer-events: none; box-shadow: 0 calc(0.5 * var(--u)) 0 var(--ink);
   }
-  #trainFreeBar {
+  #trainSaveBar {
     position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
     background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(3 * var(--u));
     padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); box-shadow: 0 calc(0.7 * var(--u)) 0 var(--ink);
-    pointer-events: auto; display: flex; flex-direction: column; gap: calc(0.8 * var(--u)); width: min(56vw, calc(66 * var(--u)));
+    pointer-events: auto; display: flex; flex-direction: column; gap: calc(0.7 * var(--u));
+    width: min(62vw, calc(74 * var(--u))); max-height: 68vh; overflow-y: auto;
   }
-  .tfRow { display: flex; align-items: center; gap: calc(1 * var(--u)); font-weight: 800; font-size: calc(2.9 * var(--u)); }
-  .tfRow span { min-width: calc(15 * var(--u)); white-space: nowrap; }
-  .tfRow input[type=range] { flex: 1; accent-color: var(--green-d); }
-  .tfRow b { min-width: calc(9 * var(--u)); text-align: right; }
-  .tfActions { display: flex; gap: calc(1 * var(--u)); align-items: center; flex-wrap: wrap; }
-  .tfActions .btn { flex: 1; font-size: calc(3.3 * var(--u)); padding: calc(0.9 * var(--u)) calc(1.6 * var(--u)); }
-  .tfActions .chip { font-size: calc(3 * var(--u)); padding: calc(0.8 * var(--u)) calc(1.4 * var(--u)); }
+  .tsSec { font-weight: 900; font-size: calc(2.9 * var(--u)); color: var(--muted); margin-top: calc(0.3 * var(--u)); }
+  .tsRow { display: flex; align-items: center; gap: calc(1 * var(--u)); font-weight: 800; font-size: calc(2.8 * var(--u)); }
+  .tsRow.dim { opacity: 0.45; }
+  .tsRow span { min-width: calc(18 * var(--u)); white-space: nowrap; }
+  .tsRow input[type=range] { flex: 1; accent-color: var(--green-d); }
+  .tsRow b { min-width: calc(10 * var(--u)); text-align: right; }
+  .tsTogs { display: flex; gap: calc(0.8 * var(--u)); flex-wrap: wrap; align-items: center; }
+  .tsTogs .chip, .tsTogs .seg button { font-size: calc(2.7 * var(--u)); padding: calc(0.5 * var(--u)) calc(1.2 * var(--u)); }
 
 
   /* dialogs, messages */
@@ -484,18 +485,34 @@
   <div id="trainTop">
     <span class="trainPill" id="trainStat"></span>
     <span class="trainPill" id="trainBestPill"></span>
-    <div id="trainSubSeg" class="seg hidden"></div>
+    <button class="chip on" id="trainCfgTog">⚙️ Ẩn cài đặt</button>
     <button class="btn green" id="trainRetry">↺ Thử lại nhanh</button>
   </div>
   <div id="trainTip"></div>
-  <div id="trainFreeBar" class="hidden">
-    <div class="tfActions">
-      <button class="btn green" id="trainCallBall">⚽ Gọi bóng</button>
-      <button class="chip on" id="trainGoalTog">🥅 Khung: Bật</button>
+  <div id="trainSaveBar">
+    <div class="tsSec">⚽ Bóng bắn tới</div>
+    <div class="tsTogs">
+      <button class="chip on" id="tsRandPos">🎲 Random vị trí</button>
+      <button class="chip on" id="tsRandSpd">🎲 Random lực</button>
+      <button class="chip on" id="tsRandAng">🎲 Random góc</button>
     </div>
-    <div class="tfRow"><span>Độ cao</span><input type="range" id="tfH" min="60" max="600" step="10" value="260"><b id="tfHv">260</b></div>
-    <div class="tfRow"><span>Góc bắn</span><input type="range" id="tfAng" min="-45" max="75" step="5" value="25"><b id="tfAngv">25°</b></div>
-    <div class="tfRow"><span>Tốc độ</span><input type="range" id="tfSpd" min="200" max="1400" step="25" value="700"><b id="tfSpdv">700</b></div>
+    <div class="tsRow" id="tsBallXRow"><span>Vị trí X</span><input type="range" id="tsBallX" min="400" max="1450" step="20" value="1100"><b id="tsBallXv">1100</b></div>
+    <div class="tsRow" id="tsBallYRow"><span>Độ cao Y</span><input type="range" id="tsBallY" min="60" max="650" step="20" value="380"><b id="tsBallYv">380</b></div>
+    <div class="tsRow" id="tsSpdRow"><span>Lực bắn</span><input type="range" id="tsSpd" min="300" max="1500" step="25" value="950"><b id="tsSpdv">950</b></div>
+    <div class="tsRow" id="tsAngRow"><span>Góc bắn</span><input type="range" id="tsAng" min="-45" max="60" step="5" value="15"><b id="tsAngv">15°</b></div>
+    <div class="tsSec">🧍 Nghiêng đầu ván</div>
+    <div class="tsTogs">
+      <div class="seg" id="tsLeanDir"><button data-ld="-1">⬅️ Trái</button><button data-ld="1" class="on">Phải ➡️</button></div>
+    </div>
+    <div class="tsRow"><span>Độ nghiêng đầu</span><input type="range" id="tsLeanDeg" min="0" max="45" step="1" value="15"><b id="tsLeanDegv">15°</b></div>
+    <div class="tsSec">🛡️ Bên kia</div>
+    <div class="tsTogs">
+      <div class="seg" id="tsOppCnt"><button data-oc="0" class="on">0 người</button><button data-oc="1">1 người</button><button data-oc="2">2 người</button></div>
+      <button class="chip" id="tsOppBot">🧍 Đứng yên</button>
+    </div>
+    <div class="tsRow" id="tsOppXRow"><span id="tsOppXLbl">Vị trí</span><input type="range" id="tsOppX" min="750" max="1450" step="25" value="1325"><b id="tsOppXv">1325</b></div>
+    <div class="tsRow" id="tsOppX2Row"><span>Vị trí 2</span><input type="range" id="tsOppX2" min="750" max="1450" step="25" value="1050"><b id="tsOppX2v">1050</b></div>
+    <div class="tsRow" id="tsOppScRow"><span>Kích cỡ</span><input type="range" id="tsOppSc" min="0.6" max="1.6" step="0.1" value="1.0"><b id="tsOppScv">1.0x</b></div>
   </div>
 </div>
 
@@ -782,8 +799,8 @@
 
 <div id="training" class="overlay dim hidden">
   <div class="panel wide">
-    <h2>🏋 Sân tập kỹ năng</h2>
-    <p class="hint center">Luyện phản xạ và kỹ thuật tự do · Không lưu vào Lịch sử, không tính rating hay chuỗi thắng/thua.</p>
+    <h2>🏋 Sân tập cứu thua</h2>
+    <p class="hint center">Luyện cứu thua trên vạch vôi và phản công ghi bàn · Không lưu vào Lịch sử, không tính rating hay chuỗi thắng/thua.</p>
     <div class="trainGrid" id="trainList"></div>
     <div class="tools stickyBar"><button class="btn" data-act="back">← Quay lại</button></div>
   </div>

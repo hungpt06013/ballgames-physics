@@ -22,7 +22,7 @@ Tài liệu quy chuẩn vận hành tự động dành cho AI khi làm việc v�
 - **Đồng bộ hóa 100%:** Vật lý trong `engine.js` phải cho ra kết quả chính xác đến từng pixel khi có cùng chuỗi nút bấm đầu vào và cùng trạng thái ban đầu (`w`), đảm bảo sự chính xác tuyệt đối cho:
   1. Đồng bộ mạng P2P rollback (`net.js`, `online.js`).
   2. Hệ thống ghi hình và phát lại Replay / Highlight (`game.js`, `highlights.js`).
-- **Nâng phiên bản khi thay đổi logic mạng:** Nếu chỉnh sửa thông số vật lý, trạng thái `w`, hoặc cấu trúc dữ liệu mạng trong `engine.js`, phải cập nhật cờ mã hóa trong `net.js`, tăng `VERSION` (mạng) và chạy `node test/netsync.cjs` để đảm bảo `replayMatches` đạt 0 sai khác từng bit (`bad === 0`).
+- **Nâng phiên bản khi thay đổi logic mạng:** Nếu chỉnh sửa thông số vật lý, trạng thái `w`, hoặc cấu trúc dữ liệu mạng trong `engine.js`, phải cập nhật cờ mã hóa trong `net.js`, tăng `VERSION` (mạng) và chạy `node test/netsync.cjs` để đảm bảo `replayMatches` đạt 0 sai khác từng bit (`bad === 0`). Riêng cơ chế nghiêng đầu ván một lần (`p.leanOnce`) chỉ dùng trong **Sân tập**, luôn bằng `null` ở trận thường và online nên không làm thay đổi determinism mạng.
 
 ### B. Hiệu năng cho môn tự tạo (Custom Maps)
 - **Kiểm tra va chạm cục bộ:** Giữ nguyên cơ chế giới hạn vùng lân cận (AABB `boxSeg(s)` và lọc `reach` / `nearK`) khi xét va chạm giữa cầu thủ/bóng với đồ vật.
@@ -48,7 +48,7 @@ Mọi chỉnh sửa code bắt buộc phải đi qua quy trình kiểm thử ngh
    - **Vật lý cốt lõi & Quy tắc va chạm:** `sanity.cjs`, `goalfit.cjs`, `jumpalways.cjs`, `fallflip.cjs`, `contacts.cjs`, `stuck.cjs`, `ice.cjs`, `net.cjs`, `timing.cjs`.
    - **Mạng P2P & Online:** `netsync.cjs` (kiểm tra determinism mạng), `online.cjs`.
    - **Highlight, Replay, Thống kê & MP4:** `stats.cjs`, `slowmo.cjs`, `mp4mux.cjs`; chỉ chạy `sweep.cjs` hoặc `misssweep.cjs` khi can thiệp sâu vào va chạm khung thành / cứu thua / xà ngang.
-   - **UI & Regression theo phiên bản:** `v43.cjs` đến `v47.cjs` (ví dụ: `v44.cjs` cho bóng rổ, `v45.cjs` cho bóng chuyền & đồ vật, `v46.cjs` cho nhặt bóng & mỏi, `v47.cjs` cho skin bóng).
+   - **UI & Regression theo phiên bản:** `training.cjs` (Sân tập cứu thua), `v43.cjs` đến `v47.cjs` (ví dụ: `v44.cjs` cho bóng rổ, `v45.cjs` cho bóng chuyền & đồ vật, `v46.cjs` cho nhặt bóng & mỏi, `v47.cjs` cho skin bóng).
 3. **Vòng lặp Tự sửa lỗi (Self-healing):**
    - Nếu có bất kỳ bài test nào báo **FAIL**, có lỗi `NaN` hoặc sai khác determinism: tự động đọc log lỗi, chẩn đoán nguyên nhân, sửa lại mã nguồn trong `www/` và tiến hành chạy lại test.
    - Lặp lại quy trình cho đến khi **PASS 100%** toàn bộ các bài test liên quan.
@@ -64,7 +64,7 @@ Chạy script Python gộp các file script trong `www/` thành bản HTML đơn
 ```powershell
 uv run python build_html.py dist/BallgamesPhysics.html
 ```
-Xác nhận file `dist/BallgamesPhysics.html` được ghi thành công.
+Xác nhận file `dist/BallgamesPhysics.html` được ghi thành công và đồng bộ sang `docs/index.html` cho GitHub Pages.
 
 ### B. Cơ chế đồng bộ mã nguồn sang Mobile Android
 - Thư mục nguồn chính của dự án là `www/`.
@@ -82,7 +82,7 @@ Khi được yêu cầu phát hành phiên bản mới hoặc tăng version dự
 2. Cập nhật thông tin phiên bản trong `README.md` và `CHI_TIET.md`.
 3. Cập nhật `VERSION_CODE` và `VERSION_NAME` trong `android/version.env`.
    - `VERSION_CODE`: Số nguyên tăng dần (dùng cho Android Package Manager nhận diện bản cập nhật).
-   - `VERSION_NAME`: Chuỗi phiên bản (ví dụ: `4.7.0`).
+   - `VERSION_NAME`: Chuỗi phiên bản (ví dụ: `4.7.2`).
 4. Khi push code lên GitHub (nhánh `main`), workflow `.github/workflows/apk.yml` sẽ tự động kích hoạt, biên dịch APK thông qua `build_apk.sh`, ký bằng keystore và đăng tải bản APK chính thức lên GitHub Releases (`v<VERSION_NAME>`).
 
 ---
