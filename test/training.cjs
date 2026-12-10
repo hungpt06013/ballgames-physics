@@ -18,7 +18,8 @@ assert(html.indexOf('🏋<small>Sân tập</small>') > 0, 'Training button label
 assert(html.indexOf('id="training"') > 0, 'Training overlay exists');
 var trainBlock = html.slice(html.indexOf('id="training"'), html.indexOf('id="vote"'));
 assert(trainBlock.indexOf('stickyBar') > 0, 'Training overlay must have stickyBar');
-['trainHud', 'trainRetry', 'trainCfgTog', 'trainSaveBar', 'tsRandPos', 'tsRandSpd', 'tsRandAng',
+['trainHud', 'trainHeader', 'trainRetry', 'trainCfgTog', 'trainHelp', 'trainSaveBar', 'tsRandPos', 'tsRandSpd', 'tsRandAng',
+  'tsBallXMin', 'tsBallXMax', 'tsBallYMin', 'tsBallYMax', 'tsSpdMin', 'tsSpdMax', 'tsAngMin', 'tsAngMax',
   'tsBallX', 'tsBallY', 'tsSpd', 'tsAng', 'tsLeanDir', 'tsLeanDeg',
   'tsOppCnt', 'tsOppBot', 'tsOppX', 'tsOppX2', 'tsOppSc'].forEach(function (id) {
   assert(html.indexOf('id="' + id + '"') > 0, 'Missing element #' + id);
@@ -102,9 +103,11 @@ function makeEl(id) {
     getBoundingClientRect: function () { return { left: 0, top: 0, width: 800, height: 400 }; },
     getContext: function () {
       var noop = function () {};
-      return { save: noop, restore: noop, scale: noop, translate: noop, rotate: noop, beginPath: noop, closePath: noop,
-        moveTo: noop, lineTo: noop, arc: noop, fill: noop, stroke: noop, fillRect: noop, strokeRect: noop,
-        fillText: noop, strokeText: noop, setLineDash: noop, clearRect: noop, measureText: function () { return { width: 10 }; } };
+      return { save: noop, restore: noop, scale: noop, translate: noop, rotate: noop, setTransform: noop, beginPath: noop, closePath: noop,
+        moveTo: noop, lineTo: noop, arc: noop, ellipse: noop, fill: noop, stroke: noop, fillRect: noop, strokeRect: noop,
+        fillText: noop, strokeText: noop, setLineDash: noop, clearRect: noop,
+        createLinearGradient: function () { return { addColorStop: noop }; },
+        measureText: function () { return { width: 10 }; } };
     },
     blur: function () {},
     focus: function () {},
@@ -151,9 +154,9 @@ var ctx = {
   BGAudio: new Proxy({ musicOn: false, sfxOn: false, quiet: true, ownReady: { then: function () {} }, customMusicFor: function () { return ''; } }, {
     get: function (t, k) { return k in t ? t[k] : function () {}; }
   }),
-  BGDraw: { INK: '#1b2430', TAU: Math.PI * 2, FONT: 'sans-serif', skinnable: function () { return false; },
-    textOutlined: function () {}, emoji: function () {}, rrect: function () {}, circle: function () {},
-    powerIcons: function () { return ''; }, drawWorld: function () {}, drawCard: function () {} },
+  BGDraw: new Proxy({ INK: '#1b2430', TAU: Math.PI * 2, FONT: 'sans-serif', skinnable: function () { return false; } }, {
+    get: function (t, k) { return k in t ? t[k] : function () {}; }
+  }),
   BGHL: { RATE: 30, history: function () { return JSON.parse(storage.bgp_history || '[]'); },
     saveMatch: function (r) { var h = JSON.parse(storage.bgp_history || '[]'); h.push(r); storage.bgp_history = JSON.stringify(h); },
     clearAll: function () {}, get: function () { return null; } },
@@ -264,6 +267,41 @@ els.trainRetry.dispatchEvent({ type: 'click' });
 api.step(1 / 60, 45);
 var a2 = G.world.players[0].a;
 assert(Math.abs(a1 - a2) < 1e-9, 'Consecutive resets must lean identically (not random): ' + a1 + ' vs ' + a2);
+
+// Range random spawning stays within configured [min, max]
+G.train.randPos = true; G.train.randSpd = true; G.train.randAng = true;
+G.train.ballXMin = 900; G.train.ballXMax = 1000;
+G.train.ballYMin = 200; G.train.ballYMax = 300;
+G.train.ballSpdMin = 700; G.train.ballSpdMax = 800;
+G.train.ballAngMin = 10; G.train.ballAngMax = 20;
+for (var r = 0; r < 10; r++) {
+  els.trainRetry.dispatchEvent({ type: 'click' });
+  var b = G.world.ball, byH = E.GROUND - b.y;
+  assert(b.x >= 900 && b.x <= 1000, 'Random X out of range: ' + b.x);
+  assert(byH >= 200 && byH <= 300, 'Random Y out of range: ' + byH);
+  var spd = Math.hypot(b.vx, b.vy);
+  assert(spd >= 699 && spd <= 801, 'Random speed out of range: ' + spd);
+}
+
+// Render with graph overlay while settings open (must not throw)
+api.render(1 / 60);
+
+// Canvas dragging ball & opponent when settings open
+var bPos = G.world.ball;
+els.touch.dispatchEvent({ type: 'pointerdown', pointerId: 1, clientX: bPos.x * 0.8, clientY: bPos.y * 0.8, preventDefault: function () {} });
+els.touch.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 1000 * 0.8, clientY: (E.GROUND - 260) * 0.8, preventDefault: function () {} });
+els.touch.dispatchEvent({ type: 'pointerup', pointerId: 1 });
+assert.strictEqual(G.train.randPos, false, 'Dragging ball switches off randPos');
+assert.strictEqual(G.train.ballX, 1000, 'Dragging ball updates ballX');
+assert.strictEqual(G.train.ballY, 260, 'Dragging ball updates ballY');
+
+// Guided tour via #trainHelp & skip
+els.trainHelp.dispatchEvent({ type: 'click' });
+assert(!els.tour.classList.contains('hidden'), 'Tour opens on help click');
+els.tourNext.dispatchEvent({ type: 'click' });
+els.tourSkip.dispatchEvent({ type: 'click' });
+assert(els.tour.classList.contains('hidden'), 'Tour closes on skip');
+assert.strictEqual(ctx.BGMeta.D.trTour, 1, 'Tour completion saved to Meta.D.trTour');
 
 // Normal match still works cleanly
 api.toMenu();

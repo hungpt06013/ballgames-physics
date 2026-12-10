@@ -211,9 +211,10 @@
     return redirect((right ? 2 : 0) + (y < window.innerHeight / 2 ? 1 : 0));
   }
   var latch = [false, false, false, false];
-  function clearInput() { keys = {}; pointers = {}; for (var i = 0; i < 4; i++) { latch[i] = false; G.hold[i] = 0; } }
+  function clearInput() { keys = {}; pointers = {}; trainDrag = null; for (var i = 0; i < 4; i++) { latch[i] = false; G.hold[i] = 0; } }
   window.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
+    if (trTour) { if (e.code === 'Escape') closeTrainTour(); return; }
     if (dlg) { if (e.code === 'Escape' && dlg.cancel !== undefined) dlg.close(dlg.cancel); return; }
     if (G.state === 'highlight') {
       // ← previous clip, → / Space / Enter next clip (v4.3: other keys no longer skip)
@@ -234,16 +235,35 @@
   });
   window.addEventListener('keyup', function (e) { delete keys[e.code]; });
   window.addEventListener('blur', function () { keys = {}; pointers = {}; });
-  var touch = document.getElementById('touch');
+  var touch = document.getElementById('touch'), trainDrag = null;
   touch.addEventListener('pointerdown', function (e) {
     e.preventDefault(); Snd.init();
     if (G.state === 'replay') { skipReplay(); return; }
     if (G.state === 'highlight') return; // (v4.3: the ⏮ / ⏭ buttons go to another clip, a tap on the pitch does nothing)
+    if (G.mode === 'training' && G.train && !G.train.cfgHidden && G.world && G.state === 'play' && !trTour) {
+      var hit = trainPick(e.clientX, e.clientY);
+      if (hit) {
+        trainDrag = { kind: hit, pid: e.pointerId };
+        if (touch.setPointerCapture) try { touch.setPointerCapture(e.pointerId); } catch (err) {}
+        trainDragMove(e.clientX, e.clientY);
+        return;
+      }
+    }
     var slot = pointSlot(e.clientX, e.clientY);
     if (slot < 0) return;
     pointers[e.pointerId] = slot; latch[slot] = true;
   });
-  function release(e) { delete pointers[e.pointerId]; }
+  touch.addEventListener('pointermove', function (e) {
+    if (trainDrag && e.pointerId === trainDrag.pid) { e.preventDefault(); trainDragMove(e.clientX, e.clientY); }
+  });
+  function release(e) {
+    if (trainDrag && e.pointerId === trainDrag.pid) {
+      if (trainDrag.kind === 'ball' && G.world && G.train) launchTrainBall(G.world);
+      trainDrag = null;
+      return;
+    }
+    delete pointers[e.pointerId];
+  }
   touch.addEventListener('pointerup', release);
   touch.addEventListener('pointercancel', release);
   touch.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -1077,6 +1097,7 @@
     startRound(-1);
     G.fade = 1; G.fadeDir = -1;
     show(null);
+    if (!Meta.D.trTour) setTimeout(function () { if (G.mode === 'training' && G.state === 'play' && !trTour) startTrainTour(); }, 350);
   }
   // the ball of a round of a derby match: the two players' balls in turn, the left one's first
   function derbyBall(looks, round) { return looks.balls[(Math.max(1, round) - 1) % 2]; }
@@ -1283,6 +1304,7 @@
     tools.forEach(function (x) { var b = document.createElement('button'); b.className = 'btn'; b.textContent = x[0]; b.dataset.act = x[1]; t.appendChild(b); });
   }
   function pauseGame() {
+    if (trTour) closeTrainTour();
     if (netGuest()) { netAskLeave(); return; } // (a guest can't stop everybody's match: he can leave it)
     if (!inGame() || G.state === 'replay') return;
     G.prev = G.state; G.state = 'paused'; clearInput();
@@ -1906,6 +1928,7 @@
     setCoach();
     G.fade = 1; G.fadeDir = -1;
     show(null);
+    if (!Meta.D.trTour) setTimeout(function () { if (G.mode === 'training' && G.state === 'play' && !trTour) startTrainTour(); }, 350);
   }
   function setCoach() {
     var s = TUT[G.tut.step];
@@ -1958,6 +1981,8 @@
   ];
   var DEF_TRAIN_CFG = {
     randPos: true, randSpd: true, randAng: true,
+    ballXMin: 850, ballXMax: 1300, ballYMin: 140, ballYMax: 460,
+    ballSpdMin: 850, ballSpdMax: 1250, ballAngMin: 5, ballAngMax: 30,
     ballX: 1100, ballY: 380, ballSpd: 950, ballAng: 15,
     leanDir: 1, leanDeg: 15,
     oppCnt: 0, oppBot: false, oppX: 1325, oppX2: 1050, oppSc: 1.0,
@@ -1966,9 +1991,21 @@
   var trainBest = store('trainingBest') || {};
   function saveTrainBest() { store('trainingBest', trainBest); }
   function clampVal(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function normRange(a, b, lo, hi) {
+    a = clampVal(a, lo, hi); b = clampVal(b, lo, hi);
+    return a <= b ? [a, b] : [b, a];
+  }
   function loadTrainCfg() {
     var c = Object.assign({}, DEF_TRAIN_CFG, load('trainingCfg', {}));
     c.randPos = !!c.randPos; c.randSpd = !!c.randSpd; c.randAng = !!c.randAng;
+    var rx = normRange(+c.ballXMin || 850, +c.ballXMax || 1300, 400, 1450);
+    c.ballXMin = rx[0]; c.ballXMax = rx[1];
+    var ry = normRange(+c.ballYMin || 140, +c.ballYMax || 460, 60, 650);
+    c.ballYMin = ry[0]; c.ballYMax = ry[1];
+    var rs = normRange(+c.ballSpdMin || 850, +c.ballSpdMax || 1250, 300, 1500);
+    c.ballSpdMin = rs[0]; c.ballSpdMax = rs[1];
+    var ra = normRange(c.ballAngMin === undefined ? 5 : +c.ballAngMin, c.ballAngMax === undefined ? 30 : +c.ballAngMax, -45, 60);
+    c.ballAngMin = ra[0]; c.ballAngMax = ra[1];
     c.ballX = clampVal(+c.ballX || 1100, 400, 1450);
     c.ballY = clampVal(+c.ballY || 380, 60, 650);
     c.ballSpd = clampVal(+c.ballSpd || 950, 300, 1500);
@@ -2035,6 +2072,7 @@
     updateTrainHud();
     G.fade = 1; G.fadeDir = -1;
     show(null);
+    if (!Meta.D.trTour) setTimeout(function () { if (G.mode === 'training' && G.state === 'play' && !trTour) startTrainTour(); }, 350);
   }
   function resetPlayerTrain(p, x, f, sc) {
     var s = sc || 1;
@@ -2090,35 +2128,55 @@
     b.outT = 0; b.stillT = 0; b.over = -1; b.lastBy[0] = b.lastBy[1] = -1; b.touchT[0] = b.touchT[1] = -1;
     b.lastTeam = -1; b.lastPid = -1; b.lastKind = ''; b.lastAir = false; b.objT = -1; b.touchGround = false;
 
-    var bx = tr.randPos ? (850 + E.rand(w) * 480) : tr.ballX;
-    var by = tr.randPos ? (GROUND - (140 + E.rand(w) * 400)) : Math.max(80, Math.min(GROUND - A.P.ballR, GROUND - tr.ballY));
+    var bx = tr.randPos ? (tr.ballXMin + E.rand(w) * (tr.ballXMax - tr.ballXMin)) : tr.ballX;
+    var byH = tr.randPos ? (tr.ballYMin + E.rand(w) * (tr.ballYMax - tr.ballYMin)) : tr.ballY;
+    var by = Math.max(80, Math.min(GROUND - A.P.ballR, GROUND - byH));
     b.x = b.prevX = bx; b.y = b.prevY = by;
-
-    var tx = 125, ty = GROUND - 50 - E.rand(w) * 235;
-    if (tr.randSpd && tr.randAng) {
-      var distK = Math.max(0.45, Math.min(1.3, (bx - tx) / 950));
-      var ft = (0.62 + E.rand(w) * 0.42) * distK;
-      b.vx = ((tx - bx) / ft) * (1 + 0.5 * A.P.ballDrag * ft);
-      b.vy = (ty - by - 0.5 * A.P.gBall * ft * ft) / ft;
-      b.spin = (E.rand(w) - 0.5) * 32;
-    } else if (!tr.randSpd && !tr.randAng) {
-      var rad = tr.ballAng * Math.PI / 180;
-      b.vx = -tr.ballSpd * Math.cos(rad);
-      b.vy = -tr.ballSpd * Math.sin(rad);
-      b.spin = 0;
-    } else if (tr.randSpd) {
-      var spdR = 650 + E.rand(w) * 700, radF = tr.ballAng * Math.PI / 180;
-      b.vx = -spdR * Math.cos(radF);
-      b.vy = -spdR * Math.sin(radF);
-      b.spin = (E.rand(w) - 0.5) * 20;
-    } else {
-      var spdF = tr.ballSpd, ft0 = Math.max(0.25, Math.abs(bx - tx) / spdF);
-      var vxE = (tx - bx) / ft0, vyE = (ty - by - 0.5 * A.P.gBall * ft0 * ft0) / ft0;
-      var radA = clampVal(Math.atan2(-vyE, -vxE), -45 * Math.PI / 180, 60 * Math.PI / 180);
-      b.vx = -spdF * Math.cos(radA);
-      b.vy = -spdF * Math.sin(radA);
-      b.spin = (E.rand(w) - 0.5) * 20;
+    launchTrainBall(w);
+  }
+  function launchTrainBall(w) {
+    var tr = G.train; if (!tr || !w) return;
+    var b = w.ball;
+    var spd = tr.randSpd ? (tr.ballSpdMin + E.rand(w) * (tr.ballSpdMax - tr.ballSpdMin)) : tr.ballSpd;
+    var ang = tr.randAng ? (tr.ballAngMin + E.rand(w) * (tr.ballAngMax - tr.ballAngMin)) : tr.ballAng;
+    var rad = ang * Math.PI / 180;
+    b.vx = -spd * Math.cos(rad);
+    b.vy = -spd * Math.sin(rad);
+    b.spin = (tr.randPos || tr.randSpd || tr.randAng) ? (E.rand(w) - 0.5) * 24 : 0;
+  }
+  function trainPick(cx, cy) {
+    var w = G.world, tr = G.train; if (!w || !tr) return '';
+    var wx = (cx - view.ox) / view.s, wy = (cy - view.oy) / view.s, b = w.ball, R = w.arena.P.ballR;
+    if (Math.hypot(wx - b.x, wy - b.y) <= Math.max(52, R + 28)) return 'ball';
+    if (tr.oppCnt >= 1) {
+      var p2 = w.players[2];
+      if (p2.active && Math.abs(wx - p2.x) <= 55 * p2.sc && wy >= p2.y - 95 * p2.sc && wy <= GROUND + 25) return 'opp1';
     }
+    if (tr.oppCnt >= 2) {
+      var p3 = w.players[3];
+      if (p3.active && Math.abs(wx - p3.x) <= 55 * p3.sc && wy >= p3.y - 95 * p3.sc && wy <= GROUND + 25) return 'opp2';
+    }
+    return '';
+  }
+  function trainDragMove(cx, cy) {
+    var tr = G.train, w = G.world; if (!tr || !w || !trainDrag) return;
+    var wx = (cx - view.ox) / view.s, wy = (cy - view.oy) / view.s;
+    if (trainDrag.kind === 'ball') {
+      tr.randPos = false;
+      tr.ballX = clampVal(Math.round(wx / 20) * 20, 400, 1450);
+      tr.ballY = clampVal(Math.round((GROUND - wy) / 20) * 20, 60, 650);
+      var b = w.ball;
+      b.x = b.prevX = tr.ballX; b.y = b.prevY = Math.max(80, Math.min(GROUND - w.arena.P.ballR, GROUND - tr.ballY));
+      b.vx = 0; b.vy = 0; b.spin = 0;
+      G.trails = [[], []];
+    } else if (trainDrag.kind === 'opp1') {
+      tr.oppX = clampVal(Math.round(wx / 25) * 25, 750, 1450);
+      applyTrainOpponents(w);
+    } else if (trainDrag.kind === 'opp2') {
+      tr.oppX2 = clampVal(Math.round(wx / 25) * 25, 750, 1450);
+      applyTrainOpponents(w);
+    }
+    saveTrainCfg(); updateTrainHud();
   }
   function trainResult(ok, msg) {
     var tr = G.train; if (!tr || tr.phase === 'done') return;
@@ -2175,10 +2233,22 @@
     $('tsRandPos').classList.toggle('on', tr.randPos);
     $('tsRandSpd').classList.toggle('on', tr.randSpd);
     $('tsRandAng').classList.toggle('on', tr.randAng);
-    $('tsBallXRow').classList.toggle('dim', tr.randPos);
-    $('tsBallYRow').classList.toggle('dim', tr.randPos);
-    $('tsSpdRow').classList.toggle('dim', tr.randSpd);
-    $('tsAngRow').classList.toggle('dim', tr.randAng);
+    $('tsBallXRangeRow').classList.toggle('hidden', !tr.randPos);
+    $('tsBallYRangeRow').classList.toggle('hidden', !tr.randPos);
+    $('tsBallXRow').classList.toggle('hidden', tr.randPos);
+    $('tsBallYRow').classList.toggle('hidden', tr.randPos);
+    $('tsSpdRangeRow').classList.toggle('hidden', !tr.randSpd);
+    $('tsSpdRow').classList.toggle('hidden', tr.randSpd);
+    $('tsAngRangeRow').classList.toggle('hidden', !tr.randAng);
+    $('tsAngRow').classList.toggle('hidden', tr.randAng);
+    $('tsBallXMin').value = tr.ballXMin; $('tsBallXMax').value = tr.ballXMax;
+    $('tsBallXRv').textContent = tr.ballXMin + '–' + tr.ballXMax;
+    $('tsBallYMin').value = tr.ballYMin; $('tsBallYMax').value = tr.ballYMax;
+    $('tsBallYRv').textContent = tr.ballYMin + '–' + tr.ballYMax;
+    $('tsSpdMin').value = tr.ballSpdMin; $('tsSpdMax').value = tr.ballSpdMax;
+    $('tsSpdRv').textContent = tr.ballSpdMin + '–' + tr.ballSpdMax;
+    $('tsAngMin').value = tr.ballAngMin; $('tsAngMax').value = tr.ballAngMax;
+    $('tsAngRv').textContent = tr.ballAngMin + '–' + tr.ballAngMax + '°';
     $('tsBallX').value = tr.ballX; $('tsBallXv').textContent = tr.ballX;
     $('tsBallY').value = tr.ballY; $('tsBallYv').textContent = tr.ballY;
     $('tsSpd').value = tr.ballSpd; $('tsSpdv').textContent = tr.ballSpd;
@@ -2198,6 +2268,10 @@
     $('tsOppX2').value = tr.oppX2; $('tsOppX2v').textContent = tr.oppX2;
     $('tsOppSc').value = tr.oppSc; $('tsOppScv').textContent = tr.oppSc.toFixed(1) + 'x';
   }
+  $('trainHelp').addEventListener('click', function () {
+    Snd.init(); Snd.click(); this.blur();
+    if (G.mode === 'training') startTrainTour();
+  });
   $('trainCfgTog').addEventListener('click', function () {
     Snd.init(); Snd.click(); this.blur();
     if (!G.train) return;
@@ -2243,6 +2317,22 @@
     updateTrainHud();
   });
   [
+    ['tsBallXMin', 'ballXMin', 'ballXMax', true], ['tsBallXMax', 'ballXMin', 'ballXMax', false],
+    ['tsBallYMin', 'ballYMin', 'ballYMax', true], ['tsBallYMax', 'ballYMin', 'ballYMax', false],
+    ['tsSpdMin', 'ballSpdMin', 'ballSpdMax', true], ['tsSpdMax', 'ballSpdMin', 'ballSpdMax', false],
+    ['tsAngMin', 'ballAngMin', 'ballAngMax', true], ['tsAngMax', 'ballAngMin', 'ballAngMax', false]
+  ].forEach(function (rc) {
+    var el = $(rc[0]);
+    el.addEventListener('input', function () {
+      if (!G.train) return;
+      var v = +el.value;
+      if (rc[3]) { G.train[rc[1]] = v; if (v > G.train[rc[2]]) G.train[rc[2]] = v; }
+      else { G.train[rc[2]] = v; if (v < G.train[rc[1]]) G.train[rc[1]] = v; }
+      saveTrainCfg(); updateTrainHud();
+    });
+    el.addEventListener('change', function () { el.blur(); });
+  });
+  [
     ['tsBallX', 'ballX', 'tsBallXv', '', 'randPos'],
     ['tsBallY', 'ballY', 'tsBallYv', '', 'randPos'],
     ['tsSpd', 'ballSpd', 'tsSpdv', '', 'randSpd'],
@@ -2264,6 +2354,52 @@
     });
     el.addEventListener('change', function () { el.blur(); });
   });
+
+  // ---------- Sân tập guided tour (first time & ❓) ----------
+  var TR_TOUR = [
+    { el: '#trainHeader', text: '🏋 Chào mừng đến <b>Sân tập cứu thua</b>! Cản phá bảo vệ khung thành nhà rồi đưa bóng vào lưới đối phương mới được tính +1 điểm.' },
+    { el: '#trainSaveBar', text: '🎲 Chọn <b>Random</b> theo khoảng (từ – đến) cho vị trí, lực, góc bắn, hoặc tắt đi để chỉnh cố định từng thông số.' },
+    { el: '#c', text: '🎯 Khi bảng cài đặt đang mở, sân có <b>lưới toạ độ X/Y</b>: bạn có thể <b>kéo trực tiếp trái bóng hoặc người bên kia</b> trên sân để đặt toạ độ!' },
+    { el: '#tsLeanDir', text: '🧍 Chọn hướng nghiêng đầu ván (<b>Trái / Phải</b>) và <b>Độ nghiêng đầu</b> (chỉ áp dụng đúng 1 lần đầu sau reset, các lần sau giữ như cũ).' },
+    { el: '#tsOppCnt', text: '🛡️ Đặt thêm <b>0 / 1 / 2 người bên kia</b>, chỉnh vị trí, kích cỡ và chọn đứng yên hay 🤖 Bot đá.' },
+    { el: '#trainCfgTog', text: '⚙️ Bấm <b>Ẩn cài đặt</b> để ẩn bảng & lưới toạ độ khi tập, hoặc bấm <b>❓</b> để xem lại hướng dẫn bất cứ lúc nào!' }
+  ];
+  var trTour = null;
+  function startTrainTour() { trTour = { i: 0 }; $('tour').classList.remove('hidden'); showTrainTourStep(); }
+  function closeTrainTour() {
+    if (!trTour) return;
+    trTour = null; $('tour').classList.add('hidden');
+    Meta.D.trTour = 1; Meta.save();
+  }
+  function showTrainTourStep() {
+    var s = TR_TOUR[trTour.i], hole = $('tourHole'), box = $('tourBox');
+    $('tourText').innerHTML = s.text;
+    $('tourStep').textContent = (trTour.i + 1) + '/' + TR_TOUR.length;
+    $('tourNext').textContent = trTour.i + 1 < TR_TOUR.length ? 'Tiếp ›' : 'Xong ✔';
+    $('tourBack').disabled = trTour.i === 0;
+    var t = s.el ? document.querySelector(s.el) : null, vw = window.innerWidth, vh = window.innerHeight;
+    var r = t ? t.getBoundingClientRect() : null;
+    if (r && r.width > 0) {
+      var p = 6;
+      hole.style.display = 'block';
+      hole.style.left = (r.left - p) + 'px'; hole.style.top = (r.top - p) + 'px'; hole.style.width = (r.width + 2 * p) + 'px'; hole.style.height = (r.height + 2 * p) + 'px';
+    } else {
+      hole.style.display = 'block'; hole.style.left = (vw / 2) + 'px'; hole.style.top = (vh / 2) + 'px'; hole.style.width = '0px'; hole.style.height = '0px';
+    }
+    box.style.left = '0px'; box.style.top = '0px';
+    var bw = box.offsetWidth, bh = box.offsetHeight, x, y;
+    if (!r || r.width <= 0) { x = (vw - bw) / 2; y = (vh - bh) / 2; }
+    else if (vh - r.bottom > bh + 16) { x = r.left + r.width / 2 - bw / 2; y = r.bottom + 12; }
+    else if (r.top > bh + 16) { x = r.left + r.width / 2 - bw / 2; y = r.top - bh - 12; }
+    else if (r.left > bw + 16) { x = r.left - bw - 12; y = r.top + r.height / 2 - bh / 2; }
+    else if (vw - r.right > bw + 16) { x = r.right + 12; y = r.top + r.height / 2 - bh / 2; }
+    else { x = (vw - bw) / 2; y = vh - bh - 12; }
+    box.style.left = Math.max(8, Math.min(vw - bw - 8, x)) + 'px'; box.style.top = Math.max(8, Math.min(vh - bh - 8, y)) + 'px';
+  }
+  $('tourNext').addEventListener('click', function () { if (!trTour) return; Snd.click(); if (++trTour.i >= TR_TOUR.length) closeTrainTour(); else showTrainTourStep(); });
+  $('tourBack').addEventListener('click', function () { if (!trTour) return; Snd.click(); if (trTour.i > 0) { trTour.i--; showTrainTourStep(); } });
+  $('tourSkip').addEventListener('click', function () { if (!trTour) return; Snd.click(); closeTrainTour(); });
+  window.addEventListener('resize', function () { if (trTour) showTrainTourStep(); });
 
   function demoController(team) {
     var until = 0, seen = -1, delay = 0.15;
@@ -3325,6 +3461,7 @@
     loadClip(0);
     G.fade = 1; G.fadeDir = -1;
     show(null);
+    if (!Meta.D.trTour) setTimeout(function () { if (G.mode === 'training' && G.state === 'play' && !trTour) startTrainTour(); }, 350);
   }
   // the crowd of the stands during a clip (for a video: written down as on / off times)
   function hlCrowd(on) {
@@ -4591,6 +4728,7 @@
         if (rp.k >= rp.to && !G.fadeDir) endReplay();
         return;
       case 'play':
+        if (trTour || (trainDrag && trainDrag.kind === 'ball')) return;
         G.roundT += dt; G.matchT += dt;
         if (G.clock > 0) {
           var before = G.clock;
@@ -5263,6 +5401,50 @@
     barMiddle(c, u, by, G.noPoint ? G.word : (G.sub || G.word), v.cw - 2 * (Math.max(textW(SLOW_TXT, 3.4 * u), tw) + pad) - 4 * u);
   }
 
+  // Coordinate graph wrapping the training pitch when settings are open
+  function drawTrainGraph(c, w) {
+    var tr = G.train; if (!tr) return;
+    c.save();
+    // Minor & major grid lines in world coordinates (x: 0..1600, height above GROUND: 0..700)
+    c.lineWidth = 1;
+    for (var gx = 0; gx <= W; gx += 100) {
+      var majX = gx % 200 === 0;
+      c.strokeStyle = majX ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.10)';
+      c.beginPath(); c.moveTo(gx, 60); c.lineTo(gx, GROUND); c.stroke();
+      if (majX) D.textOutlined(c, String(gx), gx, GROUND + 18, 17, '#ffffff', INK);
+    }
+    for (var hy = 100; hy <= 700; hy += 100) {
+      var gy = GROUND - hy;
+      c.strokeStyle = hy % 200 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)';
+      c.beginPath(); c.moveTo(0, gy); c.lineTo(W, gy); c.stroke();
+      D.textOutlined(c, String(hy), 34, gy, 16, '#ffd23f', INK);
+    }
+    // Random ball spawn zone box
+    if (tr.randPos) {
+      var rx = tr.ballXMin, rw = Math.max(8, tr.ballXMax - tr.ballXMin);
+      var ry = GROUND - tr.ballYMax, rh = Math.max(8, tr.ballYMax - tr.ballYMin);
+      c.fillStyle = 'rgba(255,210,63,0.12)';
+      c.fillRect(rx, ry, rw, rh);
+      c.setLineDash([10, 6]); c.lineWidth = 3; c.strokeStyle = '#ffd23f';
+      c.strokeRect(rx, ry, rw, rh);
+      c.setLineDash([]);
+      D.textOutlined(c, '🎲 Vùng bóng (' + tr.ballXMin + '–' + tr.ballXMax + ', ' + tr.ballYMin + '–' + tr.ballYMax + ')', rx + rw / 2, ry - 14, 17, '#ffd23f', INK);
+    }
+    // Live ball coordinate badge & drag ring
+    var b = w.ball, bh = Math.round(GROUND - b.y), bx = Math.round(b.x);
+    c.setLineDash([6, 4]); c.lineWidth = 2.5; c.strokeStyle = '#ffffff';
+    c.beginPath(); c.arc(b.x, b.y, w.arena.P.ballR + 10, 0, TAU); c.stroke();
+    c.setLineDash([]);
+    D.textOutlined(c, '⚽ (' + bx + ', ' + bh + ')', b.x, b.y - w.arena.P.ballR - 22, 18, '#ffffff', INK);
+    // Live opponent coordinate badges
+    for (var oi = 2; oi <= 3; oi++) {
+      var op = w.players[oi];
+      if (!op.active) continue;
+      D.textOutlined(c, '🛡️ x=' + Math.round(op.x), op.x, op.y - 96 * op.sc, 17, '#7fe3ff', INK);
+    }
+    c.restore();
+  }
+
   // ---------- render ----------
   var lastT = 0, clock = 0;
   function render(dt) {
@@ -5285,6 +5467,7 @@
     Snd.setRain(G.state === 'play' || G.state === 'scored' || G.state === 'intro' || playback() ? rk : 0);
     if (w) {
       drawWorld(c, w, dt);
+      if (G.mode === 'training' && G.train && !G.train.cfgHidden) drawTrainGraph(c, w);
       if (rk > 0) D.rainSplash(c, rk, x0, x1, GROUND, clock);
       for (var i = 0; i < G.parts.length; i++) {
         var q = G.parts[i], k = q.life / q.max;
