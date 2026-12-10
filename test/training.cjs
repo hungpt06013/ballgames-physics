@@ -18,12 +18,15 @@ assert(html.indexOf('🏋<small>Sân tập</small>') > 0, 'Training button label
 assert(html.indexOf('id="training"') > 0, 'Training overlay exists');
 var trainBlock = html.slice(html.indexOf('id="training"'), html.indexOf('id="vote"'));
 assert(trainBlock.indexOf('stickyBar') > 0, 'Training overlay must have stickyBar');
-['trainHud', 'trainHeader', 'trainRetry', 'trainCfgTog', 'trainHelp', 'trainSaveBar', 'tsRandPos', 'tsRandSpd', 'tsRandAng',
+['trainHud', 'trainHeader', 'trainRetry', 'trainCfgTog', 'trainGraphTog', 'trainHelp', 'trainSaveBar', 'tsRandPos', 'tsRandSpd', 'tsRandAng',
   'tsBallXMin', 'tsBallXMax', 'tsBallYMin', 'tsBallYMax', 'tsSpdMin', 'tsSpdMax', 'tsAngMin', 'tsAngMax',
   'tsBallX', 'tsBallY', 'tsSpd', 'tsAng', 'tsLeanDir', 'tsLeanDeg',
   'tsOppCnt', 'tsOppBot', 'tsOppX', 'tsOppX2', 'tsOppSc'].forEach(function (id) {
   assert(html.indexOf('id="' + id + '"') > 0, 'Missing element #' + id);
 });
+assert(html.indexOf('id="trainRetry"') < html.indexOf('id="trainCfgTog"') &&
+  html.indexOf('id="trainCfgTog"') < html.indexOf('id="trainGraphTog"'),
+  'trainTop order must be Retry -> CfgTog -> GraphTog');
 ['trainFreeBar', 'trainCallBall', 'trainGoalTog', 'trainSubSeg'].forEach(function (id) {
   assert(html.indexOf('id="' + id + '"') < 0, 'Removed element still present: #' + id);
 });
@@ -226,12 +229,18 @@ assert.strictEqual(ctx.BGHL.history().length, 0, 'Training must not record to hi
 assert.strictEqual(ctx.BGMeta.stats().played, 0, 'Training must not increment played stats');
 assert.strictEqual(ctx.BGMeta.coins(), 0, 'Training must not award coins');
 
-// Hide/Show settings button
+// Hide/Show settings & graph buttons work independently
 assert(!els.trainSaveBar.classList.contains('hidden'), 'Settings bar visible initially');
+assert.strictEqual(G.train.graphHidden, false, 'Graph visible initially');
 els.trainCfgTog.dispatchEvent({ type: 'click' });
 assert(els.trainSaveBar.classList.contains('hidden'), 'Settings bar hidden after toggle');
+assert.strictEqual(G.train.graphHidden, false, 'Hiding settings keeps graph visible');
+els.trainGraphTog.dispatchEvent({ type: 'click' });
+assert.strictEqual(G.train.graphHidden, true, 'Graph hidden after trainGraphTog click');
 els.trainCfgTog.dispatchEvent({ type: 'click' });
+els.trainGraphTog.dispatchEvent({ type: 'click' });
 assert(!els.trainSaveBar.classList.contains('hidden'), 'Settings bar shown again');
+assert.strictEqual(G.train.graphHidden, false, 'Graph shown again');
 
 // Custom ball position / speed / angle (non-random)
 els.tsRandPos.dispatchEvent({ type: 'click' });
@@ -295,9 +304,13 @@ assert.strictEqual(G.train.randPos, false, 'Dragging ball switches off randPos')
 assert.strictEqual(G.train.ballX, 1000, 'Dragging ball updates ballX');
 assert.strictEqual(G.train.ballY, 260, 'Dragging ball updates ballY');
 
-// Guided tour via #trainHelp & skip
+// Guided tour via #trainHelp auto-opens settings & graph, then closes on skip
+G.train.cfgHidden = true; G.train.graphHidden = true;
 els.trainHelp.dispatchEvent({ type: 'click' });
 assert(!els.tour.classList.contains('hidden'), 'Tour opens on help click');
+assert.strictEqual(G.train.cfgHidden, false, 'Tour opens settings bar');
+assert.strictEqual(G.train.graphHidden, false, 'Tour opens graph');
+assert(!els.trainSaveBar.classList.contains('hidden'), 'Settings bar visible during tour');
 els.tourNext.dispatchEvent({ type: 'click' });
 els.tourSkip.dispatchEvent({ type: 'click' });
 assert(els.tour.classList.contains('hidden'), 'Tour closes on skip');

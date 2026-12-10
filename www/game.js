@@ -240,7 +240,7 @@
     e.preventDefault(); Snd.init();
     if (G.state === 'replay') { skipReplay(); return; }
     if (G.state === 'highlight') return; // (v4.3: the ⏮ / ⏭ buttons go to another clip, a tap on the pitch does nothing)
-    if (G.mode === 'training' && G.train && !G.train.cfgHidden && G.world && G.state === 'play' && !trTour) {
+    if (G.mode === 'training' && G.train && !G.train.graphHidden && G.world && G.state === 'play' && !trTour) {
       var hit = trainPick(e.clientX, e.clientY);
       if (hit) {
         trainDrag = { kind: hit, pid: e.pointerId };
@@ -1986,7 +1986,7 @@
     ballX: 1100, ballY: 380, ballSpd: 950, ballAng: 15,
     leanDir: 1, leanDeg: 15,
     oppCnt: 0, oppBot: false, oppX: 1325, oppX2: 1050, oppSc: 1.0,
-    cfgHidden: false
+    cfgHidden: false, graphHidden: false
   };
   var trainBest = store('trainingBest') || {};
   function saveTrainBest() { store('trainingBest', trainBest); }
@@ -2017,7 +2017,7 @@
     c.oppX = clampVal(+c.oppX || 1325, 750, 1450);
     c.oppX2 = clampVal(+c.oppX2 || 1050, 750, 1450);
     c.oppSc = Math.round(clampVal(+c.oppSc || 1.0, 0.6, 1.6) * 10) / 10;
-    c.cfgHidden = !!c.cfgHidden;
+    c.cfgHidden = !!c.cfgHidden; c.graphHidden = !!c.graphHidden;
     return c;
   }
   function saveTrainCfg() {
@@ -2229,6 +2229,9 @@
     var tog = $('trainCfgTog');
     tog.textContent = tr.cfgHidden ? '⚙️ Hiện cài đặt' : '⚙️ Ẩn cài đặt';
     tog.classList.toggle('on', !tr.cfgHidden);
+    var gtog = $('trainGraphTog');
+    gtog.textContent = tr.graphHidden ? '📐 Hiện graph' : '📐 Ẩn graph';
+    gtog.classList.toggle('on', !tr.graphHidden);
     $('trainSaveBar').classList.toggle('hidden', tr.cfgHidden);
     $('tsRandPos').classList.toggle('on', tr.randPos);
     $('tsRandSpd').classList.toggle('on', tr.randSpd);
@@ -2276,6 +2279,12 @@
     Snd.init(); Snd.click(); this.blur();
     if (!G.train) return;
     G.train.cfgHidden = !G.train.cfgHidden;
+    saveTrainCfg(); updateTrainHud();
+  });
+  $('trainGraphTog').addEventListener('click', function () {
+    Snd.init(); Snd.click(); this.blur();
+    if (!G.train) return;
+    G.train.graphHidden = !G.train.graphHidden;
     saveTrainCfg(); updateTrainHud();
   });
   $('trainRetry').addEventListener('click', function () {
@@ -2359,13 +2368,19 @@
   var TR_TOUR = [
     { el: '#trainHeader', text: '🏋 Chào mừng đến <b>Sân tập cứu thua</b>! Cản phá bảo vệ khung thành nhà rồi đưa bóng vào lưới đối phương mới được tính +1 điểm.' },
     { el: '#trainSaveBar', text: '🎲 Chọn <b>Random</b> theo khoảng (từ – đến) cho vị trí, lực, góc bắn, hoặc tắt đi để chỉnh cố định từng thông số.' },
-    { el: '#c', text: '🎯 Khi bảng cài đặt đang mở, sân có <b>lưới toạ độ X/Y</b>: bạn có thể <b>kéo trực tiếp trái bóng hoặc người bên kia</b> trên sân để đặt toạ độ!' },
+    { el: '#c', text: '🎯 Khi bật <b>Graph</b>, sân hiện <b>lưới toạ độ X/Y</b> cùng vùng bóng & người: bạn có thể <b>kéo trực tiếp trái bóng hoặc người bên kia</b> trên sân!' },
     { el: '#tsLeanDir', text: '🧍 Chọn hướng nghiêng đầu ván (<b>Trái / Phải</b>) và <b>Độ nghiêng đầu</b> (chỉ áp dụng đúng 1 lần đầu sau reset, các lần sau giữ như cũ).' },
     { el: '#tsOppCnt', text: '🛡️ Đặt thêm <b>0 / 1 / 2 người bên kia</b>, chỉnh vị trí, kích cỡ và chọn đứng yên hay 🤖 Bot đá.' },
-    { el: '#trainCfgTog', text: '⚙️ Bấm <b>Ẩn cài đặt</b> để ẩn bảng & lưới toạ độ khi tập, hoặc bấm <b>❓</b> để xem lại hướng dẫn bất cứ lúc nào!' }
+    { el: '#trainGraphTog', text: '⚙️ Bấm <b>Ẩn cài đặt</b> để ẩn bảng thông số, bấm <b>Ẩn graph</b> để ẩn lưới toạ độ, hoặc bấm <b>❓</b> để xem lại hướng dẫn!' }
   ];
   var trTour = null;
-  function startTrainTour() { trTour = { i: 0 }; $('tour').classList.remove('hidden'); showTrainTourStep(); }
+  function startTrainTour() {
+    if (G.train && (G.train.cfgHidden || G.train.graphHidden)) {
+      G.train.cfgHidden = false; G.train.graphHidden = false;
+      saveTrainCfg(); updateTrainHud();
+    }
+    trTour = { i: 0 }; $('tour').classList.remove('hidden'); showTrainTourStep();
+  }
   function closeTrainTour() {
     if (!trTour) return;
     trTour = null; $('tour').classList.add('hidden');
@@ -5467,7 +5482,7 @@
     Snd.setRain(G.state === 'play' || G.state === 'scored' || G.state === 'intro' || playback() ? rk : 0);
     if (w) {
       drawWorld(c, w, dt);
-      if (G.mode === 'training' && G.train && !G.train.cfgHidden) drawTrainGraph(c, w);
+      if (G.mode === 'training' && G.train && !G.train.graphHidden) drawTrainGraph(c, w);
       if (rk > 0) D.rainSplash(c, rk, x0, x1, GROUND, clock);
       for (var i = 0; i < G.parts.length; i++) {
         var q = G.parts[i], k = q.life / q.max;
