@@ -9512,7 +9512,7 @@
     var r = replayWindow();
     if (!r) return false;
     G.replay = { k: r.from, from: r.from, to: r.to, goal: r.goal, acc: 0, speed: 1, slowFrom: r.slowFrom, slowTo: r.to };
-    G.state = 'replay'; G.trails = [[], []]; G.flash = null; G.skinFx = null; // (v4.5: the players as they were again)
+    G.state = 'replay'; G.trails = [[], []]; G.flash = null; G.skinFx = null; G.crowdMood = null; G.excite = 0; // (v4.5: the players as they were again)
     show(null);
     return true;
   }
@@ -9520,6 +9520,13 @@
   function goalFlash() {
     var w = G.world, b = w.balls[G.goalBall] || w.ball;
     var col = G.noPoint ? ZAP_COL : (G.mode === 'ffa' && G.credit >= 0 ? pCol(G.credit) : teamCol(G.scorer));
+    if (!G.noPoint) {
+      G.crowdMood = G.scorer === 0 ? { left: 'celebrate', right: 'sad', t: 2.4 } : { left: 'sad', right: 'celebrate', t: 2.4 };
+      G.excite = Math.max(G.excite, 1);
+      skinFxStart(w, b, G.scorer, G.credit);
+    } else {
+      G.excite = Math.max(G.excite, 0.6);
+    }
     burst(b.x, b.y, G.noPoint ? '⚡ SÉT!' : (FLASH_WORDS[w.arena.type] || 'VÀO!'), col, w.arena.P.ballR);
   }
   // rings, sparks and a short label around the ball (the moment of a goal or a save in a replay or highlight)
@@ -10439,7 +10446,7 @@
   function playHighlight(hl, from, exporting) {
     G.hlp = { hl: hl, from: from, exporting: !!exporting, ci: -1, k: 0, n: 0, speed: 1, hold: 0, c: null, f: new Float32Array(FS),
       back: { world: G.world, looks: G.looks }, elapsed: 0, total: hlDuration(hl) };
-    G.looks = hl.match.looks; G.demo = false; G.shake = 0; G.excite = 0; G.noteT = 0;
+    G.looks = hl.match.looks; G.demo = false; G.shake = 0; G.excite = 0; G.crowdMood = null; G.noteT = 0;
     G.hlp.quiet = Snd.quiet; Snd.quiet = false; // the menu behind the history keeps the effects quiet; a highlight is heard
     Snd.setCrowd(false);
     G.state = 'highlight';
@@ -10458,7 +10465,7 @@
     if (c.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
     if (!c.arm) for (i = 0; i < 4; i++) w.players[i].arm = false; // (kept before v4.4: the leg's angle was recorded)
     h.ci = ci; h.c = c; h.k = 0; h.n = c.frames.length / FS; h.speed = inSlow(c, 0) ? REPLAY_SLOW : 1; h.hold = 0; h.si = 0;
-    G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0; G.skinFx = null;
+    G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0; G.skinFx = null; G.crowdMood = null; G.excite = 0;
     var lk = h.hl.match.looks; // (v4.6.1) a derby: the ball of that clip's round
     if (lk && Array.isArray(lk.balls) && c.round) G.looks = Object.assign({}, lk, { ball: derbyBall(lk, c.round) });
     HL.frameAt(c.frames, 0, h.f); applyFrame(w, h.f, 0, c.t);
@@ -10509,12 +10516,18 @@
       // each save in the colours of whoever made it (highlights kept by v2.5 only know the clip's first saver)
       var by = m.by !== undefined ? m.by : (c.by ? c.by[0] : -1), team = m.team !== undefined ? m.team : c.team;
       txt = w.arena.P.arm ? '✋ CHẶN BÓNG!' : '🧤 CỨU THUA!'; col = by >= 0 ? G.looks.p[by].col : teamCol(team);
+      G.crowdMood = team === 0 ? { left: 'applaud', right: 'idle', t: 1.8 } : { left: 'idle', right: 'applaud', t: 1.8 };
     }
-    else if (m.kind === 'zap') { txt = '⚡ SÉT!'; col = ZAP_COL; }
-    else if (m.kind === 'miss') { txt = '😱 SUÝT VÀO!'; col = m.by >= 0 ? G.looks.p[m.by].col : teamCol(m.team); }
+    else if (m.kind === 'zap') { txt = '⚡ SÉT!'; col = ZAP_COL; G.excite = Math.max(G.excite, 0.6); }
+    else if (m.kind === 'miss') {
+      txt = '😱 SUÝT VÀO!'; col = m.by >= 0 ? G.looks.p[m.by].col : teamCol(m.team);
+      G.crowdMood = m.team === 0 ? { left: 'shock', right: 'relief', t: 1.8 } : { left: 'relief', right: 'shock', t: 1.8 };
+    }
     else {
       txt = FLASH_WORDS[w.arena.type] || 'VÀO!'; col = G.looks.ffa && c.credit >= 0 ? G.looks.p[c.credit].col : teamCol(c.team);
       sfx('whistle'); sfx('cheer'); // as when it went in
+      G.crowdMood = c.team === 0 ? { left: 'celebrate', right: 'sad', t: 2.4 } : { left: 'sad', right: 'celebrate', t: 2.4 };
+      G.excite = Math.max(G.excite, 1);
       skinFxStart(w, b, c.team, c.credit); // (v4.5: the ball's own effect too)
     }
     burst(b.x, b.y, txt, col, w.arena.P.ballR);
