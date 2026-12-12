@@ -41,11 +41,13 @@
   // the calm crowd is drawn once into an offscreen canvas; only a cheering crowd is animated per frame
   // (a few of them: the game's screen and the editor's picture of a custom sport draw different crowds at once)
   var crowdCache = [];
-  function crowd(c, m, x0, x1, t, excite, mood) {
+  function crowd(c, m, x0, x1, t, excite, mood, opts) {
     var top = GROUND - 205;
+    var seed = (opts && opts.seed) ? (opts.seed % 100000) : 0;
+    var cols = (opts && opts.cols) || ['#ef5b5b', '#3fb4ea'];
     if (excite < 0.05 && (!mood || mood.t <= 0) && typeof document !== 'undefined') {
       var k = c.getTransform ? c.getTransform().a : 1, y0 = top - 30, h = GROUND - y0;
-      var key = m.id + '|' + (m.dark ? 1 : 0) + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3), hit = null;
+      var key = m.id + '|' + (m.dark ? 1 : 0) + '|' + seed + '|' + cols[0] + '|' + cols[1] + '|' + Math.round(x0) + '|' + Math.round(x1) + '|' + k.toFixed(3), hit = null;
       for (var q = 0; q < crowdCache.length; q++) if (crowdCache[q].key === key) { hit = crowdCache[q]; crowdCache.splice(q, 1); break; }
       if (!hit) {
         hit = crowdCache.length >= 3 ? crowdCache.pop() : { key: '', cv: document.createElement('canvas') };
@@ -54,17 +56,20 @@
         var cc = cv.getContext('2d');
         cc.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
         cc.clearRect(x0, y0, x1 - x0, h);
-        crowdDraw(cc, m, x0, x1, 0, 0);
+        crowdDraw(cc, m, x0, x1, 0, 0, null, opts);
         hit.key = key;
       }
       crowdCache.unshift(hit);
       c.drawImage(hit.cv, x0, y0, x1 - x0, h);
       return;
     }
-    crowdDraw(c, m, x0, x1, t, excite, mood);
+    crowdDraw(c, m, x0, x1, t, excite, mood, opts);
   }
-  function crowdDraw(c, m, x0, x1, t, excite, mood) {
-    var top = GROUND - 205, i, r, mid = 900;
+  function crowdDraw(c, m, x0, x1, t, excite, mood, opts) {
+    var top = GROUND - 205, i, r, mid = W / 2;
+    var seed = (opts && opts.seed) ? (opts.seed % 100000) : 0;
+    var teamCols = (opts && opts.cols) || ['#ef5b5b', '#3fb4ea'];
+    var teamRatio = 0.75 + hash(seed + 7) * 0.15;
     c.save();
     c.globalAlpha = m.dark ? 0.35 : 0.55;
     c.fillStyle = '#c9d6dc';
@@ -73,6 +78,8 @@
       var y = top + 22 + r * 42;
       for (var x = Math.floor(x0 / 34) * 34 + (r % 2) * 17; x < x1; x += 34) {
         i = Math.round(x / 17) * 7 + r * 131;
+        var hSeed = i + seed * 31;
+        if (hash(hSeed + 19) < 0.08) continue;
         var side = x < mid ? 'left' : 'right';
         var st = (mood && mood.t > 0) ? mood[side] : 'idle';
         var hop = 0;
@@ -82,7 +89,9 @@
         else if (st === 'relief') hop = Math.max(0, Math.sin(t * (5 + hash(i) * 2) + i)) * 6;
         else if (st === 'applaud') hop = Math.max(0, Math.sin(t * (7 + hash(i) * 2) + i)) * 8;
         else hop = Math.max(0, Math.sin(t * (7 + hash(i) * 3) + i)) * (2 + excite * 16);
-        c.fillStyle = CROWD_COLS[Math.floor(hash(i) * CROWD_COLS.length)];
+        c.fillStyle = hash(hSeed + 5) < teamRatio
+          ? (side === 'left' ? teamCols[0] : teamCols[1])
+          : CROWD_COLS[Math.floor(hash(hSeed + 11) * CROWD_COLS.length)];
         rrect(c, x - 10, y - hop + 8, 20, 26, 7); c.fill();
         var skin = hash(i + 3) < 0.5 ? '#f8e2c0' : '#d9a776';
         c.fillStyle = skin;
@@ -190,9 +199,9 @@
     c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x0, GROUND, x1 - x0, 5);
   }
 
-  function background(c, m, x0, x1, bottom, t, excite, crowdMood) {
+  function background(c, m, x0, x1, bottom, t, excite, crowdMood, crowdOpts) {
     skyDeco(c, m, x0, x1, t);
-    if (m.crowd) crowd(c, m, x0, x1, t, excite || 0, crowdMood);
+    if (m.crowd) crowd(c, m, x0, x1, t, excite || 0, crowdMood, crowdOpts);
     ground(c, m, x0, x1, bottom);
   }
 
