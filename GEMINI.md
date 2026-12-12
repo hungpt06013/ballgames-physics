@@ -84,7 +84,7 @@ Khi được yêu cầu phát hành phiên bản mới hoặc tăng version dự
 3. Cập nhật `VERSION_CODE` và `VERSION_NAME` trong `android/version.env`.
    - `VERSION_CODE`: Số nguyên tăng dần (dùng cho Android Package Manager nhận diện bản cập nhật).
    - `VERSION_NAME`: Chuỗi phiên bản (ví dụ: `4.7.2`).
-4. Khi push code lên GitHub (nhánh `main`), workflow `.github/workflows/apk.yml` sẽ tự động kích hoạt, biên dịch APK thông qua `build_apk.sh`, ký bằng keystore và đăng tải bản APK chính thức lên GitHub Releases (`v<VERSION_NAME>`).
+4. Khi push code lên GitHub (nhánh `main`), workflow `.github/workflows/apk.yml` sẽ tự động kích hoạt, biên dịch APK thông qua `build_apk.sh`, ký bằng keystore, đăng tải bản APK chính thức lên GitHub Releases (`v<VERSION_NAME>`), đồng thời tự động cập nhật `dist/BallgamesPhysics.apk` và push lại lên nhánh `main` (với `[skip ci]`). Chỉ cần tăng `VERSION_CODE` (và `VERSION_NAME` nếu cần) trong `android/version.env` khi muốn ra bản APK mới.
 
 ### D. Tự động Commit & Push lên GitHub (bước cuối cùng bắt buộc)
 Kiểm tra `git remote -v` trỏ đúng tới `https://github.com`, sau đó `git add -A` (bao gồm `www/`, `dist/BallgamesPhysics.html`, `docs/index.html`, `android/`, `test/`, `CHI_TIET.md`), commit với message ngắn gọn và chạy `git push origin main` ngay lập tức.
