@@ -12466,7 +12466,7 @@
     if (G.shake > 0) { shx = (Math.random() - 0.5) * 16 * G.shake; shy = (Math.random() - 0.5) * 10 * G.shake; }
     c.setTransform(v.dpr * v.s, 0, 0, v.dpr * v.s, v.dpr * (v.ox + shx), v.dpr * (v.oy + shy));
     var x0 = -v.ox / v.s - 30, x1 = (v.cw - v.ox) / v.s + 30, bottom = (v.ch - v.oy) / v.s + 30;
-    var crowdOpts = w ? { seed: w.seed, cols: [w.p[0] && w.p[0].col || '#ef5b5b', (w.p[1] && w.p[1].col) || '#3fb4ea'] } : null;
+    var crowdOpts = w ? { seed: w.seed, cols: [(w.p && w.p[0] && w.p[0].col) || '#ef5b5b', (w.p && w.p[1] && w.p[1].col) || '#3fb4ea'] } : null;
     D.background(c, m, x0, x1, bottom, clock, G.excite, G.crowdMood, crowdOpts);
     if (w && G.skinFx) skinFxBack(c, x0, x1, w);
     if (isDark()) { var top = -v.oy / v.s - 30; c.fillStyle = 'rgba(6, 12, 32, 0.38)'; c.fillRect(x0, top, x1 - x0, bottom - top); }
