@@ -7983,7 +7983,6 @@
   }
   function newWorld(id, serve, swapRoles, mods) {
     var w = E.createWorld(id, G.demo ? settings : matchSettings(), (Math.random() * 4294967295) >>> 0, mods || {});
-    G.crowdSeed = w.seed;
     if (swapRoles) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
     E.resetRound(w, serve);
     w.events.length = 0;
@@ -7993,7 +7992,7 @@
     G.demo = true; G.mode = '2p'; G.cfg = null; G.wx = null; G.rwxv = null;
     G.wxv = { fog: 0, bolt: null, warn: null, zap: 0, bombGone: false };
     var id = ALL_MAPS[Math.floor(Math.random() * ALL_MAPS.length)];
-    G.world = newWorld(id, -1); G.trails = [[], []];
+    G.world = newWorld(id, -1); G.crowdSeed = G.world.seed; G.trails = [[], []];
     G.demoCtl = [demoController(0), demoController(1)]; G.demoNext = 0;
     Snd.quiet = true; Snd.setStyle('menu'); Snd.setCrowd(false);
   }
@@ -8057,6 +8056,7 @@
     G.queue = makeQueue(true); G.qi = 0;
     clearInput();
     Snd.quiet = false;
+    G.crowdSeed = (Math.random() * 4294967295) >>> 0;
     startRound(-1);
     G.fade = 1; G.fadeDir = -1;
     show(null);
