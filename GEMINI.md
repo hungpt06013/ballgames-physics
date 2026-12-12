@@ -57,33 +57,27 @@ Mọi chỉnh sửa code bắt buộc phải đi qua quy trình kiểm thử ngh
 
 ## 4. Quy trình đóng gói đồng bộ Web Offline & Mobile Android
 
-Sau khi toàn bộ bài test đã PASS 100%, thực hiện bước đóng gói và đồng bộ:
+Sau khi toàn bộ bài test đã PASS 100%, **bắt buộc** thực hiện đầy đủ 3 bước đóng gói, đồng bộ và đẩy code lên GitHub:
 
-### A. Bản Web Offline
-Chạy script Python gộp các file script trong `www/` thành bản HTML đơn vị chơi offline:
-```powershell
-uv run python build_html.py dist/BallgamesPhysics.html
-```
-Xác nhận file `dist/BallgamesPhysics.html` được ghi thành công và đồng bộ sang `docs/index.html` cho GitHub Pages.
+### 1. Bản Web Offline & GitHub Pages (`docs/index.html`)
+- Chạy `uv run python build_html.py dist/BallgamesPhysics.html` để tạo bản offline mới nhất:
+  ```powershell
+  uv run python build_html.py dist/BallgamesPhysics.html
+  ```
+- Đảm bảo `docs/index.html` được đồng bộ chính xác từ bản mới nhất (nếu `build_html.py` chưa tự ghi đè `docs/index.html` thì tự copy `dist/BallgamesPhysics.html` đè sang `docs/index.html`, hoặc cập nhật query version `?v=...` cho các file `.js` trong `docs/` để trình duyệt không bị dính cache cũ).
 
-### B. Cơ chế đồng bộ mã nguồn sang Mobile Android
-- Thư mục nguồn chính của dự án là `www/`.
-- Khi đóng gói ứng dụng Android (hoặc chạy pipeline build APK), mã nguồn từ `www/` sẽ được copy đồng bộ vào thư mục `assets/www/` của dự án Android:
-  - Tất cả các file JavaScript/HTML/CSS trong `www/` (`index.html`, `engine.js`, `audio.js`, `meta.js`, `draw.js`, `highlights.js`, `mp4.js`, `net.js`, `online.js`, `editor.js`, `game.js`).
-  - Thư mục thư viện bên ngoài `www/vendor/` (`peerjs.min.js`).
+### 2. Bản Mobile Android (`android/`)
+- Đồng bộ toàn bộ thay đổi từ `www/` sang `android/` theo đúng quy trình trong `build_apk.sh` và tăng `VERSION_CODE` trong `android/version.env` khi có cập nhật tính năng/sửa lỗi.
 - Trong quá trình phát triển, nếu thêm mới hoặc đổi tên file trong `www/`, **bắt buộc** cập nhật đồng thời ở 3 vị trí:
   1. Thẻ `<script>` trong `www/index.html`.
   2. Mảng script trong `build_html.py`.
   3. Lệnh `cp` sao chép asset trong `build_apk.sh`.
+- Khi phát hành phiên bản mới hoặc tăng version dự án: cập nhật `GAME_VERSION` trong `www/game.js`, thông tin phiên bản trong `README.md` và `CHI_TIET.md`, cùng `VERSION_CODE` (số nguyên tăng dần) và `VERSION_NAME` trong `android/version.env`.
 
-### C. Quy trình phát hành phiên bản mới (Release & Build APK)
-Khi được yêu cầu phát hành phiên bản mới hoặc tăng version dự án:
-1. Cập nhật `GAME_VERSION` trong `www/game.js`.
-2. Cập nhật thông tin phiên bản trong `README.md` và `CHI_TIET.md`.
-3. Cập nhật `VERSION_CODE` và `VERSION_NAME` trong `android/version.env`.
-   - `VERSION_CODE`: Số nguyên tăng dần (dùng cho Android Package Manager nhận diện bản cập nhật).
-   - `VERSION_NAME`: Chuỗi phiên bản (ví dụ: `4.7.2`).
-4. Khi push code lên GitHub (nhánh `main`), workflow `.github/workflows/apk.yml` sẽ tự động kích hoạt, biên dịch APK thông qua `build_apk.sh`, ký bằng keystore và đăng tải bản APK chính thức lên GitHub Releases (`v<VERSION_NAME>`).
+### 3. Tự động Commit & Push lên GitHub (bắt buộc ở bước cuối cùng)
+- Kiểm tra `git status` và xác nhận `git remote -v` trỏ đúng tới `https://github.com/hungpt06013/ballgames-physics`.
+- `git add` toàn bộ thay đổi (bao gồm cả `www/`, `dist/BallgamesPhysics.html`, `docs/index.html`, `android/`, `test/`, `CHI_TIET.md`).
+- Commit với message tiếng Việt/Anh rõ ràng, ngắn gọn và chạy `git push origin main` ngay lập tức để kích hoạt GitHub Pages và GitHub Actions build APK.
 
 ---
 
