@@ -7,7 +7,39 @@
   var PREFIX = 'bgp-room-', ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   function newCode() { var s = ''; for (var i = 0; i < CODE_LEN; i++) s += ALPHA[Math.floor(Math.random() * ALPHA.length)]; return s; }
   function cleanCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN); }
-  function peerOpts() { return window.BGP_PEER_OPTS || { debug: 0 }; } // (tests may point it at another server)
+  function peerOpts() {
+    return window.BGP_PEER_OPTS || {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
+          { urls: 'stun:stun.relay.metered.ca:80' },
+          {
+            urls: 'turn:sg.relay.metered.ca:80',
+            username: '80d39401b48feeb61bdfb9ef',
+            credential: 'NBYXUPjgZTnG7hlH'
+          },
+          {
+            urls: 'turn:sg.relay.metered.ca:80?transport=tcp',
+            username: '80d39401b48feeb61bdfb9ef',
+            credential: 'NBYXUPjgZTnG7hlH'
+          },
+          {
+            urls: 'turn:sg.relay.metered.ca:443',
+            username: '80d39401b48feeb61bdfb9ef',
+            credential: 'NBYXUPjgZTnG7hlH'
+          },
+          {
+            urls: 'turns:sg.relay.metered.ca:443?transport=tcp',
+            username: '80d39401b48feeb61bdfb9ef',
+            credential: 'NBYXUPjgZTnG7hlH'
+          }
+        ]
+      }
+    };
+  } // (tests may point it at another server)
   // tests only (window.BGP_TEST_NET = { lat, jit, loss }): a slower network - each message waits lat + up to jit ms,
   // and that share of the unordered ones is lost. Never set in the game.
   function testSend(c, msg, reliable) {
