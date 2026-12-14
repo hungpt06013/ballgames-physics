@@ -7,38 +7,29 @@
   var PREFIX = 'bgp-room-', ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', CODE_LEN = 5;
   function newCode() { var s = ''; for (var i = 0; i < CODE_LEN; i++) s += ALPHA[Math.floor(Math.random() * ALPHA.length)]; return s; }
   function cleanCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN); }
-  function peerOpts() {
-    return window.BGP_PEER_OPTS || {
-      debug: 0,
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun.cloudflare.com:3478' },
-          { urls: 'stun:stun.relay.metered.ca:80' },
-          {
-            urls: 'turn:sg.relay.metered.ca:80',
-            username: '80d39401b48feeb61bdfb9ef',
-            credential: 'NBYXUPjgZTnG7hlH'
-          },
-          {
-            urls: 'turn:sg.relay.metered.ca:80?transport=tcp',
-            username: '80d39401b48feeb61bdfb9ef',
-            credential: 'NBYXUPjgZTnG7hlH'
-          },
-          {
-            urls: 'turn:sg.relay.metered.ca:443',
-            username: '80d39401b48feeb61bdfb9ef',
-            credential: 'NBYXUPjgZTnG7hlH'
-          },
-          {
-            urls: 'turns:sg.relay.metered.ca:443?transport=tcp',
-            username: '80d39401b48feeb61bdfb9ef',
-            credential: 'NBYXUPjgZTnG7hlH'
-          }
-        ]
-      }
-    };
+  var TURN_WORKER_URL = 'https://bgp-turn.hungpt0604.workers.dev/';
+  var FALLBACK_ICE = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+  ];
+  function fetchIceServers(cb) {
+    if (window.BGP_PEER_OPTS) { cb(window.BGP_PEER_OPTS); return; }
+    var fallback = { debug: 0, config: { iceServers: FALLBACK_ICE } };
+    if (typeof window.fetch !== 'function' || (window.location && window.location.protocol === 'file:')) { cb(fallback); return; }
+    var done = false;
+    var finish = function (opts) { if (done) return; done = true; clearTimeout(t); cb(opts); };
+    var t = setTimeout(function () { finish(fallback); }, 4000);
+    window.fetch(TURN_WORKER_URL)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (Array.isArray(data) && data.length > 0) {
+          finish({ debug: 0, config: { iceServers: FALLBACK_ICE.concat(data) } });
+        } else {
+          finish(fallback);
+        }
+      })
+      .catch(function () { finish(fallback); });
   } // (tests may point it at another server)
   // tests only (window.BGP_TEST_NET = { lat, jit, loss }): a slower network - each message waits lat + up to jit ms,
   // and that share of the unordered ones is lost. Never set in the game.
@@ -56,18 +47,21 @@
   Host.prototype.open = function () {
     var self = this;
     this.code = newCode();
-    var peer = this.peer = new window.Peer(PREFIX + this.code, peerOpts());
-    peer.on('open', function () { if (!self.closed) self.h.ready(self.code); });
-    peer.on('connection', function (c) { self.attach(c); });
-    peer.on('error', function (e) {
+    fetchIceServers(function (opts) {
       if (self.closed) return;
-      if (e.type === 'unavailable-id' && self.tries++ < 6) { try { peer.destroy(); } catch (x) { /* gone */ } self.open(); return; }
-      // the server lost: games keep going (the devices are connected directly); try to come back for new players
-      if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') return;
-      if (e.type === 'peer-unavailable') return;
-      self.h.error(e.type || 'error');
+      var peer = self.peer = new window.Peer(PREFIX + self.code, opts);
+      peer.on('open', function () { if (!self.closed) self.h.ready(self.code); });
+      peer.on('connection', function (c) { self.attach(c); });
+      peer.on('error', function (e) {
+        if (self.closed) return;
+        if (e.type === 'unavailable-id' && self.tries++ < 6) { try { peer.destroy(); } catch (x) { /* gone */ } self.open(); return; }
+        // the server lost: games keep going (the devices are connected directly); try to come back for new players
+        if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') return;
+        if (e.type === 'peer-unavailable') return;
+        self.h.error(e.type || 'error');
+      });
+      peer.on('disconnected', function () { if (!self.closed) setTimeout(function () { try { if (!self.closed && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ } }, 1500); });
     });
-    peer.on('disconnected', function () { if (!self.closed) setTimeout(function () { try { if (!self.closed && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ } }, 1500); });
   };
   Host.prototype.attach = function (c) {
     var self = this, id = c.peer, s = this.conns[id] || (this.conns[id] = { r: null, u: null, ok: false });
@@ -102,23 +96,26 @@
   function Guest(code, h) {
     var self = this;
     this.h = h; this.ok = false; this.done = false;
-    var peer = this.peer = new window.Peer(peerOpts());
-    peer.on('open', function () {
+    this.timer = setTimeout(function () { if (!self.ok) self.end('timeout'); }, 15000);
+    fetchIceServers(function (opts) {
       if (self.done) return;
-      self.r = peer.connect(PREFIX + code, { label: 'r', reliable: true, serialization: 'json' });
-      self.u = peer.connect(PREFIX + code, { label: 'u', reliable: false, serialization: 'json' });
-      [self.r, self.u].forEach(function (c) {
-        c.on('open', function () { if (!self.ok && self.r.open && self.u.open) { self.ok = true; clearTimeout(self.timer); h.open(); } });
-        c.on('data', function (d) { if (!self.done) h.message(d); });
-        c.on('close', function () { self.end('closed'); });
-        c.on('error', function () { self.end('closed'); });
+      var peer = self.peer = new window.Peer(opts);
+      peer.on('open', function () {
+        if (self.done) return;
+        self.r = peer.connect(PREFIX + code, { label: 'r', reliable: true, serialization: 'json' });
+        self.u = peer.connect(PREFIX + code, { label: 'u', reliable: false, serialization: 'json' });
+        [self.r, self.u].forEach(function (c) {
+          c.on('open', function () { if (!self.ok && self.r.open && self.u.open) { self.ok = true; clearTimeout(self.timer); h.open(); } });
+          c.on('data', function (d) { if (!self.done) h.message(d); });
+          c.on('close', function () { self.end('closed'); });
+          c.on('error', function () { self.end('closed'); });
+        });
+      });
+      peer.on('error', function (e) {
+        if (e.type === 'peer-unavailable') self.end('nohost');
+        else if (!self.ok) self.end(e.type || 'error');
       });
     });
-    peer.on('error', function (e) {
-      if (e.type === 'peer-unavailable') self.end('nohost');
-      else if (!self.ok) self.end(e.type || 'error');
-    });
-    this.timer = setTimeout(function () { if (!self.ok) self.end('timeout'); }, 15000);
   }
   Guest.prototype.end = function (why) {
     if (this.done) return;
