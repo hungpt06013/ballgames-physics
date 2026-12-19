@@ -3770,7 +3770,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.7.9';
+  var GAME_VERSION = '4.7.10';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -3968,6 +3968,25 @@
     };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, byHand); else byHand(); } catch (e) { byHand(); }
   }
+  function downloadSaveTxt(code) {
+    var d = new Date(), pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    var fname = 'ballgames-save-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.txt';
+    var blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+    var isNative = !!(window.BGNative && typeof window.BGNative.appVersion === 'function' && window.BGNative.appVersion());
+    if (isNative && navigator.share && typeof File === 'function') {
+      try {
+        var file = new File([blob], fname, { type: 'text/plain' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'Ballgames Physics – Dữ liệu (' + fname + ')' }).catch(function () { /* closed */ });
+          return;
+        }
+      } catch (e) { /* fall through to anchor download */ }
+    }
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    toast('💾 Đã tải file ' + fname);
+  }
   $('saveExportBtn').addEventListener('click', function () {
     Snd.click();
     var body = document.createElement('div'); body.className = 'cuCodeBox';
@@ -3978,12 +3997,15 @@
     var cb = document.createElement('input'); cb.type = 'checkbox';
     lab.appendChild(cb); lab.appendChild(document.createTextNode('Bỏ lịch sử trận đấu (cho mã ngắn gọn ~100 ký tự)'));
     var acts = document.createElement('div'); acts.className = 'cuActs';
+    var dl = document.createElement('button'); dl.className = 'btn blue'; dl.id = 'saveExportTxt'; dl.textContent = '💾 Tải file .txt';
+    dl.addEventListener('click', function () { Snd.click(); if (box.value) downloadSaveTxt(box.value); });
+    acts.appendChild(dl);
     var cp = document.createElement('button'); cp.className = 'btn green'; cp.textContent = '📋 Chép mã';
     cp.addEventListener('click', function () { Snd.click(); copySaveText(box.value, box); });
     acts.appendChild(cp);
     var sh = null;
     if (navigator.share) {
-      sh = document.createElement('button'); sh.className = 'btn blue'; sh.textContent = '📤 Gửi';
+      sh = document.createElement('button'); sh.className = 'btn'; sh.textContent = '📤 Gửi';
       sh.addEventListener('click', function () { Snd.click(); try { navigator.share({ title: 'Ballgames Physics – Mã dữ liệu', text: box.value }).catch(function () { /* closed */ }); } catch (e) { copySaveText(box.value, box); } });
       acts.appendChild(sh);
     }
@@ -3994,7 +4016,7 @@
         var s = Meta.summarizeSave(Meta.exportStorage(null, { skipHistory: skipH }).d);
         p.textContent = 'Trong mã có: ' + fmtSaveSummary(s) + '.';
         box.value = code;
-        hint.textContent = 'Độ dài mã: ' + code.length + ' ký tự. Sang máy mới vào ⚙️ Cài đặt → 📥 Nhập mã để chép sang.';
+        hint.innerHTML = 'Độ dài mã: <b>' + code.length + ' ký tự</b>.<br>📧 <b>Cách chuyển sang máy khác:</b> Bấm <b>💾 Tải file .txt</b> → mở <b>Gmail</b> tự gửi file đó cho chính mình → sang máy kia mở Gmail tải file .txt về → vào <b>⚙️ Cài đặt → 📥 Nhập mã → 📂 Chọn file .txt</b>.';
       });
     }
     cb.addEventListener('change', function () { Snd.click(); refreshCode(); });
@@ -4007,37 +4029,53 @@
   $('saveImportBtn').addEventListener('click', function () {
     Snd.click();
     var body = document.createElement('div'); body.className = 'cuCodeBox';
-    var p = document.createElement('p'); p.textContent = 'Dán mã thiết bị cũ vào đây (mã bắt đầu bằng B1):';
+    var p = document.createElement('p'); p.textContent = 'Chọn file .txt đã tải về từ Gmail hoặc dán mã thiết bị cũ vào đây:';
+    var fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = '.txt,text/plain'; fileIn.className = 'hidden';
     var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeIn'; box.rows = 4; box.spellcheck = false; box.placeholder = 'B1z…';
-    var info = document.createElement('p'); info.className = 'hint'; info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.';
+    var info = document.createElement('p'); info.className = 'hint'; info.textContent = '💡 Mở Gmail trên máy này, tải file .txt bạn đã gửi về rồi bấm 📂 Chọn file .txt. ⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.';
     var err = document.createElement('div'); err.className = 'cuErr';
     var acts = document.createElement('div'); acts.className = 'cuActs';
+    var pick = document.createElement('button'); pick.className = 'btn blue'; pick.id = 'saveImportFile'; pick.textContent = '📂 Chọn file .txt';
+    pick.addEventListener('click', function () { Snd.click(); fileIn.click(); });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files && fileIn.files[0]; fileIn.value = '';
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        box.value = String(rd.result || '').trim();
+        err.textContent = '';
+        box.dispatchEvent(new Event('input'));
+        toast('📄 Đã đọc file ' + f.name);
+      };
+      rd.onerror = function () { err.textContent = 'Không đọc được file này – hãy thử chọn lại hoặc dán mã trực tiếp.'; };
+      rd.readAsText(f);
+    });
     var go = document.createElement('button'); go.className = 'btn green'; go.id = 'saveImportGo'; go.textContent = '📥 Khôi phục & Tải lại';
     var seq = 0;
     box.addEventListener('input', function () {
       err.textContent = '';
       var curSeq = ++seq, val = box.value.trim();
-      if (!val) { info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.'; return; }
+      if (!val) { info.textContent = '💡 Mở Gmail trên máy này, tải file .txt bạn đã gửi về rồi bấm 📂 Chọn file .txt. ⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.'; return; }
       Meta.decodeSave(val).then(function (d) {
         if (curSeq !== seq) return;
-        if (d) info.textContent = '✔ Mã hợp lệ (' + fmtSaveSummary(Meta.summarizeSave(d)) + '). Bấm nút dưới để chép sang máy này.';
+        if (d) info.textContent = '✔ Mã hợp lệ (' + fmtSaveSummary(Meta.summarizeSave(d)) + '). Bấm 📥 Khôi phục & Tải lại để chép sang máy này.';
         else info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.';
       });
     });
     go.addEventListener('click', function () {
       Snd.click();
       var val = box.value.trim();
-      if (!val) { err.textContent = 'Dán mã vào ô trên trước nhé.'; return; }
+      if (!val) { err.textContent = 'Hãy chọn file .txt hoặc dán mã vào ô trên trước nhé.'; return; }
       Meta.decodeSave(val).then(function (d) {
-        if (!d) { err.textContent = 'Mã không đúng hoặc bị thiếu – hãy chép lại đầy đủ cả mã (từ B1 tới hết).'; return; }
+        if (!d) { err.textContent = 'Mã không đúng hoặc bị thiếu – hãy kiểm tra lại file .txt hoặc chép đầy đủ cả mã (từ B1 tới hết).'; return; }
         Meta.applySave(d);
         var cls = document.querySelector('#dlgBtns .btn'); if (cls) cls.click();
         toast('✅ Đã chép dữ liệu sang máy này! Đang tải lại…');
         setTimeout(function () { try { location.reload(); } catch (e) { /* test env */ } }, 250);
       });
     });
-    acts.appendChild(go);
-    body.appendChild(p); body.appendChild(box); body.appendChild(info); body.appendChild(err); body.appendChild(acts);
+    acts.appendChild(pick); acts.appendChild(go);
+    body.appendChild(p); body.appendChild(fileIn); body.appendChild(box); body.appendChild(info); body.appendChild(err); body.appendChild(acts);
     dialog('📥 Nhập mã thiết bị', body, [['Huỷ', null]], null);
     setTimeout(function () { try { box.focus(); } catch (e) { /* no keyboard */ } }, 60);
   });
