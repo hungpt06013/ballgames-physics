@@ -29,11 +29,18 @@ async function run() {
   });
 
   var code = await Meta.encodeSave(src);
-  assert.ok(/^BGPS1\.[zj]\.[A-Za-z0-9_-]+\.[0-9a-z]{6}$/.test(code), 'valid code format: ' + code.slice(0, 20));
+  assert.ok(/^B1[zj][A-Za-z0-9_-]+\.[0-9a-z]{4}$/.test(code), 'valid code format: ' + code.slice(0, 20));
+
+  var shortCode = await Meta.encodeSave(src, { skipHistory: true });
+  var metaOnly = makeStore({ bgp_meta: JSON.stringify({ coins: 420, ball: 'gold', owned: { hat: { none: 1, cap: 1, crown: 1 }, ball: { classic: 1, gold: 1 } } }) });
+  var metaCode = await Meta.encodeSave(metaOnly);
 
   var decoded = await Meta.decodeSave(code);
   assert.ok(decoded, 'decoded should not be null');
   assert.strictEqual(decoded.other_key, undefined, 'non-bgp keys must not be exported');
+  assert.strictEqual(decoded.bgp_meta.owned.hat.none, 1, 'default owned item restored');
+  assert.strictEqual(decoded.bgp_meta.profiles.length, 4, '4 profiles restored');
+  assert.strictEqual(decoded.bgp_meta.profiles[0].name, 'Tuấn Anh', 'profile name restored');
 
   var sum = Meta.summarizeSave(decoded);
   assert.deepStrictEqual(sum, { coins: 420, matches: 2, customs: 1, derbies: 1, trainBest: 12 });
@@ -62,7 +69,7 @@ async function run() {
   assert.strictEqual(JSON.parse(dst.getItem('bgp_derbies'))[0].name, 'Siêu Kinh Điển');
   assert.strictEqual(JSON.parse(dst.getItem('bgp_trainingBest')).save, 12);
 
-  console.log('savecode.cjs: ALL PASS (code len=' + code.length + ')');
+  console.log('savecode.cjs: ALL PASS (full=' + code.length + ', skipHistory=' + shortCode.length + ', metaOnly=' + metaCode.length + ')');
 }
 
 run().catch(function (e) { console.error(e); process.exit(1); });

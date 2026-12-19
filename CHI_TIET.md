@@ -1,4 +1,4 @@
-# Ballgames Physics – chi tiết luật và kỹ thuật (v4.7.8)
+# Ballgames Physics – chi tiết luật và kỹ thuật (v4.7.9)
 
 Bản ngắn gọn: [README](README.md). Ở đây là mọi luật chính xác và ghi chú kỹ thuật, cho ai sửa game.
 

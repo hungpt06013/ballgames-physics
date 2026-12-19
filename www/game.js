@@ -3770,7 +3770,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.7.8';
+  var GAME_VERSION = '4.7.9';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -3970,32 +3970,45 @@
   }
   $('saveExportBtn').addEventListener('click', function () {
     Snd.click();
-    Meta.encodeSave().then(function (code) {
-      var s = Meta.summarizeSave(Meta.exportStorage().d);
-      var body = document.createElement('div'); body.className = 'cuCodeBox';
-      var p = document.createElement('p'); p.textContent = 'Trong mã có: ' + fmtSaveSummary(s) + '.';
-      var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeOut'; box.readOnly = true; box.rows = 4; box.spellcheck = false; box.value = code;
-      box.addEventListener('focus', function () { try { box.select(); } catch (e) { /* old browsers */ } });
-      var acts = document.createElement('div'); acts.className = 'cuActs';
-      var cp = document.createElement('button'); cp.className = 'btn green'; cp.textContent = '📋 Chép mã';
-      cp.addEventListener('click', function () { Snd.click(); copySaveText(code, box); });
-      acts.appendChild(cp);
-      if (navigator.share) {
-        var sh = document.createElement('button'); sh.className = 'btn blue'; sh.textContent = '📤 Gửi';
-        sh.addEventListener('click', function () { Snd.click(); try { navigator.share({ title: 'Ballgames Physics – Mã dữ liệu', text: code }).catch(function () { /* closed */ }); } catch (e) { copySaveText(code, box); } });
-        acts.appendChild(sh);
-      }
-      var hint = document.createElement('p'); hint.className = 'hint';
-      hint.textContent = 'Độ dài mã: ' + code.length + ' ký tự. Gồm toàn bộ tiến trình, xu, trang phục, cài đặt, lịch sử, môn tự tạo, derby và sân tập (không gồm video highlight hay file nhạc tải lên). Sang máy mới vào ⚙️ Cài đặt → 📥 Nhập mã để chép sang.';
-      body.appendChild(p); body.appendChild(box); body.appendChild(acts); body.appendChild(hint);
-      dialog('📤 Mã dữ liệu thiết bị', body, [['Đóng', null]], null);
-    });
+    var body = document.createElement('div'); body.className = 'cuCodeBox';
+    var p = document.createElement('p');
+    var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeOut'; box.readOnly = true; box.rows = 4; box.spellcheck = false;
+    box.addEventListener('focus', function () { try { box.select(); } catch (e) { /* old browsers */ } });
+    var lab = document.createElement('label'); lab.className = 'radio';
+    var cb = document.createElement('input'); cb.type = 'checkbox';
+    lab.appendChild(cb); lab.appendChild(document.createTextNode('Bỏ lịch sử trận đấu (cho mã ngắn gọn ~100 ký tự)'));
+    var acts = document.createElement('div'); acts.className = 'cuActs';
+    var cp = document.createElement('button'); cp.className = 'btn green'; cp.textContent = '📋 Chép mã';
+    cp.addEventListener('click', function () { Snd.click(); copySaveText(box.value, box); });
+    acts.appendChild(cp);
+    var sh = null;
+    if (navigator.share) {
+      sh = document.createElement('button'); sh.className = 'btn blue'; sh.textContent = '📤 Gửi';
+      sh.addEventListener('click', function () { Snd.click(); try { navigator.share({ title: 'Ballgames Physics – Mã dữ liệu', text: box.value }).catch(function () { /* closed */ }); } catch (e) { copySaveText(box.value, box); } });
+      acts.appendChild(sh);
+    }
+    var hint = document.createElement('p'); hint.className = 'hint';
+    function refreshCode() {
+      var skipH = cb.checked;
+      Meta.encodeSave(null, { skipHistory: skipH }).then(function (code) {
+        var s = Meta.summarizeSave(Meta.exportStorage(null, { skipHistory: skipH }).d);
+        p.textContent = 'Trong mã có: ' + fmtSaveSummary(s) + '.';
+        box.value = code;
+        hint.textContent = 'Độ dài mã: ' + code.length + ' ký tự. Sang máy mới vào ⚙️ Cài đặt → 📥 Nhập mã để chép sang.';
+      });
+    }
+    cb.addEventListener('change', function () { Snd.click(); refreshCode(); });
+    body.appendChild(p); body.appendChild(box);
+    if (HL.history().length) body.appendChild(lab);
+    body.appendChild(acts); body.appendChild(hint);
+    refreshCode();
+    dialog('📤 Mã dữ liệu thiết bị', body, [['Đóng', null]], null);
   });
   $('saveImportBtn').addEventListener('click', function () {
     Snd.click();
     var body = document.createElement('div'); body.className = 'cuCodeBox';
-    var p = document.createElement('p'); p.textContent = 'Dán mã thiết bị cũ vào đây (mã bắt đầu bằng BGPS1.):';
-    var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeIn'; box.rows = 4; box.spellcheck = false; box.placeholder = 'BGPS1.…';
+    var p = document.createElement('p'); p.textContent = 'Dán mã thiết bị cũ vào đây (mã bắt đầu bằng B1):';
+    var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeIn'; box.rows = 4; box.spellcheck = false; box.placeholder = 'B1z…';
     var info = document.createElement('p'); info.className = 'hint'; info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.';
     var err = document.createElement('div'); err.className = 'cuErr';
     var acts = document.createElement('div'); acts.className = 'cuActs';
@@ -4016,7 +4029,7 @@
       var val = box.value.trim();
       if (!val) { err.textContent = 'Dán mã vào ô trên trước nhé.'; return; }
       Meta.decodeSave(val).then(function (d) {
-        if (!d) { err.textContent = 'Mã không đúng hoặc bị thiếu – hãy chép lại đầy đủ cả mã (từ BGPS1. tới hết).'; return; }
+        if (!d) { err.textContent = 'Mã không đúng hoặc bị thiếu – hãy chép lại đầy đủ cả mã (từ B1 tới hết).'; return; }
         Meta.applySave(d);
         var cls = document.querySelector('#dlgBtns .btn'); if (cls) cls.click();
         toast('✅ Đã chép dữ liệu sang máy này! Đang tải lại…');
