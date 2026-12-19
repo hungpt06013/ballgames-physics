@@ -679,6 +679,8 @@
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>
     <div class="row"><span class="hint" id="hlUsage"></span><button class="btn" id="hlClearAll">🗑️ Xoá tất cả highlight</button></div>
+    <div class="sub">💾 Chuyển dữ liệu sang máy khác <small class="hint">· xu, trang phục, lịch sử, môn tự tạo, derby, sân tập</small></div>
+    <div class="row"><button class="btn blue" id="saveExportBtn">📤 Lấy mã thiết bị</button><button class="btn green" id="saveImportBtn">📥 Nhập mã</button></div>
     <div class="row" id="rowVer"><span>📱 Phiên bản <small class="hint" id="verTxt"></small></span><button class="btn" id="updCheck">🔄 Kiểm tra cập nhật</button></div>
     <div class="tools stickyBar">
       <button class="btn" data-act="defaults">↺ Mặc định</button>
@@ -3497,7 +3499,120 @@
     return null;
   }
 
-  window.BGMeta = {
+  // ---------- device save code (v4.7.8): export & import all bgp_* localStorage data ----------
+  var SAVE_TAG = 'BGPS1';
+  function toUtf8(str) {
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(str);
+    var bin = unescape(encodeURIComponent(str)), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function fromUtf8(bytes) {
+    if (typeof TextDecoder === 'function') return new TextDecoder().decode(bytes);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(bin));
+  }
+  function toB64Url(bytes) {
+    var bin = '', i;
+    for (i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function fromB64Url(str) {
+    var b64 = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function fnv1a6(s) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    var r = h.toString(36);
+    while (r.length < 6) r = '0' + r;
+    return r;
+  }
+  function pipeStream(bytes, stream) {
+    var w = stream.writable.getWriter();
+    w.write(bytes); w.close();
+    return new Response(stream.readable).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
+  }
+  function exportStorage(store) {
+    var st = store || (typeof localStorage !== 'undefined' ? localStorage : null);
+    var d = {};
+    if (st) {
+      for (var i = 0; i < st.length; i++) {
+        var k = st.key(i);
+        if (!k || k.indexOf('bgp_') !== 0) continue;
+        var raw = st.getItem(k);
+        if (raw === null) continue;
+        try { d[k] = JSON.parse(raw); } catch (e) { d[k] = { __raw: raw }; }
+      }
+    }
+    return { v: 1, d: d };
+  }
+  function encodeSave(store) {
+    var bytes = toUtf8(JSON.stringify(exportStorage(store)));
+    var canZip = typeof CompressionStream === 'function' && typeof Response === 'function';
+    var p = canZip
+      ? pipeStream(bytes, new CompressionStream('deflate-raw')).then(function (z) { return { m: 'z', b: z }; }, function () { return { m: 'j', b: bytes }; })
+      : Promise.resolve({ m: 'j', b: bytes });
+    return p.then(function (res) {
+      var body = SAVE_TAG + '.' + res.m + '.' + toB64Url(res.b);
+      return body + '.' + fnv1a6(body);
+    });
+  }
+  function decodeSave(code) {
+    var clean = String(code || '').replace(/\s+/g, '');
+    var m = /^BGPS1\.([zj])\.([A-Za-z0-9_+/-]+=*)\.([0-9a-z]{6})$/i.exec(clean);
+    if (!m) return Promise.resolve(null);
+    var mode = m[1].toLowerCase(), b64 = m[2], sum = m[3].toLowerCase();
+    if (fnv1a6(SAVE_TAG + '.' + mode + '.' + b64) !== sum) return Promise.resolve(null);
+    var rawBytes;
+    try { rawBytes = fromB64Url(b64); } catch (e) { return Promise.resolve(null); }
+    var p = mode === 'z'
+      ? (typeof DecompressionStream === 'function' && typeof Response === 'function'
+          ? pipeStream(rawBytes, new DecompressionStream('deflate-raw'))
+          : Promise.reject(new Error('unsupported')))
+      : Promise.resolve(rawBytes);
+    return p.then(function (bytes) {
+      var obj = JSON.parse(fromUtf8(bytes));
+      if (!obj || obj.v !== 1 || !obj.d || typeof obj.d !== 'object' || Array.isArray(obj.d)) return null;
+      return obj.d;
+    }).catch(function () { return null; });
+  }
+  function summarizeSave(d) {
+    var meta = d && d.bgp_meta ? d.bgp_meta : {};
+    var hist = d && Array.isArray(d.bgp_history) ? d.bgp_history : [];
+    var cust = d && Array.isArray(d.bgp_customs) ? d.bgp_customs : [];
+    var derb = d && Array.isArray(d.bgp_derbies) ? d.bgp_derbies : [];
+    var tr = d && d.bgp_trainingBest ? d.bgp_trainingBest : {};
+    return {
+      coins: meta.coins || 0,
+      matches: hist.length,
+      customs: cust.length,
+      derbies: derb.length,
+      trainBest: tr.save || 0
+    };
+  }
+  function applySave(d, store) {
+    var st = store || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!st || !d || typeof d !== 'object') return false;
+    var oldKeys = [], i;
+    for (i = 0; i < st.length; i++) {
+      var k = st.key(i);
+      if (k && k.indexOf('bgp_') === 0) oldKeys.push(k);
+    }
+    for (i = 0; i < oldKeys.length; i++) st.removeItem(oldKeys[i]);
+    Object.keys(d).forEach(function (key) {
+      if (key.indexOf('bgp_') !== 0) return;
+      var val = d[key];
+      st.setItem(key, val && typeof val === 'object' && typeof val.__raw === 'string' && Object.keys(val).length === 1 ? val.__raw : JSON.stringify(val));
+    });
+    return true;
+  }
+
+  var api = {
     D: D, COLORS: COLORS, SHOP: SHOP, SHOP_TABS: SHOP_TABS,
     save: persist, load: load, store: save, find: find,
     coins: function () { return D.coins; },
@@ -3517,8 +3632,12 @@
     profile: function (i) { return i === 'bot' ? D.bot : D.profiles[i]; },
     color: function (i) { return COLORS[this.profile(i).color] || COLORS[0]; },
     stats: function () { return D.stats; },
-    resetStats: function () { D.stats = defaultStats(); persist(); }
+    resetStats: function () { D.stats = defaultStats(); persist(); },
+    exportStorage: exportStorage, encodeSave: encodeSave, decodeSave: decodeSave,
+    summarizeSave: summarizeSave, applySave: applySave
   };
+  if (typeof window !== 'undefined') window.BGMeta = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
 
 </script>
@@ -10761,7 +10880,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.7.7';
+  var GAME_VERSION = '4.7.8';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -10945,6 +11064,79 @@
         refreshUsage(); toast((cb.checked ? 'Đã xoá highlight và lịch sử trận đấu' : 'Đã xoá tất cả highlight') + (keep ? ' (trừ trận yêu thích ⭐)' : ''));
       });
     });
+  });
+
+  // ---------- device save code (v4.7.8): export & import all bgp_* data ----------
+  function fmtSaveSummary(s) {
+    return '🪙 ' + s.coins + ' xu · 📜 ' + s.matches + ' trận · 🛠️ ' + s.customs + ' môn tự tạo · 🏆 ' + s.derbies + ' derby' + (s.trainBest ? ' · 🏋 Kỷ lục ' + s.trainBest : '');
+  }
+  function copySaveText(t, box) {
+    var ok = function () { toast('✅ Đã chép mã thiết bị'); };
+    var byHand = function () {
+      try { box.focus(); box.select(); box.setSelectionRange(0, t.length); if (document.execCommand('copy')) { ok(); return; } } catch (e) { /* not allowed */ }
+      toast('Giữ ngón tay vào ô mã để chép');
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, byHand); else byHand(); } catch (e) { byHand(); }
+  }
+  $('saveExportBtn').addEventListener('click', function () {
+    Snd.click();
+    Meta.encodeSave().then(function (code) {
+      var s = Meta.summarizeSave(Meta.exportStorage().d);
+      var body = document.createElement('div'); body.className = 'cuCodeBox';
+      var p = document.createElement('p'); p.textContent = 'Trong mã có: ' + fmtSaveSummary(s) + '.';
+      var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeOut'; box.readOnly = true; box.rows = 4; box.spellcheck = false; box.value = code;
+      box.addEventListener('focus', function () { try { box.select(); } catch (e) { /* old browsers */ } });
+      var acts = document.createElement('div'); acts.className = 'cuActs';
+      var cp = document.createElement('button'); cp.className = 'btn green'; cp.textContent = '📋 Chép mã';
+      cp.addEventListener('click', function () { Snd.click(); copySaveText(code, box); });
+      acts.appendChild(cp);
+      if (navigator.share) {
+        var sh = document.createElement('button'); sh.className = 'btn blue'; sh.textContent = '📤 Gửi';
+        sh.addEventListener('click', function () { Snd.click(); try { navigator.share({ title: 'Ballgames Physics – Mã dữ liệu', text: code }).catch(function () { /* closed */ }); } catch (e) { copySaveText(code, box); } });
+        acts.appendChild(sh);
+      }
+      var hint = document.createElement('p'); hint.className = 'hint';
+      hint.textContent = 'Độ dài mã: ' + code.length + ' ký tự. Gồm toàn bộ tiến trình, xu, trang phục, cài đặt, lịch sử, môn tự tạo, derby và sân tập (không gồm video highlight hay file nhạc tải lên). Sang máy mới vào ⚙️ Cài đặt → 📥 Nhập mã để chép sang.';
+      body.appendChild(p); body.appendChild(box); body.appendChild(acts); body.appendChild(hint);
+      dialog('📤 Mã dữ liệu thiết bị', body, [['Đóng', null]], null);
+    });
+  });
+  $('saveImportBtn').addEventListener('click', function () {
+    Snd.click();
+    var body = document.createElement('div'); body.className = 'cuCodeBox';
+    var p = document.createElement('p'); p.textContent = 'Dán mã thiết bị cũ vào đây (mã bắt đầu bằng BGPS1.):';
+    var box = document.createElement('textarea'); box.className = 'cuCode'; box.id = 'saveCodeIn'; box.rows = 4; box.spellcheck = false; box.placeholder = 'BGPS1.…';
+    var info = document.createElement('p'); info.className = 'hint'; info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.';
+    var err = document.createElement('div'); err.className = 'cuErr';
+    var acts = document.createElement('div'); acts.className = 'cuActs';
+    var go = document.createElement('button'); go.className = 'btn green'; go.id = 'saveImportGo'; go.textContent = '📥 Khôi phục & Tải lại';
+    var seq = 0;
+    box.addEventListener('input', function () {
+      err.textContent = '';
+      var curSeq = ++seq, val = box.value.trim();
+      if (!val) { info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.'; return; }
+      Meta.decodeSave(val).then(function (d) {
+        if (curSeq !== seq) return;
+        if (d) info.textContent = '✔ Mã hợp lệ (' + fmtSaveSummary(Meta.summarizeSave(d)) + '). Bấm nút dưới để chép sang máy này.';
+        else info.textContent = '⚠️ Dữ liệu hiện tại trên máy này sẽ được thay bằng dữ liệu trong mã.';
+      });
+    });
+    go.addEventListener('click', function () {
+      Snd.click();
+      var val = box.value.trim();
+      if (!val) { err.textContent = 'Dán mã vào ô trên trước nhé.'; return; }
+      Meta.decodeSave(val).then(function (d) {
+        if (!d) { err.textContent = 'Mã không đúng hoặc bị thiếu – hãy chép lại đầy đủ cả mã (từ BGPS1. tới hết).'; return; }
+        Meta.applySave(d);
+        var cls = document.querySelector('#dlgBtns .btn'); if (cls) cls.click();
+        toast('✅ Đã chép dữ liệu sang máy này! Đang tải lại…');
+        setTimeout(function () { try { location.reload(); } catch (e) { /* test env */ } }, 250);
+      });
+    });
+    acts.appendChild(go);
+    body.appendChild(p); body.appendChild(box); body.appendChild(info); body.appendChild(err); body.appendChild(acts);
+    dialog('📥 Nhập mã thiết bị', body, [['Huỷ', null]], null);
+    setTimeout(function () { try { box.focus(); } catch (e) { /* no keyboard */ } }, 60);
   });
 
   // ---------- match history ----------

@@ -129,7 +129,120 @@
     return null;
   }
 
-  window.BGMeta = {
+  // ---------- device save code (v4.7.8): export & import all bgp_* localStorage data ----------
+  var SAVE_TAG = 'BGPS1';
+  function toUtf8(str) {
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(str);
+    var bin = unescape(encodeURIComponent(str)), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function fromUtf8(bytes) {
+    if (typeof TextDecoder === 'function') return new TextDecoder().decode(bytes);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(bin));
+  }
+  function toB64Url(bytes) {
+    var bin = '', i;
+    for (i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function fromB64Url(str) {
+    var b64 = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function fnv1a6(s) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    var r = h.toString(36);
+    while (r.length < 6) r = '0' + r;
+    return r;
+  }
+  function pipeStream(bytes, stream) {
+    var w = stream.writable.getWriter();
+    w.write(bytes); w.close();
+    return new Response(stream.readable).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
+  }
+  function exportStorage(store) {
+    var st = store || (typeof localStorage !== 'undefined' ? localStorage : null);
+    var d = {};
+    if (st) {
+      for (var i = 0; i < st.length; i++) {
+        var k = st.key(i);
+        if (!k || k.indexOf('bgp_') !== 0) continue;
+        var raw = st.getItem(k);
+        if (raw === null) continue;
+        try { d[k] = JSON.parse(raw); } catch (e) { d[k] = { __raw: raw }; }
+      }
+    }
+    return { v: 1, d: d };
+  }
+  function encodeSave(store) {
+    var bytes = toUtf8(JSON.stringify(exportStorage(store)));
+    var canZip = typeof CompressionStream === 'function' && typeof Response === 'function';
+    var p = canZip
+      ? pipeStream(bytes, new CompressionStream('deflate-raw')).then(function (z) { return { m: 'z', b: z }; }, function () { return { m: 'j', b: bytes }; })
+      : Promise.resolve({ m: 'j', b: bytes });
+    return p.then(function (res) {
+      var body = SAVE_TAG + '.' + res.m + '.' + toB64Url(res.b);
+      return body + '.' + fnv1a6(body);
+    });
+  }
+  function decodeSave(code) {
+    var clean = String(code || '').replace(/\s+/g, '');
+    var m = /^BGPS1\.([zj])\.([A-Za-z0-9_+/-]+=*)\.([0-9a-z]{6})$/i.exec(clean);
+    if (!m) return Promise.resolve(null);
+    var mode = m[1].toLowerCase(), b64 = m[2], sum = m[3].toLowerCase();
+    if (fnv1a6(SAVE_TAG + '.' + mode + '.' + b64) !== sum) return Promise.resolve(null);
+    var rawBytes;
+    try { rawBytes = fromB64Url(b64); } catch (e) { return Promise.resolve(null); }
+    var p = mode === 'z'
+      ? (typeof DecompressionStream === 'function' && typeof Response === 'function'
+          ? pipeStream(rawBytes, new DecompressionStream('deflate-raw'))
+          : Promise.reject(new Error('unsupported')))
+      : Promise.resolve(rawBytes);
+    return p.then(function (bytes) {
+      var obj = JSON.parse(fromUtf8(bytes));
+      if (!obj || obj.v !== 1 || !obj.d || typeof obj.d !== 'object' || Array.isArray(obj.d)) return null;
+      return obj.d;
+    }).catch(function () { return null; });
+  }
+  function summarizeSave(d) {
+    var meta = d && d.bgp_meta ? d.bgp_meta : {};
+    var hist = d && Array.isArray(d.bgp_history) ? d.bgp_history : [];
+    var cust = d && Array.isArray(d.bgp_customs) ? d.bgp_customs : [];
+    var derb = d && Array.isArray(d.bgp_derbies) ? d.bgp_derbies : [];
+    var tr = d && d.bgp_trainingBest ? d.bgp_trainingBest : {};
+    return {
+      coins: meta.coins || 0,
+      matches: hist.length,
+      customs: cust.length,
+      derbies: derb.length,
+      trainBest: tr.save || 0
+    };
+  }
+  function applySave(d, store) {
+    var st = store || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!st || !d || typeof d !== 'object') return false;
+    var oldKeys = [], i;
+    for (i = 0; i < st.length; i++) {
+      var k = st.key(i);
+      if (k && k.indexOf('bgp_') === 0) oldKeys.push(k);
+    }
+    for (i = 0; i < oldKeys.length; i++) st.removeItem(oldKeys[i]);
+    Object.keys(d).forEach(function (key) {
+      if (key.indexOf('bgp_') !== 0) return;
+      var val = d[key];
+      st.setItem(key, val && typeof val === 'object' && typeof val.__raw === 'string' && Object.keys(val).length === 1 ? val.__raw : JSON.stringify(val));
+    });
+    return true;
+  }
+
+  var api = {
     D: D, COLORS: COLORS, SHOP: SHOP, SHOP_TABS: SHOP_TABS,
     save: persist, load: load, store: save, find: find,
     coins: function () { return D.coins; },
@@ -149,6 +262,10 @@
     profile: function (i) { return i === 'bot' ? D.bot : D.profiles[i]; },
     color: function (i) { return COLORS[this.profile(i).color] || COLORS[0]; },
     stats: function () { return D.stats; },
-    resetStats: function () { D.stats = defaultStats(); persist(); }
+    resetStats: function () { D.stats = defaultStats(); persist(); },
+    exportStorage: exportStorage, encodeSave: encodeSave, decodeSave: decodeSave,
+    summarizeSave: summarizeSave, applySave: applySave
   };
+  if (typeof window !== 'undefined') window.BGMeta = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
