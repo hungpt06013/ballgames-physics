@@ -508,5 +508,57 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                 videoFile = null;
             }
         }
+
+        /**
+         * Saves a UTF-8 text file (e.g. device save code) into Download/Ballgames so it shows up
+         * in Files / Downloads / Recent. Returns the saved path, or "" on failure.
+         */
+        @JavascriptInterface
+        public String saveTextFile(String name, String text) {
+            if (name == null || text == null) return "";
+            name = name.replaceAll("[^A-Za-z0-9_.-]", "_");
+            byte[] data;
+            try {
+                data = text.getBytes("UTF-8");
+            } catch (Exception e) {
+                data = text.getBytes();
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    cv.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ballgames");
+                    cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) return "";
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        if (out == null) { getContentResolver().delete(uri, null, null); return ""; }
+                        out.write(data);
+                    }
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(uri, done, null, null);
+                    return "Download/Ballgames/" + name;
+                }
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Ballgames");
+                String label = "Download/Ballgames/";
+                if (!dir.exists() && !dir.mkdirs()) {
+                    dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    label = "Android/data/" + getPackageName() + "/files/Download/";
+                }
+                if (dir == null) return "";
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, name);
+                try (FileOutputStream out = new FileOutputStream(f)) {
+                    out.write(data);
+                }
+                MediaScannerConnection.scanFile(MainActivity.this, new String[] { f.getAbsolutePath() },
+                        new String[] { "text/plain" }, null);
+                return label + name;
+            } catch (Exception e) {
+                return "";
+            }
+        }
     }
 }

@@ -3770,7 +3770,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.7.10';
+  var GAME_VERSION = '4.7.11';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -3971,16 +3971,28 @@
   function downloadSaveTxt(code) {
     var d = new Date(), pad = function (n) { return n < 10 ? '0' + n : '' + n; };
     var fname = 'ballgames-save-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.txt';
+    var N = window.BGNative;
+    if (N && typeof N.saveTextFile === 'function') {
+      var where = '';
+      try { where = String(N.saveTextFile(fname, code) || ''); } catch (e) { where = ''; }
+      if (where) toast('💾 Đã lưu: ' + where);
+      else toast('❌ Không lưu được file – hãy bấm 📋 Chép mã');
+      return;
+    }
     var blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
-    var isNative = !!(window.BGNative && typeof window.BGNative.appVersion === 'function' && window.BGNative.appVersion());
-    if (isNative && navigator.share && typeof File === 'function') {
-      try {
-        var file = new File([blob], fname, { type: 'text/plain' });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: 'Ballgames Physics – Dữ liệu (' + fname + ')' }).catch(function () { /* closed */ });
-          return;
-        }
-      } catch (e) { /* fall through to anchor download */ }
+    var isNative = !!(N && typeof N.appVersion === 'function' && N.appVersion());
+    if (isNative) {
+      if (navigator.share && typeof File === 'function') {
+        try {
+          var file = new File([blob], fname, { type: 'text/plain' });
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'Ballgames Physics – Dữ liệu (' + fname + ')' }).catch(function () { /* closed */ });
+            return;
+          }
+        } catch (e) { /* fall through */ }
+      }
+      toast('⚠️ Hãy cập nhật app mới nhất để lưu file .txt, hoặc bấm 📋 Chép mã');
+      return;
     }
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
