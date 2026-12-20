@@ -3,6 +3,7 @@ package com.ballgames.physics;
 import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.ClipData;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -17,6 +18,7 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -38,7 +40,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.net.UnknownHostException;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.SSLException;
 
 /** Full-screen WebView that runs the game bundled in assets/www. */
 public class MainActivity extends Activity implements ValueCallback<String> {
@@ -50,14 +56,15 @@ public class MainActivity extends Activity implements ValueCallback<String> {
     private PermissionRequest micRequest;
     /** "Your sounds": the page's file chooser (uploading a sound), waiting for the picked file. */
     private ValueCallback<Uri[]> fileCallback;
-    /** (v4.6.1) The download of a newer APK of the game: direct HTTP first, DownloadManager fallback. */
+    /** (v4.6.1; v4.8.2) The download of a newer APK: direct HTTPS first, DownloadManager fallback. */
     private long updateId = -1;
+    private final AtomicInteger updGen = new AtomicInteger(0);
     private volatile String updMode = "";
     private volatile String updState = "none";
     private volatile long updDone = 0;
     private volatile long updTotal = 0;
     private volatile int updReason = 0;
-    private volatile boolean updCancel = false;
+    private volatile String updErr = "";
     private volatile File updFile = null;
     private volatile HttpURLConnection updConn = null;
     private static final String APK_MIME = "application/vnd.android.package-archive";
@@ -65,22 +72,26 @@ public class MainActivity extends Activity implements ValueCallback<String> {
     /** Only the game's own releases are downloaded / opened. */
     private static final String RELEASES = "https://github.com/hungpt06013/ballgames-physics/releases/";
 
-    /** Serves downloaded update APKs from getExternalFilesDir(DIRECTORY_DOWNLOADS) to Android's installer. */
+    /** Serves downloaded update APKs from app-private Downloads / cache updates dir to Android's installer. */
     public static class ApkProvider extends ContentProvider {
         private File resolveApk(Uri uri) {
             if (getContext() == null || uri == null) return null;
             String name = uri.getLastPathSegment();
             if (name == null || !name.endsWith(".apk") || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) return null;
-            File dir = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-            if (dir == null) return null;
-            try {
-                File base = dir.getCanonicalFile();
-                File f = new File(base, name).getCanonicalFile();
-                if (!f.getPath().startsWith(base.getPath() + File.separator)) return null;
-                return f;
-            } catch (IOException e) {
-                return null;
+            File[] roots = new File[] {
+                getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                new File(getContext().getCacheDir(), "updates")
+            };
+            for (int i = 0; i < roots.length; i++) {
+                File dir = roots[i];
+                if (dir == null) continue;
+                try {
+                    File base = dir.getCanonicalFile();
+                    File f = new File(base, name).getCanonicalFile();
+                    if (f.getPath().startsWith(base.getPath() + File.separator) && f.exists()) return f;
+                } catch (IOException ignored) {}
             }
+            return null;
         }
 
         @Override
@@ -331,49 +342,111 @@ public class MainActivity extends Activity implements ValueCallback<String> {
             }
         }
 
-        private boolean startDownloadManager(String url, String name) {
+        private String classifyUpdateError(Exception e) {
+            if (e instanceof SocketTimeoutException) return "timeout";
+            if (e instanceof UnknownHostException) return "dns";
+            if (e instanceof SSLException) return "ssl";
+            String msg = e != null && e.getMessage() != null ? e.getMessage() : "";
+            if (msg.startsWith("HTTP ")) return "http_" + msg.substring(5).trim();
+            if ("Empty APK".equals(msg)) return "empty";
+            if ("Bad APK".equals(msg)) return "bad_apk";
+            if ("Rename failed".equals(msg)) return "rename";
+            if ("No dir".equals(msg)) return "dir";
+            return "io";
+        }
+
+        private File pickUpdateDir(boolean allowCache) {
+            File ext = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (ext != null && (ext.exists() || ext.mkdirs())) return ext;
+            if (allowCache) {
+                File cache = new File(getCacheDir(), "updates");
+                if (cache.exists() || cache.mkdirs()) return cache;
+            }
+            return null;
+        }
+
+        private long getHttpLength(HttpURLConnection conn) {
+            if (Build.VERSION.SDK_INT >= 24) {
+                long len = conn.getContentLengthLong();
+                if (len > 0) return len;
+            }
+            int len = conn.getContentLength();
+            if (len > 0) return len;
+            String h = conn.getHeaderField("Content-Length");
+            if (h != null) {
+                try {
+                    long p = Long.parseLong(h.trim());
+                    if (p > 0) return p;
+                } catch (NumberFormatException ignored) {}
+            }
+            return 0;
+        }
+
+        private boolean startDownloadManager(String url, String name, int gen, String fallbackErr) {
+            if (gen != updGen.get()) return false;
             try {
                 DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
                 File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (dm == null || dir == null) return false;
-                if (updateId >= 0) dm.remove(updateId);
+                if (dm == null || dir == null) {
+                    if (gen == updGen.get()) {
+                        updateId = -1;
+                        updMode = "";
+                        updState = "fail";
+                        updErr = fallbackErr.length() > 0 ? fallbackErr : "dir";
+                    }
+                    return false;
+                }
+                if (updateId >= 0) {
+                    try { dm.remove(updateId); } catch (Exception ignored) {}
+                }
                 File old = new File(dir, name);
                 if (old.exists()) old.delete();
                 DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
                 r.setTitle("Ballgames Physics");
                 r.setDescription("Bản cập nhật mới");
                 r.setMimeType(APK_MIME);
+                r.addRequestHeader("User-Agent", "BallgamesPhysics-Android");
                 r.setAllowedOverMetered(true);
                 r.setAllowedOverRoaming(true);
                 r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 r.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, name);
-                updateId = dm.enqueue(r);
+                if (gen != updGen.get()) return false;
+                long id = dm.enqueue(r);
+                if (gen != updGen.get()) {
+                    try { dm.remove(id); } catch (Exception ignored) {}
+                    return false;
+                }
+                updateId = id;
+                updFile = null;
                 updMode = "dm";
                 updState = "wait";
                 updDone = 0;
                 updTotal = 0;
                 updReason = 0;
+                updErr = fallbackErr;
                 return true;
             } catch (Exception e) {
-                updateId = -1;
-                updMode = "";
-                updState = "fail";
+                if (gen == updGen.get()) {
+                    updateId = -1;
+                    updMode = "";
+                    updState = "fail";
+                    updErr = fallbackErr.length() > 0 ? fallbackErr : "dm_fail";
+                }
                 return false;
             }
         }
 
-        private void downloadDirect(final String url, final String name) {
-            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        private void downloadDirect(final String url, final String name, final int gen) {
+            if (gen != updGen.get()) return;
+            File dir = pickUpdateDir(Build.VERSION.SDK_INT >= 24);
             if (dir == null) {
-                if (!startDownloadManager(url, name)) updState = "fail";
+                startDownloadManager(url, name, gen, "dir");
                 return;
             }
-            if (!dir.exists()) dir.mkdirs();
             final File dest = new File(dir, name);
-            final File part = new File(dir, name + ".part");
-            if (dest.exists()) dest.delete();
+            final File part = new File(dir, name + "." + gen + ".part");
             if (part.exists()) part.delete();
-            updFile = dest;
+            boolean renamed = false;
             InputStream in = null;
             OutputStream out = null;
             HttpURLConnection conn = null;
@@ -381,70 +454,104 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                 String cur = url;
                 int code = 0;
                 for (int hops = 0; hops < 8; hops++) {
-                    if (updCancel) return;
+                    if (gen != updGen.get()) return;
                     if (!cur.startsWith("https://")) throw new IOException("Non-HTTPS redirect");
                     conn = (HttpURLConnection) new URL(cur).openConnection();
+                    if (gen != updGen.get()) {
+                        conn.disconnect();
+                        conn = null;
+                        return;
+                    }
                     updConn = conn;
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(15000);
                     conn.setReadTimeout(20000);
                     conn.setRequestProperty("User-Agent", "BallgamesPhysics-Android");
                     conn.setRequestProperty("Accept", "application/octet-stream");
+                    conn.setRequestProperty("Accept-Encoding", "identity");
                     code = conn.getResponseCode();
                     if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                         String loc = conn.getHeaderField("Location");
                         conn.disconnect();
                         conn = null;
-                        updConn = null;
+                        if (updConn != null && gen == updGen.get()) updConn = null;
                         if (loc == null || loc.length() == 0) throw new IOException("Empty redirect");
-                        cur = loc;
+                        cur = new URL(new URL(cur), loc).toString();
                         continue;
                     }
                     break;
                 }
-                if (updCancel) return;
+                if (gen != updGen.get()) return;
                 if (code < 200 || code >= 300 || conn == null) {
                     throw new IOException("HTTP " + code);
                 }
-                long len = conn.getContentLength();
-                if (len > 0) updTotal = len;
-                updState = "run";
+                long len = getHttpLength(conn);
+                if (gen == updGen.get()) {
+                    if (len > 0) updTotal = len;
+                    updState = "run";
+                }
                 in = conn.getInputStream();
                 out = new FileOutputStream(part);
                 byte[] buf = new byte[32768];
+                byte[] head = new byte[2];
+                int headLen = 0;
                 int n;
                 long got = 0;
                 while ((n = in.read(buf)) != -1) {
-                    if (updCancel) return;
+                    if (gen != updGen.get()) return;
+                    if (headLen < 2) {
+                        int take = Math.min(2 - headLen, n);
+                        System.arraycopy(buf, 0, head, headLen, take);
+                        headLen += take;
+                        if (headLen == 2 && (head[0] != 0x50 || head[1] != 0x4B)) {
+                            throw new IOException("Bad APK");
+                        }
+                    }
                     out.write(buf, 0, n);
                     got += n;
-                    updDone = got;
+                    if (gen == updGen.get()) updDone = got;
                 }
                 out.flush();
                 out.close();
                 out = null;
                 in.close();
                 in = null;
-                if (updCancel) return;
+                if (gen != updGen.get()) return;
                 if (got <= 0) throw new IOException("Empty APK");
+                if (headLen < 2 || head[0] != 0x50 || head[1] != 0x4B) throw new IOException("Bad APK");
                 if (dest.exists()) dest.delete();
                 if (!part.renameTo(dest)) throw new IOException("Rename failed");
-                updDone = got;
-                if (updTotal <= 0) updTotal = got;
-                updState = "ok";
+                renamed = true;
+                if (Build.VERSION.SDK_INT < 24) {
+                    try { dest.setReadable(true, false); } catch (Exception ignored) {}
+                }
+                if (gen == updGen.get()) {
+                    updFile = dest;
+                    updDone = got;
+                    if (updTotal <= 0) updTotal = got;
+                    updErr = "";
+                    updState = "ok";
+                }
             } catch (Exception e) {
-                if (updCancel) return;
-                if (part.exists()) part.delete();
+                if (gen != updGen.get()) return;
+                String err = classifyUpdateError(e);
+                updFile = null;
                 // Fallback to the system DownloadManager if direct HTTP fails.
-                if (!startDownloadManager(url, name)) {
-                    updState = "fail";
+                if (!startDownloadManager(url, name, gen, err)) {
+                    if (gen == updGen.get()) {
+                        updMode = "";
+                        updState = "fail";
+                        updErr = err;
+                    }
                 }
             } finally {
                 try { if (out != null) out.close(); } catch (IOException ignored) {}
                 try { if (in != null) in.close(); } catch (IOException ignored) {}
-                if (conn != null) conn.disconnect();
-                updConn = null;
-                if (updCancel && part.exists()) part.delete();
+                if (conn != null) {
+                    conn.disconnect();
+                    if (updConn == conn) updConn = null;
+                }
+                if (!renamed && part.exists()) part.delete();
             }
         }
 
@@ -456,32 +563,33 @@ public class MainActivity extends Activity implements ValueCallback<String> {
         public boolean updateStart(final String url, String name) {
             if (url == null || !url.startsWith(RELEASES)) return false;
             updateCancel();
+            final int gen = updGen.incrementAndGet();
             final String safeName = name.replaceAll("[^A-Za-z0-9_.-]", "_");
-            updCancel = false;
             updMode = "http";
             updState = "wait";
             updDone = 0;
             updTotal = 0;
             updReason = 0;
+            updErr = "";
             updFile = null;
             try {
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
-                        downloadDirect(url, safeName);
+                        downloadDirect(url, safeName, gen);
                     }
-                }, "bg-update").start();
+                }, "bg-update-" + gen).start();
                 return true;
             } catch (Exception e) {
-                return startDownloadManager(url, safeName);
+                return startDownloadManager(url, safeName, gen, "thread");
             }
         }
 
         /** Cancels the current update download (HTTP or DownloadManager). */
         @JavascriptInterface
         public void updateCancel() {
-            updCancel = true;
-            HttpURLConnection c = updConn;
+            updGen.incrementAndGet();
+            final HttpURLConnection c = updConn;
             updConn = null;
             if (c != null) {
                 new Thread(new Runnable() {
@@ -503,25 +611,34 @@ public class MainActivity extends Activity implements ValueCallback<String> {
             updDone = 0;
             updTotal = 0;
             updReason = 0;
+            updErr = "";
+            updFile = null;
         }
 
-        /** The download: "<wait|run|pause|ok|fail|none>:<bytes>:<of>[:<reason>]" (of: 0 while unknown). */
+        /** The download: "<wait|run|pause|ok|fail|none>:<bytes>:<of>[:<reason>[:<mode|err>]]" (of: 0 while unknown). */
         @JavascriptInterface
         public String updateStatus() {
             if ("http".equals(updMode)) {
                 return updState + ":" + Math.max(0, updDone) + ":" + Math.max(0, updTotal)
-                        + (updReason > 0 ? ":" + updReason : "");
+                        + ":" + updReason + ":" + (updErr.length() > 0 ? updErr : "http");
+            }
+            if ("fail".equals(updState) && !"dm".equals(updMode)) {
+                return "fail:0:0:" + updReason + ":" + (updErr.length() > 0 ? updErr : "err");
             }
             if (updateId < 0) return "none";
             Cursor c = null;
             try {
                 DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (dm == null) return "fail:0:0:0:dm_null";
                 c = dm.query(new DownloadManager.Query().setFilterById(updateId));
-                if (c == null || !c.moveToFirst()) return "fail";
-                int st = c.getInt(c.getColumnIndex(DownloadManager.COLUMN_STATUS));
-                long done = c.getLong(c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
-                long total = c.getLong(c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                if (c == null || !c.moveToFirst()) return "fail:0:0:0:dm_missing";
+                int stIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                int doneIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                int totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
                 int reasonIdx = c.getColumnIndex(DownloadManager.COLUMN_REASON);
+                int st = stIdx >= 0 ? c.getInt(stIdx) : DownloadManager.STATUS_FAILED;
+                long done = doneIdx >= 0 ? c.getLong(doneIdx) : 0;
+                long total = totalIdx >= 0 ? c.getLong(totalIdx) : 0;
                 int reason = reasonIdx >= 0 ? c.getInt(reasonIdx) : 0;
                 String s;
                 if (st == DownloadManager.STATUS_SUCCESSFUL) s = "ok";
@@ -529,9 +646,10 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                 else if (st == DownloadManager.STATUS_PAUSED) s = "pause";
                 else if (st == DownloadManager.STATUS_PENDING) s = "wait";
                 else s = "run";
-                return s + ":" + Math.max(0, done) + ":" + Math.max(0, total) + (reason > 0 ? ":" + reason : "");
+                return s + ":" + Math.max(0, done) + ":" + Math.max(0, total) + ":" + reason
+                        + ":" + (updErr.length() > 0 ? updErr : "dm");
             } catch (Exception e) {
-                return "fail";
+                return "fail:0:0:0:dm_err";
             } finally {
                 if (c != null) c.close();
             }
@@ -549,11 +667,13 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                     if (Build.VERSION.SDK_INT >= 24) {
                         u = Uri.parse("content://" + APK_AUTHORITY + "/" + Uri.encode(updFile.getName()));
                     } else {
+                        try { updFile.setReadable(true, false); } catch (Exception ignored) {}
                         u = Uri.fromFile(updFile);
                     }
                 } else {
                     if (updateId < 0) return false;
                     DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (dm == null) return false;
                     if (Build.VERSION.SDK_INT >= 24) {
                         u = dm.getUriForDownloadedFile(updateId);
                     } else {
@@ -561,7 +681,8 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                         Cursor c = dm.query(new DownloadManager.Query().setFilterById(updateId));
                         try {
                             if (c != null && c.moveToFirst()) {
-                                String local = c.getString(c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
+                                int li = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                                String local = li >= 0 ? c.getString(li) : null;
                                 if (local != null) u = Uri.parse(local);
                             }
                         } finally {
@@ -572,6 +693,9 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                 if (u == null) return false;
                 final Intent i = new Intent(Intent.ACTION_VIEW);
                 i.setDataAndType(u, APK_MIME);
+                if (Build.VERSION.SDK_INT >= 16) {
+                    i.setClipData(ClipData.newRawUri("apk", u));
+                }
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 runOnUiThread(new Runnable() {
                     @Override
@@ -579,7 +703,17 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                         try {
                             startActivity(i);
                         } catch (Exception e) {
-                            web.evaluateJavascript("window.__updateFailed && window.__updateFailed()", null);
+                            String reason = "";
+                            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                                reason = "perm";
+                                try {
+                                    Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:" + getPackageName()));
+                                    perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    startActivity(perm);
+                                } catch (Exception ignored) {}
+                            }
+                            web.evaluateJavascript("window.__updateFailed && window.__updateFailed('" + reason + "')", null);
                         }
                     }
                 });
