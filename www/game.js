@@ -14,6 +14,7 @@
   var NO_SCORER = '#aab4bf';
   var TOOL_SCREENS = ['menu', 'setup', 'settings', 'help', 'shop', 'profiles', 'stats', 'history', 'derby', 'training', 'pause', 'over', 'vote', 'firstRun', 'online', 'customs', 'editor'];
   var ED = window.BGEditor; // the custom sports (editor.js): made, kept and edited there
+  var Sync = window.BGSync; // automatic cross-device sync (sync.js)
   // weather & disasters: how often each comes (seconds, counted while nothing else is going on) and how long it lasts
   var WX = {
     fog: { name: 'Sương mù', icon: '🌫️', every: [5, 10], dur: 6 },
@@ -38,38 +39,43 @@
   // a sport's icon / name, also of a custom one deleted since (a highlight or the history keeps what it was)
   function mapInfo(id, def) { var m = E.MAP_BY_ID[id]; return m ? m : (def ? { icon: def.icon, name: def.name } : { icon: '✏️', name: 'Môn tự tạo' }); }
   var settings = Object.assign({}, E.DEFAULT_SETTINGS, load('settings', {}));
-  var prefs = Object.assign({ level: 'hard', fmtType: 'p', fmtPoints: 5, fmtMinutes: 2, bombTime: 12,
-    mods: true, modList: [NORMAL].concat(MOD_IDS), items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, wxList: [NORMAL].concat(WX_IDS), beginner: false,
-    slots: ['h', 'h', 'h', 'h'], slotLv: null, slots2: ['h', 'h'], slotLv2: null, replay: true, music: true, sound: true, maps: ALL_MAPS.slice(),
-    hlAsked: false, hlMode: 'all', hlKeep: 30, side: 'L', askDress: true, skinFx: true }, load('prefs', {}));
-  // older versions stored the format as 'p5' / 't120'
-  if (typeof prefs.target === 'number' && !prefs.fmt) prefs.fmt = 'p' + prefs.target;
-  if (typeof prefs.fmt === 'string') {
-    if (prefs.fmt[0] === 't') { prefs.fmtType = 't'; prefs.fmtMinutes = (+prefs.fmt.slice(1) || 120) / 60; }
-    else { prefs.fmtType = 'p'; prefs.fmtPoints = +prefs.fmt.slice(1) || 5; }
+  var prefs = {};
+  function normalizePrefs(raw) {
+    var p = Object.assign({ level: 'hard', fmtType: 'p', fmtPoints: 5, fmtMinutes: 2, bombTime: 12,
+      mods: true, modList: [NORMAL].concat(MOD_IDS), items: true, itemList: [NORMAL].concat(ITEM_IDS), weather: false, wxList: [NORMAL].concat(WX_IDS), beginner: false,
+      slots: ['h', 'h', 'h', 'h'], slotLv: null, slots2: ['h', 'h'], slotLv2: null, replay: true, music: true, sound: true, maps: ALL_MAPS.slice(),
+      hlAsked: false, hlMode: 'all', hlKeep: 30, side: 'L', askDress: true, skinFx: true }, raw || {});
+    // older versions stored the format as 'p5' / 't120'
+    if (typeof p.target === 'number' && !p.fmt) p.fmt = 'p' + p.target;
+    if (typeof p.fmt === 'string') {
+      if (p.fmt[0] === 't') { p.fmtType = 't'; p.fmtMinutes = (+p.fmt.slice(1) || 120) / 60; }
+      else { p.fmtType = 'p'; p.fmtPoints = +p.fmt.slice(1) || 5; }
+    }
+    delete p.fmt; delete p.target;
+    // (lists saved before v4.3 had no "Bình thường": it is ticked, as the game played then)
+    if (!p.normalV) { [p.modList, p.itemList, p.wxList].forEach(function (l) { if (Array.isArray(l) && l.indexOf(NORMAL) < 0) l.unshift(NORMAL); }); p.normalV = 1; }
+    // (v4.6: rain is new - ticked for everybody once, like the weather they already had)
+    if (!p.rainV) { if (Array.isArray(p.wxList) && p.wxList.indexOf('rain') < 0) p.wxList.push('rain'); p.rainV = 1; }
+    p.modList = keepKnown(p.modList, [NORMAL].concat(MOD_IDS)); p.itemList = keepKnown(p.itemList, [NORMAL].concat(ITEM_IDS)); p.wxList = keepKnown(p.wxList, [NORMAL].concat(WX_IDS));
+    // prefs.maps: the sports ticked in the match setup (sports removed in later versions are dropped)
+    p.maps = (p.maps || []).filter(function (id) { return E.MAP_BY_ID[id]; });
+    if (!p.maps.length) p.maps = ALL_MAPS.slice();
+    if (!E.LEVELS[p.level]) p.level = 'hard';
+    p.slots = (p.slots || []).slice(); p.slotLv = (p.slotLv || []).slice(); fixSlots(p.slots, p.slotLv, 4, p.level);
+    p.slots2 = (p.slots2 || []).slice(); p.slotLv2 = (p.slotLv2 || []).slice(); fixSlots(p.slots2, p.slotLv2, 2, p.level);
+    if (['all', 'last', 'none'].indexOf(p.hlMode) < 0) p.hlMode = 'all';
+    p.hlKeep = Math.max(1, Math.min(100, Math.round(+p.hlKeep) || 30));
+    delete p.sport; delete p.knownMaps;
+    return p;
   }
-  delete prefs.fmt; delete prefs.target;
   function keepKnown(list, ids) { list = (list || []).filter(function (k) { return ids.indexOf(k) >= 0; }); return list.length ? list : ids.slice(); }
-  // (lists saved before v4.3 had no "Bình thường": it is ticked, as the game played then)
-  if (!prefs.normalV) { [prefs.modList, prefs.itemList, prefs.wxList].forEach(function (l) { if (Array.isArray(l) && l.indexOf(NORMAL) < 0) l.unshift(NORMAL); }); prefs.normalV = 1; }
-  // (v4.6: rain is new - ticked for everybody once, like the weather they already had)
-  if (!prefs.rainV) { if (Array.isArray(prefs.wxList) && prefs.wxList.indexOf('rain') < 0) prefs.wxList.push('rain'); prefs.rainV = 1; }
-  prefs.modList = keepKnown(prefs.modList, [NORMAL].concat(MOD_IDS)); prefs.itemList = keepKnown(prefs.itemList, [NORMAL].concat(ITEM_IDS)); prefs.wxList = keepKnown(prefs.wxList, [NORMAL].concat(WX_IDS));
-  // prefs.maps: the sports ticked in the match setup (sports removed in later versions are dropped)
-  prefs.maps = (prefs.maps || []).filter(function (id) { return E.MAP_BY_ID[id]; });
-  if (!prefs.maps.length) prefs.maps = ALL_MAPS.slice();
-  if (!E.LEVELS[prefs.level]) prefs.level = 'hard';
   // who plays each slot ('h' a person, 'b' a bot) and each bot's own level; older versions had one level for all bots
   function okLevel(l) { return l === 'easy' || l === 'normal' || l === 'hard'; }
-  function fixSlots(sl, lv, n) {
-    for (var i = 0; i < n; i++) { sl[i] = sl[i] === 'b' ? 'b' : 'h'; lv[i] = okLevel(lv[i]) ? lv[i] : (okLevel(prefs.level) ? prefs.level : 'normal'); }
+  function fixSlots(sl, lv, n, fallbackLv) {
+    for (var i = 0; i < n; i++) { sl[i] = sl[i] === 'b' ? 'b' : 'h'; lv[i] = okLevel(lv[i]) ? lv[i] : (okLevel(fallbackLv) ? fallbackLv : 'normal'); }
     sl.length = lv.length = n;
   }
-  prefs.slots = (prefs.slots || []).slice(); prefs.slotLv = (prefs.slotLv || []).slice(); fixSlots(prefs.slots, prefs.slotLv, 4);
-  prefs.slots2 = (prefs.slots2 || []).slice(); prefs.slotLv2 = (prefs.slotLv2 || []).slice(); fixSlots(prefs.slots2, prefs.slotLv2, 2);
-  if (['all', 'last', 'none'].indexOf(prefs.hlMode) < 0) prefs.hlMode = 'all';
-  prefs.hlKeep = Math.max(1, Math.min(100, Math.round(+prefs.hlKeep) || 30));
-  delete prefs.sport; delete prefs.knownMaps;
+  prefs = normalizePrefs(load('prefs', {}));
   function savePrefs() { store('prefs', prefs); }
   savePrefs();
 
@@ -290,6 +296,7 @@
     $('coach').classList.toggle('hidden', !(G.mode === 'tutorial' && id === null && G.state !== 'menu'));
     $('trainHud').classList.toggle('hidden', !(G.mode === 'training' && id === null && G.state !== 'menu'));
     G.screen = id;
+    if (id && id !== 'editor' && typeof flushPendingSync === 'function') flushPendingSync();
   }
   function refreshMenu() {
     $('menuCoins').textContent = '🪙 ' + Meta.coins();
@@ -1329,11 +1336,15 @@
   }
   // out of sight (another tab / app, the home screen, the screen off): the match pauses (audio.js puts the sound to sleep)
   function outOfSight() { if (netGuest()) clearInput(); else pauseGame(); }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) outOfSight(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) outOfSight();
+    else if (Sync) Sync.kick();
+  });
+  window.addEventListener('online', function () { if (Sync) Sync.kick(); });
   // the Android app sent to the background / brought back (MainActivity.onPause / onResume) - also where the WebView
   // does not tell the page it is hidden
   window.__appPause = function () { Snd.setAway('app', true); outOfSight(); };
-  window.__appResume = function () { Snd.setAway('app', false); if (Date.now() - updAt > 6 * 3600e3) checkUpdate(true); }; // (v4.6.1: a long while in the background - a new version since?)
+  window.__appResume = function () { Snd.setAway('app', false); if (Sync) Sync.kick(); if (Date.now() - updAt > 6 * 3600e3) checkUpdate(true); }; // (v4.6.1: a long while in the background - a new version since?)
   // Android back button (called from the native wrapper); returns true when handled
   window.__back = function () {
     if (dlg) { if (dlg.cancel !== undefined) dlg.close(dlg.cancel); return true; }
@@ -1989,7 +2000,7 @@
     oppCnt: 0, oppBot: false, oppX: 1325, oppX2: 1050, oppSc: 1.0,
     cfgHidden: false, graphHidden: false
   };
-  var trainBest = store('trainingBest') || {};
+  var trainBest = load('trainingBest', {});
   function saveTrainBest() { store('trainingBest', trainBest); }
   function clampVal(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function normRange(a, b, lo, hi) {
@@ -3770,7 +3781,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.7.11';
+  var GAME_VERSION = '4.8';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -4083,7 +4094,7 @@
         Meta.applySave(d);
         var cls = document.querySelector('#dlgBtns .btn'); if (cls) cls.click();
         toast('✅ Đã chép dữ liệu sang máy này! Đang tải lại…');
-        setTimeout(function () { try { location.reload(); } catch (e) { /* test env */ } }, 250);
+        setTimeout(function () { try { location.reload(); } catch (e) { /* test env */ } }, 500);
       });
     });
     acts.appendChild(pick); acts.appendChild(go);
@@ -4091,6 +4102,164 @@
     dialog('📥 Nhập mã thiết bị', body, [['Huỷ', null]], null);
     setTimeout(function () { try { box.focus(); } catch (e) { /* no keyboard */ } }, 60);
   });
+
+  // ---------- (v4.8) automatic cross-device sync using a shared code ----------
+  var pendingSyncKeys = {}, syncDialogUi = null;
+  function fmtSyncStatus(info) {
+    if (!info || !info.enabled) return '⚪ Chưa bật đồng bộ';
+    if (info.status === 'connected') return '🟢 Đang kết nối (' + info.devices + ' máy)';
+    if (info.status === 'waiting') return '🟡 Đang chờ thiết bị khác cùng mã…';
+    if (info.status === 'connecting') return '🟡 Đang kết nối…';
+    if (info.status === 'reconnect') return '🟠 Đang kết nối lại…';
+    if (info.status === 'offline') return '🔴 Thiết bị chưa hỗ trợ kết nối online';
+    return '⚪ Chưa kết nối';
+  }
+  function updateSyncUI(info) {
+    var st = $('syncStatusTxt'), nowBtn = $('syncNowBtn'), chip = $('syncBtn');
+    var label = fmtSyncStatus(info);
+    if (st) st.textContent = label + (info && info.enabled ? ' · Mã: ' + info.code : '');
+    if (nowBtn) nowBtn.classList.toggle('hidden', !(info && info.enabled));
+    if (chip) {
+      chip.classList.toggle('hidden', !(info && info.enabled));
+      chip.classList.toggle('ok', !!(info && info.status === 'connected'));
+      chip.classList.toggle('wait', !!(info && info.enabled && info.status !== 'connected'));
+      chip.textContent = info && info.status === 'connected' ? '🔄 ' + info.devices : '🔄';
+      chip.title = label + (info && info.enabled ? ' · Mã ' + info.code : '');
+    }
+    if (syncDialogUi) syncDialogUi.refresh(info);
+  }
+  function applySyncedKeys(keys) {
+    if (!keys || !keys.length) return;
+    var has = {}; keys.forEach(function (k) { has[k] = 1; });
+    if (has.bgp_customs || has.bgp_customMeta || has.bgp_customView) {
+      if (ED && typeof ED.reload === 'function') ED.reload(G.screen === 'customs');
+    }
+    if (has.bgp_meta) Meta.reload();
+    if (has.bgp_prefs || has.bgp_customs) {
+      var nextP = normalizePrefs(load('prefs', {}));
+      Object.keys(prefs).forEach(function (k) { delete prefs[k]; });
+      Object.keys(nextP).forEach(function (k) { prefs[k] = nextP[k]; });
+      Snd.musicOn = prefs.music; Snd.sfxOn = prefs.sound;
+      applyTheme();
+    }
+    if (has.bgp_history && typeof HL.reload === 'function') HL.reload();
+    if (has.bgp_derbies) {
+      try { var nd = JSON.parse(localStorage.getItem(DKEY)); derbies = Array.isArray(nd) ? nd : []; } catch (e) { derbies = []; }
+    }
+    if (has.bgp_trainingBest) {
+      var tb = load('trainingBest', {});
+      trainBest = tb && typeof tb === 'object' ? tb : {};
+    }
+    refreshMenu();
+    if (G.screen === 'setup') refreshSetup();
+    else if (G.screen === 'settings') buildSettings();
+    else if (G.screen === 'shop') buildShop();
+    else if (G.screen === 'profiles') buildProfiles();
+    else if (G.screen === 'stats') buildStats();
+    else if (G.screen === 'history') buildHistory();
+    else if (G.screen === 'derby') buildDerbies();
+    else if (G.screen === 'training') buildTraining();
+    else if (G.screen === 'online' && !G.net && $('onName')) $('onName').textContent = myLook().name;
+  }
+  function canApplySyncNow() {
+    return G.screen && G.screen !== 'editor' && (G.state === 'menu' || G.state === 'over');
+  }
+  function flushPendingSync() {
+    var keys = Object.keys(pendingSyncKeys);
+    if (!keys.length || !canApplySyncNow()) return;
+    pendingSyncKeys = {};
+    applySyncedKeys(keys);
+  }
+  function onSyncApply(keys) {
+    if (!keys || !keys.length) return;
+    if (canApplySyncNow()) {
+      applySyncedKeys(keys);
+      toast('🔄 Đã tự động đồng bộ từ thiết bị khác');
+    } else {
+      keys.forEach(function (k) { pendingSyncKeys[k] = 1; });
+      toast('🔄 Đã nhận dữ liệu mới – sẽ cập nhật khi về menu');
+    }
+  }
+  function openSyncDialog() {
+    if (!Sync) return;
+    var body = el('div', 'cuCodeBox');
+    var st = el('p', 'syncStatus');
+    var codeBox = el('div', 'syncCode hidden');
+    var actsActive = el('div', 'cuActs hidden');
+    var cpBtn = el('button', 'btn green', '📋 Chép mã');
+    var shBtn = navigator.share ? el('button', 'btn', '📤 Gửi') : null;
+    var syncBtn = el('button', 'btn blue', '🔄 Đồng bộ ngay');
+    var pushBtn = el('button', 'btn', '📤 Đẩy máy này');
+    var offBtn = el('button', 'btn red', '⏹ Tắt');
+    actsActive.appendChild(cpBtn);
+    if (shBtn) actsActive.appendChild(shBtn);
+    actsActive.appendChild(syncBtn); actsActive.appendChild(pushBtn); actsActive.appendChild(offBtn);
+
+    var joinHint = el('p', 'hint', 'Tất cả thiết bị nhập chung 1 mã sẽ tự động kết nối và đồng bộ ngay khi bạn có thay đổi (xu, đồ đã mua, trang phục, lịch sử, môn tự tạo, derby, sân tập).');
+    var inRow = el('div', 'syncInRow');
+    var inp = el('input', 'name'); inp.maxLength = 12; inp.autocomplete = 'off'; inp.autocapitalize = 'characters'; inp.spellcheck = false; inp.placeholder = 'Nhập mã dùng chung…';
+    var joinBtn = el('button', 'btn blue', '🔗 Kết nối');
+    inRow.appendChild(inp); inRow.appendChild(joinBtn);
+    var keepLab = el('label', 'radio');
+    var keepCb = el('input'); keepCb.type = 'checkbox';
+    keepLab.appendChild(keepCb); keepLab.appendChild(document.createTextNode(' Giữ dữ liệu trên máy này thay thế các máy khác khi nối lần đầu'));
+    var makeBtn = el('button', 'btn green', '➕ Tạo mã đồng bộ mới');
+    var err = el('div', 'cuErr');
+    var tip = el('p', 'hint', '💡 Mẹo: 2 thiết bị cần mở game (có mạng Internet) để tự tìm thấy nhau và đồng bộ ngay lập tức qua cùng 1 mã.');
+
+    function refresh(info) {
+      info = info || Sync.info();
+      st.textContent = fmtSyncStatus(info);
+      codeBox.classList.toggle('hidden', !info.enabled);
+      actsActive.classList.toggle('hidden', !info.enabled);
+      if (info.enabled) {
+        codeBox.textContent = info.code;
+        if (!inp.value) inp.placeholder = 'Đổi mã khác…';
+      } else {
+        inp.placeholder = 'Nhập mã dùng chung…';
+      }
+    }
+    cpBtn.addEventListener('click', function () {
+      Snd.click();
+      var c = Sync.code(); if (!c) return;
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(function () { toast('✅ Đã chép mã đồng bộ: ' + c); }, function () { toast('Mã đồng bộ: ' + c); }); else toast('Mã đồng bộ: ' + c); } catch (e) { toast('Mã đồng bộ: ' + c); }
+    });
+    if (shBtn) shBtn.addEventListener('click', function () {
+      Snd.click();
+      var c = Sync.code(); if (!c) return;
+      try { navigator.share({ title: 'Ballgames Physics – Mã đồng bộ', text: 'Mã đồng bộ Ballgames Physics: ' + c }).catch(function () { /* closed */ }); } catch (e) { toast('Mã đồng bộ: ' + c); }
+    });
+    syncBtn.addEventListener('click', function () { Snd.click(); Sync.syncNow(); toast('🔄 Đang kiểm tra đồng bộ…'); });
+    pushBtn.addEventListener('click', function () { Snd.click(); Sync.pushAllNow(); toast('📤 Đã gửi dữ liệu máy này sang các thiết bị cùng mã'); });
+    offBtn.addEventListener('click', function () { Snd.click(); Sync.disable(); err.textContent = ''; toast('⏹ Đã tắt đồng bộ tự động'); });
+    joinBtn.addEventListener('click', function () {
+      Snd.click();
+      var c = Sync.cleanCode(inp.value);
+      if (!Sync.validCode(c)) { err.textContent = 'Mã cần ít nhất 4 ký tự chữ hoặc số (VD: K7M9P2).'; return; }
+      err.textContent = '';
+      inp.value = '';
+      Sync.enable(c, keepCb.checked ? 'local' : 'join');
+      toast('🔗 Đã bật đồng bộ mã ' + c);
+    });
+    makeBtn.addEventListener('click', function () {
+      Snd.click();
+      var c = Sync.newCode();
+      err.textContent = '';
+      inp.value = '';
+      Sync.enable(c, 'create');
+      toast('✅ Đã tạo mã đồng bộ: ' + c);
+    });
+    body.appendChild(st); body.appendChild(codeBox); body.appendChild(actsActive);
+    body.appendChild(joinHint); body.appendChild(inRow); body.appendChild(keepLab);
+    body.appendChild(makeBtn); body.appendChild(err); body.appendChild(tip);
+    syncDialogUi = { refresh: refresh };
+    refresh(Sync.info());
+    dialog('🔄 Đồng bộ tự động nhiều thiết bị', body, [['Đóng', null]], null).then(function () { syncDialogUi = null; });
+  }
+  $('syncOpenBtn').addEventListener('click', function () { Snd.click(); openSyncDialog(); });
+  $('syncBtn').addEventListener('click', function () { Snd.click(); openSyncDialog(); });
+  $('syncNowBtn').addEventListener('click', function () { Snd.click(); if (Sync) { Sync.syncNow(); toast('🔄 Đang kiểm tra đồng bộ…'); } });
+  if (Sync) { Sync.onStatus(updateSyncUI); Sync.onApply(onSyncApply); updateSyncUI(Sync.info()); }
 
   // ---------- match history ----------
   var hf = { tab: '', mode: '', level: '', result: '', sport: '', sort: 'new', derby: '' }, hSel = null, hOpen = {};
@@ -4239,7 +4408,12 @@
   //   matches: [{ id: the history's id, date, s: [A's score, B's score], w: 'a' | 'd' | 'b', aLeft, fmt, maps, icons }] }
   var DKEY = 'bgp_derbies', setupDerby = null; // (the derby picked in the match setup: { id, aLeft })
   var derbies = (function () { try { var d = JSON.parse(localStorage.getItem(DKEY)); return Array.isArray(d) ? d : []; } catch (e) { return []; } })();
-  function saveDerbies() { try { localStorage.setItem(DKEY, JSON.stringify(derbies)); } catch (e) { /* storage unavailable */ } }
+  function saveDerbies() {
+    try {
+      localStorage.setItem(DKEY, JSON.stringify(derbies));
+      if (Sync) Sync.notify(DKEY);
+    } catch (e) { /* storage unavailable */ }
+  }
   function derbyById(id) { for (var i = 0; i < derbies.length; i++) if (derbies[i].id === id) return derbies[i]; return null; }
   // (v4.6.1) what one of the two (side 'a' / 'b') wears in the derby's matches, and his ball: d.look = { a: { hat, hair,
   // shirt, color, ball }, b }; a derby made before this starts from the P1 / P2 profiles and the ball in use
@@ -5704,6 +5878,7 @@
   startDemo();
   show('menu');
   if (!Meta.D.tutorialDone && !Meta.D.tutorialSkipped) show('firstRun');
+  if (Sync) Sync.ready(); // (v4.8: begin automatic cross-device sync if a shared code is set)
   setTimeout(function () { checkUpdate(true); }, 1200); // (v4.6.1: the Android app - a newer version released?)
   requestAnimationFrame(frame);
   window.__game = G;

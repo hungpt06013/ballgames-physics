@@ -868,6 +868,21 @@
       if (any) saveMeta();
     },
     tourClose: closeTour,
+    // (v4.8) reload custom sports / meta / list view after cross-device sync
+    reload: function (refreshScreen) {
+      var oldIds = list.map(function (d) { return d.id; });
+      var raw = Meta.load(KEY, []), seen = {};
+      var next = (Array.isArray(raw) ? raw : []).map(function (d) { return E.normMap(d).def; })
+        .filter(function (d) { if (seen[d.id]) return false; seen[d.id] = 1; return true; });
+      oldIds.forEach(function (id) { if (!seen[id]) E.unregisterMap(id); });
+      list = next;
+      list.forEach(function (d) { E.registerMap(d); });
+      var m = Meta.load(MKEY, {});
+      meta = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+      var v = Meta.load('customView', {});
+      view = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+      if (refreshScreen) buildList();
+    },
     // (for the tests)
     _state: function () { return cur; }, _preview: function () { return pv; }, _refresh: function () { if (cur) { rebuild(); buildEditor(); } }, _list: function () { return list; }, _meta: function () { return meta; }, _drawScene: drawScene
   };

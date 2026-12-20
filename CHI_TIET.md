@@ -1,4 +1,4 @@
-# Ballgames Physics – chi tiết luật và kỹ thuật (v4.7.11)
+# Ballgames Physics – chi tiết luật và kỹ thuật (v4.8)
 
 Bản ngắn gọn: [README](README.md). Ở đây là mọi luật chính xác và ghi chú kỹ thuật, cho ai sửa game.
 
@@ -150,6 +150,7 @@ Dữ liệu (xu, đồ, thống kê, cài đặt, lịch sử) lưu trong máy (
 - `www/editor.js` – môn tự tạo: lưu trong máy, danh sách môn, trang sửa (hình xem trước, các mục, kéo đồ vật), hướng dẫn từng bước.
 - `www/net.js` – chơi online, phần không phụ thuộc mạng (chạy được trong Node để kiểm tra): trạng thái trận ↔ dãy số chính xác từng bit, nhật ký nút bấm, phần chủ phòng (`HostSession`) và khách (`GuestSession`), dự đoán + tua lại (`Predictor`), đồng hồ.
 - `www/online.js` – kết nối online: phòng trên PeerJS (`www/vendor/peerjs.min.js`, giấy phép MIT), 2 kênh mỗi khách (tin cậy theo thứ tự; không theo thứ tự cho nút bấm / trạng thái).
+- `www/sync.js` – (v4.8) đồng bộ tự động nhiều thiết bị bằng mã dùng chung (PeerJS hub-and-client, không tài khoản, tự đổi hub khi hub thoát, chia mảnh gói tin > 32 KB, LWW theo từng khoá `bgp_*` trừ `bgp_syncCode`/`bgp_syncMeta`). Đồng bộ ngay khi có thay đổi (`meta.js`, `highlights.js`, `game.js`, `editor.js`) và tự áp dụng khi về menu nếu đang đá trận. Sửa lỗi `trainBest` ở `game.js` gọi nhầm `store('trainingBest')` thay vì `load('trainingBest', {})` khiến kỷ lục sân tập bị xoá mỗi lần tải lại trang.
 - `www/index.html` – giao diện menu.
 - `android/` – vỏ Android (WebView toàn màn hình, khoá màn hình ngang, nút Back, cầu nối `BGNative` để lưu highlight và video; v4.5: quyền micro `RECORD_AUDIO` chỉ xin khi bấm 🎙️ Ghi âm, và hộp chọn tệp cho 📁 Tải lên).
 - `build_apk.sh` – build APK không cần Gradle (aapt2 → javac → d8 → zipalign → apksigner).

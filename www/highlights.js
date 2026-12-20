@@ -155,7 +155,19 @@
   // ---- match history ----
   var HKEY = 'bgp_history', MAX_HISTORY = 500;
   var history = (function () { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { return []; } })();
-  function saveHistory() { try { localStorage.setItem(HKEY, JSON.stringify(history)); } catch (e) { /* storage unavailable */ } }
+  function saveHistory() {
+    try {
+      localStorage.setItem(HKEY, JSON.stringify(history));
+      if (typeof window !== 'undefined' && window.BGSync) window.BGSync.notify(HKEY);
+    } catch (e) { /* storage unavailable */ }
+  }
+  function reloadHistory() {
+    try {
+      var h = JSON.parse(localStorage.getItem(HKEY));
+      history = Array.isArray(h) ? h : [];
+    } catch (e) { history = []; }
+    return history;
+  }
   function byId(id) { for (var i = 0; i < history.length; i++) if (history[i].id === id) return history[i]; return null; }
   function withHL() { return history.filter(function (r) { return r.hl && !r.hl.gone; }); }
   function usage() { var b = 0, n = 0; withHL().forEach(function (r) { b += r.hl.bytes; n++; }); return { bytes: b, count: n }; }
@@ -233,7 +245,7 @@
     FS: FS, STEP: STEP, RATE: RATE, encode: encode, frameAt: frameAt, pack: pack, unpack: unpack,
     history: function () { return history; }, byId: byId, usage: usage, addMatch: addMatch, load: load,
     dropHL: dropHL, enforce: enforce, clearAll: clearAll, withHL: withHL, loose: loose, setFav: setFav, keepHL: keepHL,
-    favs: function () { return history.filter(function (r) { return r.fav; }); }, save: saveHistory, isApp: !!native, toB64: toB64,
+    favs: function () { return history.filter(function (r) { return r.fav; }); }, save: saveHistory, reload: reloadHistory, isApp: !!native, toB64: toB64,
     _store: store
   };
 })();

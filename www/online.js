@@ -130,7 +130,7 @@
   Guest.prototype.close = function () { this.end('left'); };
 
   window.BGOnline = {
-    Host: Host, Guest: Guest, cleanCode: cleanCode, CODE_LEN: CODE_LEN,
+    Host: Host, Guest: Guest, cleanCode: cleanCode, CODE_LEN: CODE_LEN, fetchIceServers: fetchIceServers,
     available: function () { return typeof window.Peer === 'function' && typeof window.RTCPeerConnection === 'function'; }
   };
 })();

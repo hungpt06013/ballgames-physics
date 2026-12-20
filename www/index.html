@@ -72,6 +72,15 @@
   .topRight .chip { font-size: calc(3.4 * var(--u)); padding: calc(0.4 * var(--u)) calc(1.6 * var(--u)); border-radius: 99px; }
   /* (v4.6.1) a newer version of the app: its button on the menu, the download's bar */
   .topRight .chip.upd { background: var(--green); color: #fff; font-weight: 900; white-space: nowrap; animation: updPulse 1.6s ease-in-out infinite; }
+  .topRight .chip.syncChip { white-space: nowrap; font-weight: 900; }
+  .topRight .chip.syncChip.ok { background: var(--ok-soft); }
+  .topRight .chip.syncChip.wait { background: var(--gold-soft); }
+  .syncRow { display: flex; align-items: center; justify-content: space-between; gap: calc(1.2 * var(--u)); flex-wrap: wrap; }
+  .syncStatus { font-weight: 800; font-size: calc(3.2 * var(--u)); }
+  .syncCode { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: calc(5.4 * var(--u)); font-weight: 900; letter-spacing: 0.16em; text-align: center; padding: calc(1.2 * var(--u)); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: calc(2.4 * var(--u)); background: var(--soft); margin: calc(0.8 * var(--u)) 0; user-select: text; -webkit-user-select: text; }
+  .syncInRow { display: flex; gap: calc(1 * var(--u)); align-items: center; margin: calc(0.8 * var(--u)) 0; }
+  .syncInRow input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 0.18em; text-align: center; font-weight: 900; font-size: calc(4.2 * var(--u)); }
+  .syncInRow input::placeholder { text-transform: none; letter-spacing: 0; font-size: calc(3.3 * var(--u)); font-weight: 700; }
   .topbar > span:first-child, .topRight .coins { white-space: nowrap; }
   @keyframes updPulse { 50% { transform: scale(1.07); } }
   .verTag { font-size: 0.62em; font-weight: 800; color: var(--muted); margin-left: calc(0.8 * var(--u)); letter-spacing: 0.02em; }
@@ -533,7 +542,7 @@
 <div id="menu" class="overlay">
   <div class="logo" aria-hidden="true"><div class="lball"></div><div class="lleg"></div><div class="lname">BALLGAMES<br>PHYSICS</div></div>
   <div class="panel">
-    <div class="topbar"><span>Chọn chế độ <small class="verTag" id="menuVer"></small></span><span class="topRight"><button class="chip upd hidden" id="updBtn">🆕 Cập nhật</button><button class="chip" id="soundBtn" aria-label="Âm thanh">🔊</button><button class="chip" id="themeBtn" aria-label="Sáng / tối">🌙</button><span class="coins" id="menuCoins">🪙 0</span></span></div>
+    <div class="topbar"><span>Chọn chế độ <small class="verTag" id="menuVer"></small></span><span class="topRight"><button class="chip upd hidden" id="updBtn">🆕 Cập nhật</button><button class="chip syncChip hidden" id="syncBtn" aria-label="Đồng bộ thiết bị">🔄</button><button class="chip" id="soundBtn" aria-label="Âm thanh">🔊</button><button class="chip" id="themeBtn" aria-label="Sáng / tối">🌙</button><span class="coins" id="menuCoins">🪙 0</span></span></div>
     <div class="modes">
       <button class="btn mode red" data-act="setup" data-mode="2p">👥 2 NGƯỜI<small>mỗi đội 1 nút</small></button>
       <button class="btn mode blue" data-act="setup" data-mode="bot">🤖 ĐẤU BOT<small>bạn vs máy</small></button>
@@ -679,7 +688,9 @@
     <div class="sub">🎬 Lưu highlight các trận đấu <small class="hint">· mỗi trận khoảng 0,05–0,2 MB</small></div>
     <div id="hlPolicy"></div>
     <div class="row"><span class="hint" id="hlUsage"></span><button class="btn" id="hlClearAll">🗑️ Xoá tất cả highlight</button></div>
-    <div class="sub">💾 Chuyển dữ liệu sang máy khác <small class="hint">· xu, trang phục, lịch sử, môn tự tạo, derby, sân tập</small></div>
+    <div class="sub">🔄 Đồng bộ tự động nhiều thiết bị <small class="hint">· chung 1 mã là làm gì bên này tự đồng bộ sang máy kia (xu, trang phục, lịch sử, môn tự tạo, derby, sân tập)</small></div>
+    <div class="syncRow"><span class="syncStatus" id="syncStatusTxt">⚪ Chưa bật</span><div class="seg"><button class="btn blue" id="syncOpenBtn">🔗 Thiết lập đồng bộ</button><button class="btn hidden" id="syncNowBtn">🔄 Đồng bộ ngay</button></div></div>
+    <div class="sub">💾 Chuyển dữ liệu thủ công <small class="hint">· mã / file .txt sao lưu một lần</small></div>
     <div class="row"><button class="btn blue" id="saveExportBtn">📤 Lấy mã thiết bị</button><button class="btn green" id="saveImportBtn">📥 Nhập mã</button></div>
     <div class="row" id="rowVer"><span>📱 Phiên bản <small class="hint" id="verTxt"></small></span><button class="btn" id="updCheck">🔄 Kiểm tra cập nhật</button></div>
     <div class="tools stickyBar">
@@ -859,6 +870,7 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="net.js"></script>
 <script src="online.js"></script>
+<script src="sync.js"></script>
 <script src="editor.js"></script>
 <script src="game.js"></script>
 </body>

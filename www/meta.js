@@ -2,7 +2,13 @@
 (function () {
   'use strict';
   function load(k, d) { try { var v = localStorage.getItem('bgp_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-  function save(k, v) { try { localStorage.setItem('bgp_' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  function save(k, v) {
+    try {
+      if (v === undefined) localStorage.removeItem('bgp_' + k);
+      else localStorage.setItem('bgp_' + k, JSON.stringify(v));
+      if (typeof window !== 'undefined' && window.BGSync) window.BGSync.notifyShort(k);
+    } catch (e) { /* storage unavailable */ }
+  }
 
   // shirt colours a player (or the bot) can pick: 16, no two alike - every pair at least 26 apart in CIEDE2000
   // (about 20 is already 'clearly different'); the first 10 keep their places (saved profiles keep their colour), red
@@ -99,27 +105,38 @@
       goals: 0, goalsBySport: {}, fastest: 0, streak: 0, bestStreak: 0, coinsEarned: 0 };
   }
 
-  var D = load('meta', null) || {};
-  D.coins = D.coins || 0;
-  D.owned = D.owned || {};
-  SHOP_TABS.forEach(function (t) { D.owned[t.id] = D.owned[t.id] || {}; D.owned[t.id][SHOP[t.id][0].id] = 1; });
-  D.profiles = D.profiles || [];
-  // profiles saved before v4.1 that still have the old colours (P1 red, P2 orange, P3 blue, P4 green, never changed)
-  // get the new ones, so P2 keeps the blue he always wore with 2 players
-  if (!D.colorsV && D.profiles.length === 4 && D.profiles.every(function (p, k) { return p && p.color === k; })) D.profiles.forEach(function (p, k) { p.color = DEFAULT_COLOR[k]; });
-  D.colorsV = 2;
-  for (var i = 0; i < 4; i++) D.profiles[i] = Object.assign(defaultProfile(i), D.profiles[i] || {});
-  D.bot = Object.assign(defaultBot(), D.bot || {});
-  if (!(D.bot.color >= 0 && D.bot.color < COLORS.length)) D.bot.color = 2;
-  D.profiles.forEach(function (p, k) { if (!(p.color >= 0 && p.color < COLORS.length)) p.color = DEFAULT_COLOR[k]; });
-  D.ball = D.ball || 'classic';
-  // 2 vs 2 (v4.3): each team's colour - both players of a team in the same shirt and shorts, the two teams apart
-  // (left team red, right team blue unless changed)
-  if (!Array.isArray(D.teamCols)) D.teamCols = [0, 2];
-  D.teamCols = [0, 1].map(function (t) { var c = Math.floor(+D.teamCols[t]); return c >= 0 && c < COLORS.length ? c : [0, 2][t]; });
-  D.stats = Object.assign(defaultStats(), D.stats || {});
-  // data of removed features (challenges, tournament) from older versions
-  delete D.stars; delete D.best; delete D.tourney; delete D.stats.cups;
+  function normalizeMeta(src) {
+    var d = src && typeof src === 'object' ? src : {};
+    d.coins = d.coins || 0;
+    d.owned = d.owned || {};
+    SHOP_TABS.forEach(function (t) { d.owned[t.id] = d.owned[t.id] || {}; d.owned[t.id][SHOP[t.id][0].id] = 1; });
+    d.profiles = d.profiles || [];
+    // profiles saved before v4.1 that still have the old colours (P1 red, P2 orange, P3 blue, P4 green, never changed)
+    // get the new ones, so P2 keeps the blue he always wore with 2 players
+    if (!d.colorsV && d.profiles.length === 4 && d.profiles.every(function (p, k) { return p && p.color === k; })) d.profiles.forEach(function (p, k) { p.color = DEFAULT_COLOR[k]; });
+    d.colorsV = 2;
+    for (var i = 0; i < 4; i++) d.profiles[i] = Object.assign(defaultProfile(i), d.profiles[i] || {});
+    d.bot = Object.assign(defaultBot(), d.bot || {});
+    if (!(d.bot.color >= 0 && d.bot.color < COLORS.length)) d.bot.color = 2;
+    d.profiles.forEach(function (p, k) { if (!(p.color >= 0 && p.color < COLORS.length)) p.color = DEFAULT_COLOR[k]; });
+    d.ball = d.ball || 'classic';
+    // 2 vs 2 (v4.3): each team's colour - both players of a team in the same shirt and shorts, the two teams apart
+    // (left team red, right team blue unless changed)
+    if (!Array.isArray(d.teamCols)) d.teamCols = [0, 2];
+    d.teamCols = [0, 1].map(function (t) { var c = Math.floor(+d.teamCols[t]); return c >= 0 && c < COLORS.length ? c : [0, 2][t]; });
+    d.stats = Object.assign(defaultStats(), d.stats || {});
+    // data of removed features (challenges, tournament) from older versions
+    delete d.stars; delete d.best; delete d.tourney; delete d.stats.cups;
+    return d;
+  }
+
+  var D = normalizeMeta(load('meta', null) || {});
+  function reload() {
+    var fresh = normalizeMeta(load('meta', null) || {});
+    Object.keys(D).forEach(function (k) { delete D[k]; });
+    Object.keys(fresh).forEach(function (k) { D[k] = fresh[k]; });
+    return D;
+  }
 
   function persist() { save('meta', D); }
 
@@ -284,6 +301,7 @@
     w.write(bytes); w.close();
     return new Response(stream.readable).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
   }
+  function isSyncInternal(k) { return k === 'bgp_syncCode' || k === 'bgp_syncMeta'; }
   function exportStorage(store, opts) {
     var st = store || (typeof localStorage !== 'undefined' ? localStorage : null);
     var skipHist = !!(opts && opts.skipHistory);
@@ -291,7 +309,7 @@
     if (st) {
       for (var i = 0; i < st.length; i++) {
         var k = st.key(i);
-        if (!k || k.indexOf('bgp_') !== 0) continue;
+        if (!k || k.indexOf('bgp_') !== 0 || isSyncInternal(k)) continue;
         if (skipHist && k === 'bgp_history') continue;
         var raw = st.getItem(k);
         if (raw === null) continue;
@@ -369,23 +387,27 @@
   function applySave(d, store) {
     var st = store || (typeof localStorage !== 'undefined' ? localStorage : null);
     if (!st || !d || typeof d !== 'object') return false;
-    var oldKeys = [], i;
+    var oldKeys = [], i, touched = [];
     for (i = 0; i < st.length; i++) {
       var k = st.key(i);
-      if (k && k.indexOf('bgp_') === 0) oldKeys.push(k);
+      if (k && k.indexOf('bgp_') === 0 && !isSyncInternal(k)) oldKeys.push(k);
     }
-    for (i = 0; i < oldKeys.length; i++) st.removeItem(oldKeys[i]);
+    for (i = 0; i < oldKeys.length; i++) { st.removeItem(oldKeys[i]); touched.push(oldKeys[i]); }
     Object.keys(d).forEach(function (key) {
-      if (key.indexOf('bgp_') !== 0) return;
+      if (key.indexOf('bgp_') !== 0 || isSyncInternal(key)) return;
       var val = d[key];
       st.setItem(key, val && typeof val === 'object' && typeof val.__raw === 'string' && Object.keys(val).length === 1 ? val.__raw : JSON.stringify(val));
+      if (touched.indexOf(key) < 0) touched.push(key);
     });
+    if (!store && typeof window !== 'undefined' && window.BGSync && typeof window.BGSync.onLocalReplace === 'function') {
+      window.BGSync.onLocalReplace(touched);
+    }
     return true;
   }
 
   var api = {
     D: D, COLORS: COLORS, SHOP: SHOP, SHOP_TABS: SHOP_TABS,
-    save: persist, load: load, store: save, find: find,
+    save: persist, load: load, store: save, find: find, reload: reload,
     coins: function () { return D.coins; },
     addCoins: function (n) { if (n > 0) { D.coins += n; D.stats.coinsEarned += n; persist(); } return D.coins; },
     owns: function (cat, id) { return !!(D.owned[cat] && D.owned[cat][id]); },
