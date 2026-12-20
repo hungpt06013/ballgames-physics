@@ -3,16 +3,20 @@ package com.ballgames.physics;
 import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -28,10 +32,13 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /** Full-screen WebView that runs the game bundled in assets/www. */
 public class MainActivity extends Activity implements ValueCallback<String> {
@@ -43,11 +50,86 @@ public class MainActivity extends Activity implements ValueCallback<String> {
     private PermissionRequest micRequest;
     /** "Your sounds": the page's file chooser (uploading a sound), waiting for the picked file. */
     private ValueCallback<Uri[]> fileCallback;
-    /** (v4.6.1) The download of a newer APK of the game (the phone's download manager), or -1. */
+    /** (v4.6.1) The download of a newer APK of the game: direct HTTP first, DownloadManager fallback. */
     private long updateId = -1;
+    private volatile String updMode = "";
+    private volatile String updState = "none";
+    private volatile long updDone = 0;
+    private volatile long updTotal = 0;
+    private volatile int updReason = 0;
+    private volatile boolean updCancel = false;
+    private volatile File updFile = null;
+    private volatile HttpURLConnection updConn = null;
     private static final String APK_MIME = "application/vnd.android.package-archive";
+    private static final String APK_AUTHORITY = "com.ballgames.physics.apk";
     /** Only the game's own releases are downloaded / opened. */
     private static final String RELEASES = "https://github.com/hungpt06013/ballgames-physics/releases/";
+
+    /** Serves downloaded update APKs from getExternalFilesDir(DIRECTORY_DOWNLOADS) to Android's installer. */
+    public static class ApkProvider extends ContentProvider {
+        private File resolveApk(Uri uri) {
+            if (getContext() == null || uri == null) return null;
+            String name = uri.getLastPathSegment();
+            if (name == null || !name.endsWith(".apk") || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) return null;
+            File dir = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) return null;
+            try {
+                File base = dir.getCanonicalFile();
+                File f = new File(base, name).getCanonicalFile();
+                if (!f.getPath().startsWith(base.getPath() + File.separator)) return null;
+                return f;
+            } catch (IOException e) {
+                return null;
+            }
+        }
+
+        @Override
+        public boolean onCreate() {
+            return true;
+        }
+
+        @Override
+        public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
+            File f = resolveApk(uri);
+            if (f == null || !f.exists()) return null;
+            String[] cols = projection != null ? projection : new String[] { OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE };
+            MatrixCursor mc = new MatrixCursor(cols, 1);
+            Object[] row = new Object[cols.length];
+            for (int i = 0; i < cols.length; i++) {
+                if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = f.getName();
+                else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
+            }
+            mc.addRow(row);
+            return mc;
+        }
+
+        @Override
+        public String getType(Uri uri) {
+            return APK_MIME;
+        }
+
+        @Override
+        public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            File f = resolveApk(uri);
+            if (f == null || !f.exists()) throw new FileNotFoundException("APK not found");
+            return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+
+        @Override
+        public Uri insert(Uri uri, ContentValues values) {
+            return null;
+        }
+
+        @Override
+        public int delete(Uri uri, String selection, String[] selectionArgs) {
+            return 0;
+        }
+
+        @Override
+        public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
+            return 0;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -249,38 +331,187 @@ public class MainActivity extends Activity implements ValueCallback<String> {
             }
         }
 
-        /**
-         * Downloads a newer APK of the game with the phone's download manager (its own notification, on in the
-         * background) into the app's own folder: no permission needed. False when it cannot start.
-         */
-        @JavascriptInterface
-        public boolean updateStart(String url, String name) {
-            if (url == null || !url.startsWith(RELEASES)) return false;
+        private boolean startDownloadManager(String url, String name) {
             try {
                 DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
                 File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 if (dm == null || dir == null) return false;
                 if (updateId >= 0) dm.remove(updateId);
-                name = name.replaceAll("[^A-Za-z0-9_.-]", "_");
                 File old = new File(dir, name);
                 if (old.exists()) old.delete();
                 DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
                 r.setTitle("Ballgames Physics");
                 r.setDescription("Bản cập nhật mới");
                 r.setMimeType(APK_MIME);
+                r.setAllowedOverMetered(true);
+                r.setAllowedOverRoaming(true);
                 r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 r.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, name);
                 updateId = dm.enqueue(r);
+                updMode = "dm";
+                updState = "wait";
+                updDone = 0;
+                updTotal = 0;
+                updReason = 0;
                 return true;
             } catch (Exception e) {
                 updateId = -1;
+                updMode = "";
+                updState = "fail";
                 return false;
             }
         }
 
-        /** The download: "run:<bytes>:<of>" (of: 0 while unknown), "ok:<bytes>:<of>", "fail" or "none". */
+        private void downloadDirect(final String url, final String name) {
+            File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) {
+                if (!startDownloadManager(url, name)) updState = "fail";
+                return;
+            }
+            if (!dir.exists()) dir.mkdirs();
+            final File dest = new File(dir, name);
+            final File part = new File(dir, name + ".part");
+            if (dest.exists()) dest.delete();
+            if (part.exists()) part.delete();
+            updFile = dest;
+            InputStream in = null;
+            OutputStream out = null;
+            HttpURLConnection conn = null;
+            try {
+                String cur = url;
+                int code = 0;
+                for (int hops = 0; hops < 8; hops++) {
+                    if (updCancel) return;
+                    if (!cur.startsWith("https://")) throw new IOException("Non-HTTPS redirect");
+                    conn = (HttpURLConnection) new URL(cur).openConnection();
+                    updConn = conn;
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("User-Agent", "BallgamesPhysics-Android");
+                    conn.setRequestProperty("Accept", "application/octet-stream");
+                    code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        conn = null;
+                        updConn = null;
+                        if (loc == null || loc.length() == 0) throw new IOException("Empty redirect");
+                        cur = loc;
+                        continue;
+                    }
+                    break;
+                }
+                if (updCancel) return;
+                if (code < 200 || code >= 300 || conn == null) {
+                    throw new IOException("HTTP " + code);
+                }
+                long len = conn.getContentLength();
+                if (len > 0) updTotal = len;
+                updState = "run";
+                in = conn.getInputStream();
+                out = new FileOutputStream(part);
+                byte[] buf = new byte[32768];
+                int n;
+                long got = 0;
+                while ((n = in.read(buf)) != -1) {
+                    if (updCancel) return;
+                    out.write(buf, 0, n);
+                    got += n;
+                    updDone = got;
+                }
+                out.flush();
+                out.close();
+                out = null;
+                in.close();
+                in = null;
+                if (updCancel) return;
+                if (got <= 0) throw new IOException("Empty APK");
+                if (dest.exists()) dest.delete();
+                if (!part.renameTo(dest)) throw new IOException("Rename failed");
+                updDone = got;
+                if (updTotal <= 0) updTotal = got;
+                updState = "ok";
+            } catch (Exception e) {
+                if (updCancel) return;
+                if (part.exists()) part.delete();
+                // Fallback to the system DownloadManager if direct HTTP fails.
+                if (!startDownloadManager(url, name)) {
+                    updState = "fail";
+                }
+            } finally {
+                try { if (out != null) out.close(); } catch (IOException ignored) {}
+                try { if (in != null) in.close(); } catch (IOException ignored) {}
+                if (conn != null) conn.disconnect();
+                updConn = null;
+                if (updCancel && part.exists()) part.delete();
+            }
+        }
+
+        /**
+         * Downloads a newer APK of the game directly over HTTPS (fast, reliable, avoids OEM DownloadManager hangs),
+         * falling back to the system DownloadManager if direct download fails.
+         */
+        @JavascriptInterface
+        public boolean updateStart(final String url, String name) {
+            if (url == null || !url.startsWith(RELEASES)) return false;
+            updateCancel();
+            final String safeName = name.replaceAll("[^A-Za-z0-9_.-]", "_");
+            updCancel = false;
+            updMode = "http";
+            updState = "wait";
+            updDone = 0;
+            updTotal = 0;
+            updReason = 0;
+            updFile = null;
+            try {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        downloadDirect(url, safeName);
+                    }
+                }, "bg-update").start();
+                return true;
+            } catch (Exception e) {
+                return startDownloadManager(url, safeName);
+            }
+        }
+
+        /** Cancels the current update download (HTTP or DownloadManager). */
+        @JavascriptInterface
+        public void updateCancel() {
+            updCancel = true;
+            HttpURLConnection c = updConn;
+            updConn = null;
+            if (c != null) {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try { c.disconnect(); } catch (Exception ignored) {}
+                    }
+                }).start();
+            }
+            if (updateId >= 0) {
+                try {
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (dm != null) dm.remove(updateId);
+                } catch (Exception ignored) {}
+                updateId = -1;
+            }
+            updMode = "";
+            updState = "none";
+            updDone = 0;
+            updTotal = 0;
+            updReason = 0;
+        }
+
+        /** The download: "<wait|run|pause|ok|fail|none>:<bytes>:<of>[:<reason>]" (of: 0 while unknown). */
         @JavascriptInterface
         public String updateStatus() {
+            if ("http".equals(updMode)) {
+                return updState + ":" + Math.max(0, updDone) + ":" + Math.max(0, updTotal)
+                        + (updReason > 0 ? ":" + updReason : "");
+            }
             if (updateId < 0) return "none";
             Cursor c = null;
             try {
@@ -290,8 +521,15 @@ public class MainActivity extends Activity implements ValueCallback<String> {
                 int st = c.getInt(c.getColumnIndex(DownloadManager.COLUMN_STATUS));
                 long done = c.getLong(c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
                 long total = c.getLong(c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
-                String s = st == DownloadManager.STATUS_SUCCESSFUL ? "ok" : (st == DownloadManager.STATUS_FAILED ? "fail" : "run");
-                return s + ":" + Math.max(0, done) + ":" + Math.max(0, total);
+                int reasonIdx = c.getColumnIndex(DownloadManager.COLUMN_REASON);
+                int reason = reasonIdx >= 0 ? c.getInt(reasonIdx) : 0;
+                String s;
+                if (st == DownloadManager.STATUS_SUCCESSFUL) s = "ok";
+                else if (st == DownloadManager.STATUS_FAILED) s = "fail";
+                else if (st == DownloadManager.STATUS_PAUSED) s = "pause";
+                else if (st == DownloadManager.STATUS_PENDING) s = "wait";
+                else s = "run";
+                return s + ":" + Math.max(0, done) + ":" + Math.max(0, total) + (reason > 0 ? ":" + reason : "");
             } catch (Exception e) {
                 return "fail";
             } finally {
@@ -305,22 +543,30 @@ public class MainActivity extends Activity implements ValueCallback<String> {
          */
         @JavascriptInterface
         public boolean updateInstall() {
-            if (updateId < 0) return false;
             try {
-                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
                 Uri u = null;
-                if (Build.VERSION.SDK_INT >= 24) {
-                    u = dm.getUriForDownloadedFile(updateId);
+                if ("http".equals(updMode) && updFile != null && updFile.exists()) {
+                    if (Build.VERSION.SDK_INT >= 24) {
+                        u = Uri.parse("content://" + APK_AUTHORITY + "/" + Uri.encode(updFile.getName()));
+                    } else {
+                        u = Uri.fromFile(updFile);
+                    }
                 } else {
-                    // (Android 5-6: the installer takes a file)
-                    Cursor c = dm.query(new DownloadManager.Query().setFilterById(updateId));
-                    try {
-                        if (c != null && c.moveToFirst()) {
-                            String local = c.getString(c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
-                            if (local != null) u = Uri.parse(local);
+                    if (updateId < 0) return false;
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (Build.VERSION.SDK_INT >= 24) {
+                        u = dm.getUriForDownloadedFile(updateId);
+                    } else {
+                        // (Android 5-6: the installer takes a file)
+                        Cursor c = dm.query(new DownloadManager.Query().setFilterById(updateId));
+                        try {
+                            if (c != null && c.moveToFirst()) {
+                                String local = c.getString(c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI));
+                                if (local != null) u = Uri.parse(local);
+                            }
+                        } finally {
+                            if (c != null) c.close();
                         }
-                    } finally {
-                        if (c != null) c.close();
                     }
                 }
                 if (u == null) return false;
