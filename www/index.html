@@ -316,6 +316,28 @@
   #hlNav button { height: calc(7.4 * var(--u)); min-height: 30px; border-radius: 99px; border: calc(0.5 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
     font: inherit; font-size: calc(3.2 * var(--u)); font-weight: 900; cursor: pointer; padding: 0 calc(2.4 * var(--u)); white-space: nowrap; line-height: 1; }
   #hlNav button:disabled { opacity: 0.45; }
+  /* (v4.9) Admin button at bottom-right of menu */
+  #adminBtn { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 12;
+    appearance: none; border: calc(0.45 * var(--u)) solid var(--ink); border-radius: 99px; background: var(--btn); color: var(--text);
+    font: inherit; font-weight: 900; font-size: calc(2.8 * var(--u)); padding: calc(0.9 * var(--u)) calc(2.2 * var(--u)); cursor: pointer; opacity: 0.85; }
+  #adminBtn:hover, #adminBtn.on { opacity: 1; }
+  #adminBtn.on { background: var(--ok-soft); border-color: var(--green-d); }
+  /* (v4.9) Full-match video player & admin review toolbar */
+  #fvControls { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom));
+    z-index: 11; display: flex; flex-direction: column; gap: calc(0.6 * var(--u)); pointer-events: auto; }
+  #fvMain { display: flex; align-items: center; gap: calc(1 * var(--u)); }
+  #fvMain button { height: calc(6.8 * var(--u)); min-height: 28px; border-radius: 99px; border: calc(0.4 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
+    font: inherit; font-size: calc(2.9 * var(--u)); font-weight: 900; cursor: pointer; padding: 0 calc(1.8 * var(--u)); white-space: nowrap; }
+  #fvTime { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 900; font-size: calc(2.7 * var(--u)); color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  #fvSeekWrap { position: relative; flex: 1; display: flex; align-items: center; height: calc(5.2 * var(--u)); }
+  #fvSeek { width: 100%; accent-color: #ffd23f; margin: 0; position: relative; z-index: 2; }
+  #fvPins { position: absolute; left: 0; right: 0; top: 50%; height: 0; pointer-events: none; z-index: 1; }
+  #fvPins i { position: absolute; width: 7px; height: 14px; border-radius: 3px; transform: translate(-50%, -50%); border: 1px solid rgba(0,0,0,0.6); }
+  #fvAdmin { display: flex; align-items: center; gap: calc(0.8 * var(--u)); flex-wrap: wrap; justify-content: center; }
+  #fvAdmin .chip { font-size: calc(2.6 * var(--u)); padding: calc(0.55 * var(--u)) calc(1.4 * var(--u)); }
+  #fvEvInfo { font-size: calc(2.6 * var(--u)); font-weight: 800; color: #fff; background: rgba(0,0,0,0.65); padding: calc(0.4 * var(--u)) calc(1.4 * var(--u)); border-radius: 99px; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admLbl { font-size: calc(2.9 * var(--u)); font-weight: 800; display: block; margin: calc(0.8 * var(--u)) 0 calc(0.3 * var(--u)); }
+  .admBox { border: calc(0.4 * var(--u)) solid var(--ink); border-radius: calc(2.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); background: var(--soft); margin: calc(0.8 * var(--u)) 0; font-size: calc(2.9 * var(--u)); }
   #exportBar { display: flex; align-items: center; gap: calc(1.4 * var(--u)); background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: 99px;
     padding: calc(0.8 * var(--u)) calc(0.8 * var(--u)) calc(0.8 * var(--u)) calc(2.6 * var(--u)); font-weight: 900; font-size: calc(3.4 * var(--u)); }
   #exportBar .chip { font-size: calc(3 * var(--u)); }
@@ -564,6 +586,7 @@
 
     </div>
   </div>
+  <button id="adminBtn" aria-label="Quản trị Admin">🛡️ Admin</button>
 </div>
 
 <div id="setup" class="overlay dim hidden">
@@ -845,6 +868,23 @@
 
 <button id="hlClose" class="hidden" aria-label="Đóng highlight">✖</button>
 <div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlAgainBtn" class="hidden" aria-label="Xem lại pha này">↺ Xem lại</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
+<div id="fvControls" class="hidden">
+  <div id="fvAdmin" class="hidden">
+    <span id="fvEvInfo">Admin: chưa có sự kiện gần đây</span>
+    <button class="chip" id="fvSaveBtn">🧤 Cứu thua</button>
+    <button class="chip" id="fvMissBtn">😱 Suýt vào</button>
+    <button class="chip" id="fvNoteBtn">📝 Ghi chú</button>
+    <button class="chip" id="fvDoneBtn">☁️ Hoàn tất &amp; Gửi</button>
+  </div>
+  <div id="fvMain">
+    <button id="fvPlay" aria-label="Phát hoặc tạm dừng">⏸</button>
+    <button id="fvPrev" aria-label="Sự kiện trước">⏮</button>
+    <div id="fvSeekWrap"><div id="fvPins"></div><input type="range" id="fvSeek" min="0" max="1000" value="0" step="1"></div>
+    <button id="fvNext" aria-label="Sự kiện sau">⏭</button>
+    <span id="fvTime">0:00 / 0:00</span>
+    <button id="fvSpd">1×</button>
+  </div>
+</div>
 <div id="exportBar" class="hidden"><span>⬇️ Đang tạo video <span id="exportPct">0%</span></span><button class="chip" id="exportCancel" aria-label="Huỷ tạo video">✖</button></div>
 
 <div id="dialog" class="overlay dim hidden">

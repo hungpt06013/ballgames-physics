@@ -222,6 +222,13 @@
     if (e.target && e.target.tagName === 'INPUT') return;
     if (trTour) { if (e.code === 'Escape') closeTrainTour(); return; }
     if (dlg) { if (e.code === 'Escape' && dlg.cancel !== undefined) dlg.close(dlg.cancel); return; }
+    if (G.state === 'fullvid') {
+      if (e.code === 'Escape') closeFullVideo();
+      else if (e.code === 'Space') { e.preventDefault(); fvTogglePlay(); }
+      else if (e.code === 'ArrowLeft') fvSeekRel(-5);
+      else if (e.code === 'ArrowRight') fvSeekRel(5);
+      return;
+    }
     if (G.state === 'highlight') {
       // ← previous clip, → / Space / Enter next clip (v4.3: other keys no longer skip)
       if (e.code === 'Escape') closeHighlight();
@@ -245,7 +252,7 @@
   touch.addEventListener('pointerdown', function (e) {
     e.preventDefault(); Snd.init();
     if (G.state === 'replay') { skipReplay(); return; }
-    if (G.state === 'highlight') return; // (v4.3: the ⏮ / ⏭ buttons go to another clip, a tap on the pitch does nothing)
+    if (G.state === 'highlight' || G.state === 'fullvid') return; // (v4.3: the ⏮ / ⏭ buttons go to another clip, a tap on the pitch does nothing)
     if (G.mode === 'training' && G.train && !G.train.graphHidden && G.world && G.state === 'play' && !trTour) {
       var hit = trainPick(e.clientX, e.clientY);
       if (hit) {
@@ -290,9 +297,12 @@
   function show(id) {
     TOOL_SCREENS.forEach(function (k) { $(k).classList.toggle('hidden', k !== id); });
     var playing = id === null && G.state !== 'menu';
-    $('pauseBtn').classList.toggle('hidden', !playing || G.state === 'replay' || G.state === 'highlight');
-    $('hlClose').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
+    $('pauseBtn').classList.toggle('hidden', !playing || G.state === 'replay' || G.state === 'highlight' || G.state === 'fullvid');
+    $('hlClose').classList.toggle('hidden', !(id === null && ((G.state === 'highlight' && !(G.hlp && G.hlp.exporting)) || G.state === 'fullvid')));
     $('hlNav').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
+    $('fvControls').classList.toggle('hidden', !(id === null && G.state === 'fullvid'));
+    $('fvAdmin').classList.toggle('hidden', !(id === null && G.state === 'fullvid' && isAdmin()));
+    $('adminBtn').classList.toggle('hidden', id !== 'menu');
     $('coach').classList.toggle('hidden', !(G.mode === 'tutorial' && id === null && G.state !== 'menu'));
     $('trainHud').classList.toggle('hidden', !(G.mode === 'training' && id === null && G.state !== 'menu'));
     G.screen = id;
@@ -960,6 +970,7 @@
       case 'training': buildTraining(); show('training'); break;
       case 'derby': buildDerbies(); show('derby'); break;
       case 'hlWatch': if (G.lastHL) playHighlight(G.lastHL, 'over'); break;
+      case 'fullWatch': if (G.lastFull) playFullMatch(G.lastFull, 'over'); break;
       case 'hlExport': if (G.lastHL) exportHighlight(G.lastHL, 'over'); break;
       case 'favOver': if (G.lastRec) toggleFav(G.lastRec, G.lastHL, function () { b.textContent = favLabel(G.lastRec); }); break;
       case 'resetStats': Meta.resetStats(); buildStats(); break;
@@ -1084,7 +1095,8 @@
       beginner: prefs.beginner, slots: prefs.slots.slice(), levels: prefs.slotLv.slice(), slots2: prefs.slots2.slice(), levels2: prefs.slotLv2.slice(),
       side: prefs.side }, cfg);
     G.cfg = cfg; G.mode = cfg.mode; G.demo = false; G.derbyNames = cfg.mode === '2p' ? derbyNamesFor(cfg) : null; G.round = 0; G.earned = 0; G.golden = false; // (v4.5: a derby's two names; v4.6: the rest of this line had slipped into that comment - a new match counted its rounds on from the last one)
-    G.matchT = 0; G.goalsLog = []; G.playedMaps = []; G.hlm = { clips: [], singles: [], misses: [] }; G.lastHL = null; G.ps = newStats(); G.ts = newTeamStats();
+    G.matchT = 0; G.goalsLog = []; G.playedMaps = []; G.hlm = { clips: [], singles: [], misses: [] }; G.lastHL = null; G.lastFull = null; G.ps = newStats(); G.ts = newTeamStats();
+    G.fullRec = (cfg.mode !== 'training' && cfg.mode !== 'tutorial') ? { rounds: [], cur: null, events: [], framesTotal: 0, dur: 0, evSeq: 0 } : null;
     G.score = is4(cfg.mode) ? [0, 0, 0, 0] : [0, 0];
     G.target = cfg.fmt[0] === 'p' ? +cfg.fmt.slice(1) : 0;
     G.clock = cfg.fmt[0] === 't' ? +cfg.fmt.slice(1) : 0;
@@ -1135,6 +1147,7 @@
     // a tap's minimum hold is measured in world time, which restarts with every round
     for (var i = 0; i < 4; i++) { G.hold[i] = 0; latch[i] = false; }
     G.rec = new Recorder();
+    fullRecStartRound(id, mods);
     Snd.setStyle(musicFor(id)); Snd.setCrowd(!!E.MAP_BY_ID[id].crowd); // (v4.6: the music chosen for it)
     G.view = null;
     if (G.net && G.net.host && G.net.sess) netRound(id, mods);
@@ -1202,6 +1215,7 @@
     var A0 = w.arena.type;
     if (b.lastTeam >= 0 && b.lastTeam !== team && A0 !== 'volley' && A0 !== 'bomb') statAdd(b.lastPid, 'own'); else statAdd(G.credit, 'goals');
     if (G.goalsLog) G.goalsLog.push({ t: Math.round(G.matchT), team: team, credit: G.credit, map: w.arena.map.id, who: scorerName(team, G.credit), sub: com.sub || com.word });
+    fullRecEvent('goal', { by: G.credit, team: team, bi: w.scoreBall || 0, x: Math.round(b.x), y: Math.round(b.y), score: G.score.slice() });
     confetti(b.x, b.y, team, col);
     skinFxStart(w, b, team, G.credit); // (v4.5)
     Snd.whistle(); Snd.cheer();
@@ -1266,15 +1280,18 @@
     if (ts) rec.ts = ts;
     var hl = clips ? { match: { id: rec.id, date: rec.date, mode: mode, fmt: G.cfg.fmt, settings: G.hlSettings, looks: G.looks, names: sideNames(),
       mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null }, clips: clips } : null;
-    G.lastHL = hl; G.lastRec = rec;
+    var full = finishFullRec({ id: rec.id, date: rec.date, mode: mode, fmt: G.cfg.fmt, settings: G.hlSettings, looks: G.looks, names: sideNames(),
+      score: rec.score.slice(), maps: rec.maps.slice(), mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null });
+    G.lastHL = hl; G.lastFull = full; G.lastRec = rec;
     var tools = [['☰ Menu', 'toMenu'], [favLabel(rec), 'favOver']];
     if (G.cfg.test) tools.unshift(['🛠️ Sửa tiếp', 'editBack']); // (a test match from the editor)
-    if (hl) tools.push(['🎬 Xem highlight', 'hlWatch'], ['⬇️ Tải highlight', 'hlExport']);
+    if (full) tools.push(['🎬 Xem cả trận', 'fullWatch']);
+    if (hl) tools.push(['🎬 Highlight', 'hlWatch'], ['⬇️ Tải HL', 'hlExport']);
     setOverButtons([['↻ CHƠI LẠI', 'restart']], tools);
     if (G.net && G.net.host) { tools.splice(1, 0, ['🌐 Về phòng', 'netRoom']); setOverButtons([['↻ CHƠI LẠI', 'restart']], tools); netOver(txt, color, ms); }
     show('over');
-    (prefs.hlAsked || !hl ? Promise.resolve() : askPolicy()).then(function () {
-      return HL.addMatch(rec, hl, { mode: prefs.hlMode, keep: prefs.hlKeep });
+    (prefs.hlAsked || (!hl && !full) ? Promise.resolve() : askPolicy()).then(function () {
+      return HL.addMatch(rec, hl, { mode: prefs.hlMode, keep: prefs.hlKeep }, full);
     });
   }
   function matchRecord(winner, draw) {
@@ -1348,6 +1365,7 @@
   // Android back button (called from the native wrapper); returns true when handled
   window.__back = function () {
     if (dlg) { if (dlg.cancel !== undefined) dlg.close(dlg.cancel); return true; }
+    if (G.state === 'fullvid') { closeFullVideo(); return true; }
     if (G.state === 'highlight') { closeHighlight(); return true; }
     if (G.state === 'vote') return true;
     if (inGame()) { if (G.state === 'replay') skipReplay(); else pauseGame(); return true; }
@@ -2674,6 +2692,7 @@
     wx.zap = null;
     G.state = 'scored'; G.timer = 1.9; G.excite = 0.6;
     if (G.rec && wx.strikeK >= 0) { G.rec.goal = wx.strikeK + 1; G.rec.shotT = wx.strikeT; G.rec.lead = 2; }
+    fullRecEvent('zap', { by: -1, team: -1, bi: G.goalBall || 0 });
     Snd.whistle();
   }
   // every physics step: running phenomena wear off, a bolt comes down, the next phenomenon is scheduled
@@ -2952,12 +2971,14 @@
     var m = { bi: f.bi, team: f.team, by: f.by, shot: f.shot, at: f.at, close: 1 - f.gap / (MISS_NEAR[A.type] * R),
       far: Math.abs((f.team === 0 ? W : 0) - f.x0) > 700, air: f.air, sp: f.sp, post: f.post };
     S.miss.push(m); S.mlog.push(m);
+    fullRecEvent('miss_cand', { by: f.by, team: f.team, bi: f.bi, t: f.at, gap: +(f.gap / R).toFixed(2), post: !!f.post, wood: !!f.wood });
   }
   function fileMiss(m) {
     // (v4.6.3) the same moment was a save (the keeper's fingertips put it onto the bar): the save is what it was
     var S = G.hlw;
     if (S && S.saved.some(function (s) { return s.bi === m.bi && Math.abs(s.t - m.at) <= 0.1 + 1e-6; })) { if (G.dbg) G.dbg.push({ r: 'miss-s', t: m.at, round: G.round, by: m.by }); return; }
     if (G.dbg) G.dbg.push({ r: 'miss', t: m.at, round: G.round, by: m.by });
+    fullRecEvent('miss', { by: m.by, team: m.team, bi: m.bi, t: m.at, post: !!m.post });
     if (G.ts && m.by >= 0) { G.ts.miss[m.by]++; m.counted = true; }
     var rec = G.rec, r = recRange();
     var beauty = m.close + (m.post ? 0.25 : 0) + (m.far ? 0.2 : 0) + (m.air ? 0.15 : 0) + 0.2 * Math.min(1, m.sp / 1800);
@@ -2990,6 +3011,7 @@
   function addSave(s) {
     if (s.kind === 'block') { addBlock(s); return; }
     if (G.dbg) G.dbg.push({ r: 'save', t: s.t, round: G.round, by: s.by });
+    fullRecEvent('save', { by: s.by, team: s.def, bi: s.bi, t: s.t });
     var S = G.hlw, g = S.group;
     S.saved.push({ bi: s.bi, t: s.t });
     statAdd(s.by, 'saves');
@@ -3003,6 +3025,7 @@
   // a block (no clip of its own: the shot was stopped by him being there)
   function addBlock(s) {
     if (G.dbg) G.dbg.push({ r: 'block', t: s.t, round: G.round, by: s.by });
+    fullRecEvent('block', { by: s.by, team: s.def, bi: s.bi, t: s.t });
     statAdd(s.by, 'blocks'); G.hlw.blocks.push(s);
   }
   // a run of saves is over: from 3 s before the first shot to 1.5 s after the last save, slowed around each save
@@ -3781,7 +3804,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.8.2';
+  var GAME_VERSION = '4.9';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -3819,140 +3842,20 @@
   }
   function askUpdate() {
     if (!upd) return;
-    if (updRun) { showUpdProgress(); return; }
     updAsked = true;
     var body = el('div');
     body.appendChild(el('p', '', 'Đã có Ballgames Physics ' + upd.v + ' – bạn đang dùng bản ' + upd.cur + '.'));
-    body.appendChild(el('p', 'hint', 'Cập nhật đè lên bản cũ, giữ nguyên mọi thứ: xu, đồ đã mua, lịch sử, derby, môn tự tạo…' + (upd.size ? ' · ' + fmtMB(upd.size) : '')));
-    dialog('🆕 Có bản cập nhật mới!', body, [['Để sau', false], ['⬇️ Cập nhật', true, 'green']], false).then(function (ok) { if (ok) startUpdate(); });
+    body.appendChild(el('p', 'hint', 'Trình duyệt sẽ mở link tải bản mới để bạn cài đè lên bản cũ (giữ nguyên mọi thứ: xu, đồ đã mua, lịch sử, derby, môn tự tạo…).' + (upd.size ? ' · ' + fmtMB(upd.size) : '')));
+    dialog('🆕 Có bản cập nhật mới!', body, [['Để sau', false], ['🌐 Tải bản mới', true, 'green']], false).then(function (ok) { if (ok) startUpdate(); });
   }
+  // (v4.9: opens the release APK in the system browser - avoids REQUEST_INSTALL_PACKAGES Play Protect flags)
   function startUpdate() {
-    if (!upd || updRun) return;
+    if (!upd) return;
     var N = window.BGNative, ok = false;
-    try { ok = !!(N && typeof N.updateStart === 'function' && N.updateStart(upd.url, 'BallgamesPhysics-' + upd.v + '.apk')); } catch (e) { ok = false; }
-    if (!ok) { // (the browser downloads it instead; tapping the finished download installs it)
-      try { ok = !!(N && typeof N.openUrl === 'function' && N.openUrl(upd.url)); } catch (e) { ok = false; }
-      toast(ok ? '⬇️ Trình duyệt đang tải bản mới – tải xong bấm vào để cài' : '⚠️ Chưa tải được bản mới – thử lại sau nhé');
-      return;
-    }
-    var now = Date.now();
-    updRun = { p: 0, done: 0, total: upd.size || 0, st: 'wait', reason: 0, info: 'http', lastDone: 0, lastMoveAt: now, box: null, t: setInterval(pollUpdate, 400) };
-    showUpdProgress();
+    try { ok = !!(N && typeof N.openUrl === 'function' && N.openUrl(upd.url)); } catch (e) { ok = false; }
+    if (!ok) { try { ok = !!window.open(upd.url, '_blank'); } catch (e) { ok = false; } }
+    toast(ok ? '⬇️ Đang mở trình duyệt tải bản ' + upd.v + ' – tải xong bấm vào để cài' : '⚠️ Chưa mở được trình duyệt – thử lại sau nhé');
   }
-  function cancelUpdate(openBrowser) {
-    var N = window.BGNative, url = upd ? upd.url : '';
-    if (updRun) { clearInterval(updRun.t); updRun = null; }
-    try { if (N && typeof N.updateCancel === 'function') N.updateCancel(); } catch (e) {}
-    if (openBrowser && url) {
-      var ok = false;
-      try { ok = !!(N && typeof N.openUrl === 'function' && N.openUrl(url)); } catch (e) { ok = false; }
-      toast(ok ? '⬇️ Trình duyệt đang tải bản mới – tải xong bấm vào để cài' : '⚠️ Không mở được trình duyệt – thử lại sau nhé');
-    }
-  }
-  function showUpdProgress() {
-    var body = el('div'), bar = el('div', 'updBar'), fill = el('div'), txt = el('p', 'hint', 'Đang kết nối…');
-    bar.appendChild(fill); body.appendChild(txt); body.appendChild(bar);
-    updRun.box = { fill: fill, txt: txt };
-    renderUpd();
-    dialog('⬇️ Đang tải bản ' + upd.v, body, [
-      ['Ẩn (vẫn tải tiếp)', 'hide'],
-      ['Hủy', 'cancel'],
-      ['🌐 Trình duyệt', 'browser', 'green']
-    ], 'hide').then(function (act) {
-      if (act === 'cancel') { cancelUpdate(false); toast('Đã hủy tải bản cập nhật'); }
-      else if (act === 'browser') { cancelUpdate(true); }
-      else if (updRun) { updRun.box = null; }
-    });
-  }
-  function updReasonTxt(r) {
-    if (r === 1) return 'Đang chờ thử lại…';
-    if (r === 2) return 'Đang chờ có mạng…';
-    if (r === 3) return 'Đang chờ Wi-Fi…';
-    return 'Tạm dừng tải…';
-  }
-  function updErrTxt(code) {
-    if (!code || code === 'http' || code === 'dm') return '';
-    if (code === 'timeout') return 'Hết thời gian chờ kết nối';
-    if (code === 'dns') return 'Không tìm thấy máy chủ (kiểm tra mạng/DNS)';
-    if (code === 'ssl') return 'Lỗi bảo mật HTTPS trên thiết bị';
-    if (code === 'bad_apk') return 'Dữ liệu nhận về không phải file APK (có thể bị mạng Wi-Fi chặn)';
-    if (code === 'empty') return 'File tải về bị rỗng';
-    if (code === 'dir') return 'Không truy cập được thư mục lưu tạm';
-    if (code === 'rename') return 'Không lưu được file cập nhật';
-    if (code === 'dm_null' || code === 'dm_missing' || code === 'dm_fail' || code === 'dm_err') return 'Trình tải hệ thống Android bị lỗi';
-    if (code.indexOf('http_') === 0) return 'Máy chủ báo lỗi HTTP ' + code.slice(5);
-    return 'Mã lỗi: ' + code;
-  }
-  function showUpdFailDialog(msg) {
-    if (!upd) { toast('⚠️ ' + msg); return; }
-    var body = el('div');
-    body.appendChild(el('p', '', msg));
-    body.appendChild(el('p', 'hint', 'Bạn có thể bấm "Trình duyệt" để tải thẳng file APK và cài đè lên (giữ nguyên mọi dữ liệu).'));
-    dialog('⚠️ Tải bản ' + upd.v + ' chưa được', body, [
-      ['Để sau', 'later'],
-      ['🔄 Thử lại', 'retry'],
-      ['🌐 Trình duyệt', 'browser', 'green']
-    ], 'later').then(function (act) {
-      if (act === 'retry') startUpdate();
-      else if (act === 'browser') cancelUpdate(true);
-    });
-  }
-  function renderUpd() {
-    var b = updRun && updRun.box;
-    if (!b) return;
-    var pct = Math.round(updRun.p * 100);
-    b.fill.style.width = pct + '%';
-    var waitMs = Date.now() - (updRun.lastMoveAt || 0);
-    var stalled = waitMs > 15000;
-    var info = updRun.info || '';
-    var err = updErrTxt(info);
-    var msg;
-    if (updRun.st === 'pause') msg = updReasonTxt(updRun.reason);
-    else if (updRun.st === 'wait' || updRun.done <= 0) msg = 'Đang kết nối / chờ bắt đầu tải…';
-    else if (updRun.total > 0) msg = 'Đang tải… ' + pct + '% (' + fmtMB(updRun.done) + ' / ' + fmtMB(updRun.total) + ')';
-    else msg = 'Đang tải… (' + fmtMB(updRun.done) + ')';
-    if (err && info !== 'http' && info !== 'dm') msg += ' · (đang thử cách dự phòng: ' + err + ')';
-    if (stalled) msg += ' · Kết nối chậm, bạn có thể bấm "Trình duyệt"';
-    b.txt.textContent = msg;
-  }
-  // the download, every 0.4 s: "<wait|run|pause|ok|fail|none>:<bytes>:<of>[:<reason>[:<mode|err>]]"
-  function pollUpdate() {
-    if (!updRun) return;
-    var N = window.BGNative, s = '';
-    try { s = String(N.updateStatus() || ''); } catch (e) { s = 'fail'; }
-    var p = s.split(':'), st = p[0], done = +p[1] || 0, total = +p[2] > 0 ? +p[2] : (upd ? upd.size : 0);
-    var reason = +p[3] || 0, info = p[4] || '';
-    if (done > updRun.lastDone) { updRun.lastDone = done; updRun.lastMoveAt = Date.now(); }
-    updRun.st = st; updRun.reason = reason; updRun.info = info; updRun.done = done; updRun.total = total;
-    updRun.p = total > 0 ? Math.min(1, done / total) : 0;
-    if (st === 'run' || st === 'wait' || st === 'pause') {
-      if (done === 0 && updRun.box && Date.now() - (updRun.lastMoveAt || 0) > 45000) {
-        var extra = updErrTxt(info);
-        cancelUpdate(false);
-        if (dlg && dlg.cancel === 'hide') dlg.close('hide');
-        showUpdFailDialog('Quá 45 giây vẫn chưa tải được byte nào' + (extra ? ' (' + extra + ').' : '.'));
-        return;
-      }
-      renderUpd();
-      return;
-    }
-    clearInterval(updRun.t);
-    var open = !!updRun.box; updRun = null;
-    if (open && dlg && dlg.cancel === 'hide') dlg.close('hide');
-    if (st === 'ok') {
-      var ok = false;
-      try { ok = !!N.updateInstall(); } catch (e) { ok = false; }
-      toast(ok ? '📦 Bấm "Cập nhật" / "Cài đặt" để cài bản mới' : '⚠️ Tải xong nhưng chưa mở được trình cài – mở thông báo tải xuống để cài');
-    } else if (st !== 'none') {
-      var dErr = updErrTxt(info);
-      showUpdFailDialog('Không tải được bản mới' + (dErr ? ': ' + dErr + '.' : ' – kiểm tra mạng rồi thử lại.'));
-    }
-  }
-  window.__updateFailed = function (reason) {
-    toast(reason === 'perm'
-      ? '⚠️ Hãy bật "Cho phép cài đặt ứng dụng không rõ nguồn gốc" cho Ballgames Physics rồi thử lại'
-      : '⚠️ Chưa mở được trình cài – mở thông báo tải xuống để cài');
-  };
   $('updBtn').addEventListener('click', function () { Snd.click(); askUpdate(); });
   $('updCheck').addEventListener('click', function () {
     Snd.click();
@@ -4193,9 +4096,21 @@
   function fmtSyncStatus(info) {
     if (!info || !info.enabled) return '⚪ Chưa bật đồng bộ';
     if (info.status === 'connected') return '🟢 Đang kết nối (' + info.devices + ' máy)';
-    if (info.status === 'waiting') return '🟡 Đang chờ thiết bị khác cùng mã…';
-    if (info.status === 'connecting') return '🟡 Đang kết nối…';
-    if (info.status === 'reconnect') return '🟠 Đang kết nối lại…';
+    if (info.status === 'waiting') return '🟡 Đang chờ thiết bị khác cùng mã… (đang là máy chủ)';
+    if (info.status === 'connecting') return '🟡 Đang nối tới máy kia…';
+    if (info.status === 'reconnect') {
+      var errMap = {
+        timeout: 'hết thời gian chờ (kiểm tra mạng / thử cùng Wi-Fi)',
+        'ice-failed': 'mạng chặn kết nối trực tiếp WebRTC/NAT (thử cùng Wi-Fi)',
+        nohub: 'không thấy máy tạo mã kia đang mở game',
+        network: 'mất kết nối tới máy chủ đồng bộ',
+        'server-error': 'máy chủ đồng bộ tạm lỗi',
+        'socket-error': 'lỗi kết nối máy chủ đồng bộ',
+        closed: 'kết nối vừa bị đóng'
+      };
+      var reason = info.lastErr && errMap[info.lastErr] ? ' – ' + errMap[info.lastErr] : (info.lastErr ? ' – ' + info.lastErr : '');
+      return '🟠 Đang kết nối lại' + (info.tries ? ' (lần ' + info.tries + ')' : '') + reason + '…';
+    }
     if (info.status === 'offline') return '🔴 Thiết bị chưa hỗ trợ kết nối online';
     return '⚪ Chưa kết nối';
   }
@@ -4477,9 +4392,12 @@
       var info = r.mapInfo && r.mapInfo[id], now = E.MAP_BY_ID[id], code = info && info.code ? info.code : (now && now.custom ? E.shareCode(now.def) : '');
       if (code && ED) codes.push(['🔗 Mã ' + (info || now).icon + ((r.maps.length > 1 ? ' ' + (info || now).name : '')), function () { ED.showCode(E.readCode(code), true); }]);
     });
-    if ((has || codes.length) && !hSel) {
+    var hasFull = !!(r.full && !r.full.gone);
+    if ((has || hasFull || codes.length) && !hSel) {
       var acts = el('div', 'hacts');
-      (has ? [['🎬 Xem', function () { openHL(r, false); }], ['⬇️ Tải', function () { openHL(r, true); }], ['🗑️ ' + fmtMB(r.hl.bytes), function () { deleteHL([r]); }]] : []).concat(codes).forEach(function (a) {
+      (hasFull ? [['🎬 Cả trận', function () { openFull(r); }]] : [])
+        .concat(has ? [['🎬 Xem HL', function () { openHL(r, false); }], ['⬇️ Tải', function () { openHL(r, true); }], ['🗑️ ' + fmtMB(r.hl.bytes), function () { deleteHL([r]); }]] : [])
+        .concat(codes).forEach(function (a) {
         var b = el('button', 'chip', a[0]);
         b.addEventListener('click', function (e) { e.stopPropagation(); Snd.click(); a[1](); });
         acts.appendChild(b);
@@ -4736,6 +4654,472 @@
       HL.dropHL(r).then(buildHistory);
     });
   }
+  function openFull(r) {
+    HL.loadFull(r.id).then(function (full) {
+      if (G.screen !== 'history') return;
+      playFullMatch(full, 'history');
+    }, function () {
+      toast('⚠️ Không mở được video cả trận của trận này');
+    });
+  }
+
+  // ---------- (v4.9) Admin mode (pure ES5 salted SHA-256) ----------
+  var ADMIN_SALT = '8aedfd3a52f08c20';
+  var ADMIN_HASH = 'd4e9340c94eb5f2ad0bd76b5e1b41d66ce77e2d9f761dd03456601d4fa2b69b5';
+  var GH_REPO = 'hungpt06013/ballgames-physics';
+  var GH_TOKEN_KEY = 'bgp_ghToken', ADM_TESTS_KEY = 'bgp_adminTests';
+  var adminUnlocked = false;
+  function isAdmin() { return adminUnlocked; }
+  function refreshAdminBtn() {
+    var b = $('adminBtn');
+    if (!b) return;
+    b.classList.toggle('on', adminUnlocked);
+    b.textContent = adminUnlocked ? '🛡️ Admin ✓' : '🛡️ Admin';
+  }
+  // pure ES5 SHA-256 so password check works offline and on file:// WebView
+  function sha256(str) {
+    function ror(n, b) { return (n >>> b) | (n << (32 - b)); }
+    var bytes = unescape(encodeURIComponent(str)), words = [], i, j, l = bytes.length * 8;
+    for (i = 0; i < bytes.length; i++) words[i >> 2] |= (bytes.charCodeAt(i) & 255) << (24 - (i % 4) * 8);
+    words[l >> 5] |= 0x80 << (24 - l % 32);
+    words[((l + 64 >> 9) << 4) + 15] = l;
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var W = new Array(64);
+    for (i = 0; i < words.length; i += 16) {
+      for (j = 0; j < 16; j++) W[j] = words[i + j] | 0;
+      for (j = 16; j < 64; j++) {
+        var s0 = ror(W[j - 15], 7) ^ ror(W[j - 15], 18) ^ (W[j - 15] >>> 3);
+        var s1 = ror(W[j - 2], 17) ^ ror(W[j - 2], 19) ^ (W[j - 2] >>> 10);
+        W[j] = (W[j - 16] + s0 + W[j - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (j = 0; j < 64; j++) {
+        var S1 = ror(e, 6) ^ ror(e, 11) ^ ror(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[j] + W[j]) | 0;
+        var S0 = ror(a, 2) ^ ror(a, 13) ^ ror(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) out += ('00000000' + (H[i] >>> 0).toString(16)).slice(-8);
+    return out;
+  }
+  function getGhToken() { try { return localStorage.getItem(GH_TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function setGhToken(t) { try { if (t) localStorage.setItem(GH_TOKEN_KEY, t.trim()); else localStorage.removeItem(GH_TOKEN_KEY); } catch (e) {} }
+  function loadAdminTests() { try { var a = JSON.parse(localStorage.getItem(ADM_TESTS_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveAdminTests(a) { try { localStorage.setItem(ADM_TESTS_KEY, JSON.stringify(a.slice(-50))); } catch (e) {} }
+  function exportTextFile(name, text) {
+    var N = window.BGNative;
+    try {
+      if (N && typeof N.saveTextFile === 'function') {
+        var p = N.saveTextFile(name, text);
+        if (p) { toast('✅ Đã lưu ' + p); return true; }
+      }
+    } catch (e) {}
+    try {
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      toast('✅ Đã tải file ' + name);
+      return true;
+    } catch (e) { toast('⚠️ Không xuất được file'); return false; }
+  }
+  function openAdminDialog() {
+    if (!adminUnlocked) {
+      var body = el('div');
+      body.appendChild(el('p', 'hint', 'Nhập mật khẩu quản trị để bật chế độ Admin (đánh giá cứu thua / suýt vào trong video cả trận & gửi lên GitHub).'));
+      var inp = document.createElement('input'); inp.type = 'password'; inp.className = 'name'; inp.placeholder = 'Mật khẩu Admin…'; inp.autocomplete = 'off';
+      body.appendChild(inp);
+      var err = el('div', 'cuErr'); body.appendChild(err);
+      dialog('🛡️ Đăng nhập Admin', body, [['Huỷ', false], ['Mở khoá', true, 'green']], false).then(function (ok) {
+        if (!ok) return;
+        if (sha256(ADMIN_SALT + ':' + inp.value) === ADMIN_HASH) {
+          adminUnlocked = true; refreshAdminBtn(); toast('🟢 Đã bật chế độ Admin!');
+        } else {
+          toast('❌ Sai mật khẩu Admin');
+        }
+      });
+      setTimeout(function () { inp.focus(); }, 60);
+      return;
+    }
+    var b2 = el('div');
+    b2.appendChild(el('p', '', '🟢 Chế độ Admin đang bật. Mở video cả trận (sau trận hoặc trong Lịch sử) để đánh dấu chỗ máy xét sai cứu thua / suýt vào.'));
+    var box = el('div', 'admBox');
+    var lbl = el('label', 'admLbl', '🔑 GitHub Token (tuỳ chọn – lưu riêng trên máy này, không đồng bộ):');
+    var tk = document.createElement('input'); tk.type = 'password'; tk.className = 'name'; tk.value = getGhToken(); tk.placeholder = 'github_pat_... (quyền Contents: Read & Write)';
+    var hint = el('p', 'hint', 'Có token thì bấm "Hoàn tất & Gửi" sẽ tự commit thẳng vào thư mục test/ trên GitHub. Chưa có token vẫn lưu cục bộ và xuất file JSON được.');
+    box.appendChild(lbl); box.appendChild(tk); box.appendChild(hint); b2.appendChild(box);
+    var saved = loadAdminTests();
+    b2.appendChild(el('p', 'hint', '📦 Số báo cáo đã lưu trên máy: ' + saved.length));
+    var acts = [['Đóng', 'close'], ['💾 Xuất JSON', 'exp'], ['🔒 Đăng xuất', 'out', 'red'], ['💾 Lưu Token', 'save', 'green']];
+    dialog('🛡️ Quản trị Admin', b2, acts, 'close').then(function (act) {
+      if (act === 'save') { setGhToken(tk.value); toast(tk.value.trim() ? '✅ Đã lưu GitHub Token trên máy này' : 'Đã xoá GitHub Token'); }
+      else if (act === 'out') { adminUnlocked = false; refreshAdminBtn(); toast('🔒 Đã thoát chế độ Admin'); }
+      else if (act === 'exp') {
+        var all = loadAdminTests();
+        if (!all.length) { toast('Chưa có báo cáo nào'); return; }
+        exportTextFile('bgp-admin-tests-' + Date.now() + '.json', JSON.stringify(all, null, 2));
+      }
+    });
+  }
+  $('adminBtn').addEventListener('click', function () { Snd.click(); openAdminDialog(); });
+  refreshAdminBtn();
+
+  // ---------- (v4.9) Full-match recording & playback + Admin test feedback ----------
+  var FULL_PAGE = 300, FULL_MAX_FRAMES = 27000; // 30 fps x 15 min max
+  function fullRecStartRound(mapId, mods) {
+    var fr = G.fullRec;
+    if (!fr || G.demo) return;
+    fullRecCloseRound();
+    var m = E.MAP_BY_ID[mapId];
+    fr.cur = {
+      round: G.round, map: mapId, def: m && m.custom ? m.def : undefined, mods: Object.assign({}, mods || {}),
+      swap: is4(G.mode) && G.round % 2 === 0, arm: G.world && G.world.arena.P.arm ? 1 : undefined,
+      sc0: G.score.slice(), tStart: G.matchT, t0: -1, pages: [], curPage: null, curLen: 0, sounds: [], clk: [], count: 0
+    };
+  }
+  function fullRecCloseRound(fr) {
+    fr = fr || G.fullRec;
+    if (!fr || !fr.cur) return;
+    var r = fr.cur; fr.cur = null;
+    if (r.count < 5) return;
+    var arr = new Int16Array(r.count * FS), o = 0;
+    for (var i = 0; i < r.pages.length; i++) {
+      var pg = r.pages[i], len = (i === r.pages.length - 1 ? r.curLen : FULL_PAGE) * FS;
+      arr.set(pg.subarray(0, len), o); o += len;
+    }
+    delete r.pages; delete r.curPage; delete r.curLen;
+    r.frames = arr;
+    r.dur = r.count / HL.RATE;
+    fr.rounds.push(r);
+  }
+  function fullRecPush(w) {
+    var fr = G.fullRec;
+    if (!fr || !fr.cur || fr.framesTotal >= FULL_MAX_FRAMES) return;
+    var r = fr.cur;
+    if (r.t0 < 0) r.t0 = w.time;
+    if (!r.curPage || r.curLen >= FULL_PAGE) {
+      r.curPage = new Int16Array(FULL_PAGE * FS);
+      r.pages.push(r.curPage);
+      r.curLen = 0;
+    }
+    var srcIdx = ((G.rec.n - 1) % RB) * FS;
+    HL.encodeOne(G.rec.buf, srcIdx, r.t0, r.curPage, r.curLen * FS);
+    r.curLen++; r.count++; fr.framesTotal++;
+    if (G.cfg && G.cfg.fmt[0] === 't') r.clk.push(Math.round(G.clock * 10) / 10);
+    var tRel = Math.round((r.count - 1) / HL.RATE * 1000) / 1000;
+    for (var i = 0; i < w.events.length; i++) {
+      var e = w.events[i];
+      if (SOUND_EVENTS[e.t]) r.sounds.push([tRel, e.t, Math.round(e.v || 0), e.boost ? 1 : 0, Math.round(e.x || 0), Math.round(e.y || 0), e.type || '']);
+    }
+  }
+  function fullRecEvent(kind, info) {
+    var fr = G.fullRec;
+    if (!fr || !fr.cur || G.demo) return;
+    var r = fr.cur, t = info.t !== undefined ? info.t : (G.world ? G.world.time : 0);
+    var relT = r.t0 >= 0 ? Math.max(0, t - r.t0) : Math.max(0, r.count / HL.RATE);
+    fr.events.push(Object.assign({
+      id: ++fr.evSeq, kind: kind, round: G.round, map: r.map, t: Math.round(relT * 1000) / 1000,
+      matchT: Math.round((r.tStart + relT) * 1000) / 1000
+    }, info));
+  }
+  function finishFullRec(matchMeta) {
+    var fr = G.fullRec;
+    if (!fr) return null;
+    fullRecCloseRound(fr);
+    G.fullRec = null;
+    if (!fr.rounds.length) return null;
+    var offset = 0;
+    fr.rounds.forEach(function (r) { r.offset = Math.round(offset * 1000) / 1000; offset += r.dur; });
+    fr.events.forEach(function (e) {
+      for (var i = 0; i < fr.rounds.length; i++) {
+        if (fr.rounds[i].round === e.round) { e.vTime = Math.round((fr.rounds[i].offset + Math.min(fr.rounds[i].dur, Math.max(0, e.t))) * 1000) / 1000; break; }
+      }
+      if (e.vTime === undefined) e.vTime = e.matchT || 0;
+    });
+    return { match: matchMeta, rounds: fr.rounds, events: fr.events, dur: Math.round(offset * 1000) / 1000 };
+  }
+
+  // ---- Full-match video player & Admin labeling ----
+  var FV_SPEEDS = [0.5, 1, 1.5, 2, 4];
+  function fvRoundAt(full, vTime) {
+    var r = full.rounds[0];
+    for (var i = 0; i < full.rounds.length; i++) {
+      if (vTime >= full.rounds[i].offset) r = full.rounds[i];
+      else break;
+    }
+    return r;
+  }
+  function fvLabelFor(kind, verdict) {
+    if (verdict) {
+      return {
+        save_ok: '✅ Cứu thua đúng', not_save: '❌ Không phải cứu thua', missed_save: '➕ Cứu thua bị sót',
+        miss_ok: '✅ Suýt vào đúng', not_miss: '❌ Không phải suýt vào', missed_miss: '➕ Suýt vào bị sót'
+      }[verdict] || verdict;
+    }
+    return { goal: '⚽ Bàn thắng', save: '🧤 Cứu thua', block: '🛑 Chặn bóng', miss: '😱 Suýt vào', miss_cand: '❔ Gần xà/cột (bỏ qua)', zap: '⚡ Sét' }[kind] || kind;
+  }
+  function playFullMatch(full, from) {
+    if (!full || !full.rounds || !full.rounds.length) { toast('Không có video cả trận'); return; }
+    if (G.state === 'menu') stopDemo();
+    var dur = full.dur || 0;
+    G.fv = {
+      full: full, from: from, back: { world: G.world, looks: G.looks }, quiet: Snd.quiet,
+      t: 0, dur: dur, paused: false, spdIdx: 1, rIdx: -1, w: null, f: new Float32Array(FS),
+      si: 0, labels: {}, notes: {}, added: [], curEv: null
+    };
+    G.looks = full.match.looks; G.demo = false; G.state = 'fullvid'; G.fadeBlack = true;
+    fvLoadRound(0, 0);
+    fvBuildPins();
+    fvSyncUI();
+    G.fade = 1; G.fadeDir = -1;
+    show(null);
+  }
+  function fvLoadRound(idx, localT) {
+    var fv = G.fv, r = fv.full.rounds[idx];
+    if (!r) return;
+    if (fv.rIdx !== idx) {
+      fv.rIdx = idx;
+      var w = E.createWorld(r.def ? E.normMap(r.def) : r.map, fv.full.match.settings, 1, r.mods || {});
+      if (r.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
+      if (!r.arm) for (i = 0; i < 4; i++) w.players[i].arm = false;
+      fv.w = w; G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0; G.skinFx = null; G.crowdMood = null; G.excite = 0;
+      var lk = fv.full.match.looks;
+      if (lk && Array.isArray(lk.balls) && r.round) G.looks = Object.assign({}, lk, { ball: derbyBall(lk, r.round) });
+      fv.si = 0;
+      Snd.setCrowd(!!w.arena.map.crowd);
+    }
+    var snd = r.sounds || [];
+    while (fv.si < snd.length && snd[fv.si][0] < localT) fv.si++;
+    var k = Math.max(0, Math.min(r.count - 1, localT * HL.RATE));
+    HL.frameAt(r.frames, k, fv.f);
+    applyFrame(fv.w, fv.f, 0, r.t0 || 0);
+  }
+  function fvBuildPins() {
+    var fv = G.fv, box = $('fvPins');
+    if (!fv || !box) return;
+    box.innerHTML = '';
+    var dur = Math.max(0.1, fv.dur);
+    var allEv = fv.full.events.concat(fv.added);
+    allEv.forEach(function (ev) {
+      var lbl = fv.labels[ev.id];
+      if (!isAdmin() && ev.kind === 'miss_cand' && !lbl) return;
+      var pin = document.createElement('i');
+      pin.style.left = Math.max(0, Math.min(100, (ev.vTime / dur) * 100)) + '%';
+      pin.style.background = lbl ? '#c77dff' : (ev.kind === 'goal' ? '#4ade80' : (ev.kind === 'save' ? '#38bdf8' : (ev.kind === 'miss' ? '#fb923c' : (ev.kind === 'block' ? '#fde047' : '#94a3b8'))));
+      box.appendChild(pin);
+    });
+  }
+  function fvNearestEv() {
+    var fv = G.fv;
+    if (!fv) return null;
+    var best = null, bestD = 1.2;
+    var all = fv.full.events.concat(fv.added);
+    for (var i = 0; i < all.length; i++) {
+      var ev = all[i];
+      if (ev.kind === 'goal' || ev.kind === 'zap') continue;
+      var d = Math.abs(ev.vTime - fv.t);
+      if (d <= bestD) { bestD = d; best = ev; }
+    }
+    return best;
+  }
+  function fvSyncUI() {
+    var fv = G.fv;
+    if (!fv) return;
+    $('fvPlay').textContent = fv.paused ? '▶' : '⏸';
+    $('fvSpd').textContent = FV_SPEEDS[fv.spdIdx] + '×';
+    $('fvTime').textContent = fmtDur(fv.t) + ' / ' + fmtDur(fv.dur);
+    $('fvSeek').value = fv.dur > 0 ? Math.round((fv.t / fv.dur) * 1000) : 0;
+    if (isAdmin()) {
+      var ev = fvNearestEv();
+      fv.curEv = ev;
+      var info = $('fvEvInfo'), sBtn = $('fvSaveBtn'), mBtn = $('fvMissBtn');
+      if (ev) {
+        var lbl = fv.labels[ev.id];
+        info.textContent = fvLabelFor(ev.kind, lbl) + ' (' + fmtDur(ev.vTime) + ')';
+        sBtn.textContent = lbl === 'not_save' ? '↩ Bỏ sai cứu thua' : (ev.kind === 'save' || ev.kind === 'block' ? '❌ Ko phải cứu thua' : '➕ Thêm cứu thua');
+        mBtn.textContent = lbl === 'not_miss' ? '↩ Bỏ sai suýt vào' : (ev.kind === 'miss' || ev.kind === 'miss_cand' ? '❌ Ko phải suýt vào' : '➕ Thêm suýt vào');
+      } else {
+        info.textContent = 'Admin: ' + fmtDur(fv.t) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
+        sBtn.textContent = '➕ Cứu thua bị sót';
+        mBtn.textContent = '➕ Suýt vào bị sót';
+      }
+    }
+  }
+  function fvTogglePlay() { if (!G.fv) return; G.fv.paused = !G.fv.paused; fvSyncUI(); }
+  function fvSeekTo(t) {
+    var fv = G.fv; if (!fv) return;
+    fv.t = Math.max(0, Math.min(fv.dur, t));
+    var r = fvRoundAt(fv.full, fv.t), idx = fv.full.rounds.indexOf(r);
+    fv.si = 0;
+    fvLoadRound(idx, fv.t - r.offset);
+    G.trails = [[], []];
+    fvSyncUI();
+  }
+  function fvSeekRel(dt) { if (G.fv) fvSeekTo(G.fv.t + dt); }
+  function fvJumpEv(dir) {
+    var fv = G.fv; if (!fv) return;
+    var list = fv.full.events.concat(fv.added).filter(function (e) { return isAdmin() || e.kind !== 'miss_cand'; }).sort(function (a, b) { return a.vTime - b.vTime; });
+    if (!list.length) return;
+    var target = null;
+    if (dir > 0) { for (var i = 0; i < list.length; i++) if (list[i].vTime > fv.t + 0.35) { target = list[i]; break; } }
+    else { for (var j = list.length - 1; j >= 0; j--) if (list[j].vTime < fv.t - 0.35) { target = list[j]; break; } }
+    if (target) fvSeekTo(Math.max(0, target.vTime - 0.6));
+  }
+  function fvToggleLabel(kind) {
+    var fv = G.fv; if (!fv || !isAdmin()) return;
+    var ev = fvNearestEv();
+    if (ev && ((kind === 'save' && (ev.kind === 'save' || ev.kind === 'block')) || (kind === 'miss' && (ev.kind === 'miss' || ev.kind === 'miss_cand')))) {
+      var bad = kind === 'save' ? 'not_save' : 'not_miss';
+      var ok = kind === 'save' ? 'save_ok' : 'miss_ok';
+      if (fv.labels[ev.id] === bad) fv.labels[ev.id] = ok;
+      else if (fv.labels[ev.id] === ok) delete fv.labels[ev.id];
+      else fv.labels[ev.id] = bad;
+    } else if (ev && ((kind === 'save' && ev.kind === 'missed_save') || (kind === 'miss' && ev.kind === 'missed_miss'))) {
+      delete fv.labels[ev.id];
+      fv.added = fv.added.filter(function (a) { return a.id !== ev.id; });
+    } else {
+      var r = fvRoundAt(fv.full, fv.t), id = 'adm_' + Date.now() + '_' + fv.added.length;
+      var newEv = { id: id, kind: kind === 'save' ? 'missed_save' : 'missed_miss', round: r.round, map: r.map, t: Math.round((fv.t - r.offset) * 1000) / 1000, matchT: fv.t, vTime: fv.t, by: -1, team: -1 };
+      fv.added.push(newEv);
+      fv.labels[id] = newEv.kind;
+    }
+    fvBuildPins(); fvSyncUI();
+    toast('✅ Đã cập nhật nhãn đánh giá');
+  }
+  function fvEditNote() {
+    var fv = G.fv; if (!fv || !isAdmin()) return;
+    var ev = fvNearestEv();
+    if (!ev) { toast('Hãy tua tới gần sự kiện (hoặc thêm sự kiện trước) rồi ghi chú'); return; }
+    var body = el('div'), inp = document.createElement('input');
+    inp.className = 'name'; inp.maxLength = 120; inp.value = fv.notes[ev.id] || ''; inp.placeholder = 'Mô tả ngắn lỗi máy xét sai…';
+    body.appendChild(el('p', 'hint', fvLabelFor(ev.kind, fv.labels[ev.id]) + ' @ ' + fmtDur(ev.vTime)));
+    body.appendChild(inp);
+    dialog('📝 Ghi chú Admin', body, [['Huỷ', false], ['Lưu', true, 'green']], false).then(function (ok) {
+      if (ok) { fv.notes[ev.id] = inp.value.trim(); toast('Đã lưu ghi chú'); }
+    });
+  }
+  function fvExtractWindow(full, ev) {
+    var r = null;
+    for (var i = 0; i < full.rounds.length; i++) if (full.rounds[i].round === ev.round) { r = full.rounds[i]; break; }
+    if (!r) return null;
+    var f0 = Math.max(0, Math.floor((ev.t - 2) * HL.RATE));
+    var f1 = Math.min(r.count - 1, Math.ceil((ev.t + 1) * HL.RATE));
+    var frames = [];
+    for (var k = f0; k <= f1; k += 2) { // 15 fps compact eval slice
+      var o = k * FS;
+      frames.push([
+        r.frames[o], r.frames[o + 33], r.frames[o + 34], r.frames[o + 36], r.frames[o + 37],
+        r.frames[o + 1], r.frames[o + 2], r.frames[o + 9], r.frames[o + 10],
+        r.frames[o + 17], r.frames[o + 18], r.frames[o + 25], r.frames[o + 26]
+      ]);
+    }
+    return { map: r.map, mods: r.mods, tStart: f0 / HL.RATE, frames15fps: frames };
+  }
+  function fvSubmitAdmin() {
+    var fv = G.fv; if (!fv || !isAdmin()) return;
+    var keys = Object.keys(fv.labels);
+    if (!keys.length) { toast('Bạn chưa đánh dấu chỉnh sửa nào'); return; }
+    fv.paused = true; fvSyncUI();
+    var allMap = {};
+    fv.full.events.concat(fv.added).forEach(function (e) { allMap[e.id] = e; });
+    var corrections = keys.map(function (id) {
+      var ev = allMap[id] || { id: id, kind: 'unknown', round: 1, t: 0, vTime: 0, map: '' };
+      return {
+        label: fv.labels[id], engineKind: ev.kind, round: ev.round, map: ev.map, t: ev.t, matchT: ev.vTime,
+        by: ev.by, team: ev.team, note: fv.notes[id] || '', sample: fvExtractWindow(fv.full, ev)
+      };
+    });
+    var report = {
+      schema: 'bgp-eval-v1', gameVersion: GAME_VERSION, createdAt: new Date().toISOString(),
+      matchId: fv.full.match.id, mode: fv.full.match.mode, maps: fv.full.match.maps, score: fv.full.match.score,
+      dur: fv.dur, corrections: corrections
+    };
+    var stamp = report.createdAt.replace(/[^0-9]/g, '').slice(0, 14);
+    var fname = 'feedback_' + stamp + '_' + report.matchId + '.json';
+    var jsonTxt = JSON.stringify(report, null, 2);
+    var all = loadAdminTests(); all.push(report); saveAdminTests(all);
+    var tk = getGhToken();
+    var body = el('div');
+    body.appendChild(el('p', '', 'Đã ghi nhận ' + corrections.length + ' chỉnh sửa/bổ sung.'));
+    body.appendChild(el('p', 'hint', tk ? 'Bấm "Gửi lên GitHub" để commit thẳng vào test/' + fname + '.' : 'Chưa cấu hình GitHub Token trong Admin. Bạn vẫn lưu được file JSON (hoặc cấu hình Token để tự upload).'));
+    var btns = [['Đóng', 'close'], ['💾 Tải JSON', 'save']];
+    if (tk) btns.push(['☁️ Gửi lên GitHub', 'gh', 'green']);
+    dialog('☁️ Hoàn tất đánh giá Admin', body, btns, 'close').then(function (act) {
+      if (act === 'save') exportTextFile(fname, jsonTxt);
+      else if (act === 'gh') {
+        var b64 = btoa(unescape(encodeURIComponent(jsonTxt)));
+        fetch('https://api.github.com/repos/' + GH_REPO + '/contents/test/' + fname, {
+          method: 'PUT',
+          headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: 'test: admin feedback ' + fname, content: b64 })
+        }).then(function (r) {
+          if (r.ok) toast('✅ Đã gửi thẳng lên GitHub: test/' + fname);
+          else { toast('⚠️ GitHub lỗi ' + r.status + ' – đã lưu JSON cục bộ'); exportTextFile(fname, jsonTxt); }
+        }).catch(function () { toast('⚠️ Lỗi mạng – đã lưu JSON cục bộ'); exportTextFile(fname, jsonTxt); });
+      }
+    });
+  }
+  function fullVidStep(dt) {
+    var fv = G.fv; if (!fv) return;
+    if (!fv.paused) {
+      var sp = FV_SPEEDS[fv.spdIdx];
+      var t0 = fv.t;
+      fv.t = Math.min(fv.dur, fv.t + dt * sp);
+      var r = fvRoundAt(fv.full, fv.t), idx = fv.full.rounds.indexOf(r);
+      var localT = fv.t - r.offset;
+      fvLoadRound(idx, localT);
+      if (sp <= 2) {
+        var snd = r.sounds || [];
+        for (; fv.si < snd.length && snd[fv.si][0] <= localT; fv.si++) {
+          var e = snd[fv.si];
+          eventFx({ t: e[1], v: e[2], boost: !!e[3], x: e[4], y: e[5], type: e[6] });
+        }
+      }
+      for (var bi = 0; bi < G.world.balls.length && bi < 2; bi++) { var tr = G.trails[bi]; tr.push(G.world.balls[bi].x, G.world.balls[bi].y); if (tr.length > 20) tr.splice(0, 2); }
+      if (fv.t >= fv.dur && t0 < fv.dur) fv.paused = true;
+      fvSyncUI();
+    }
+  }
+  function drawFullVidHUD(c, u, cx) {
+    var fv = G.fv, v = view; if (!fv) return;
+    replayBars(c, u, HL_TOP * u);
+    var m = fv.full.match, r = fv.full.rounds[fv.rIdx] || fv.full.rounds[0];
+    var sc = r && r.sc0 ? r.sc0 : (m.score || [0, 0]);
+    var title = '🎬 CẢ TRẬN · ' + fmtDur(fv.t) + ' / ' + fmtDur(fv.dur) + ' · Ván ' + (r ? r.round : 1) + ' (' + sc.slice(0, is4(m.mode) ? 4 : 2).join('-') + ')';
+    barText(c, title, cx, HL_ROW * u, 3.6 * u, '#ffffff', 'center', v.cw - 14 * u);
+  }
+  function closeFullVideo() {
+    var fv = G.fv; if (!fv) return;
+    Snd.setCrowd(false); Snd.quiet = fv.quiet;
+    G.fv = null; G.flash = null; G.rwxv = null; G.parts.length = 0; G.trails = [[], []]; G.fadeBlack = true;
+    if (fv.from === 'over') { G.world = fv.back.world; G.looks = fv.back.looks; G.demo = false; G.state = 'over'; show('over'); }
+    else { G.state = 'menu'; startDemo(); buildHistory(); show('history'); }
+    G.fade = 1; G.fadeDir = -1;
+  }
+  $('fvPlay').addEventListener('click', function () { Snd.click(); fvTogglePlay(); });
+  $('fvPrev').addEventListener('click', function () { Snd.click(); fvJumpEv(-1); });
+  $('fvNext').addEventListener('click', function () { Snd.click(); fvJumpEv(1); });
+  $('fvSpd').addEventListener('click', function () { Snd.click(); if (G.fv) { G.fv.spdIdx = (G.fv.spdIdx + 1) % FV_SPEEDS.length; fvSyncUI(); } });
+  $('fvSeek').addEventListener('input', function () { if (G.fv) fvSeekTo((+$('fvSeek').value / 1000) * G.fv.dur); });
+  $('fvSaveBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('save'); });
+  $('fvMissBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('miss'); });
+  $('fvNoteBtn').addEventListener('click', function () { Snd.click(); fvEditNote(); });
+  $('fvDoneBtn').addEventListener('click', function () { Snd.click(); fvSubmitAdmin(); });
   function deleteHL(list) {
     var mb = fmtMB(list.reduce(function (a, r) { return a + r.hl.bytes; }, 0));
     var msg = (list.length > 1 ? 'Highlight của ' + list.length + ' trận (' + mb + ') sẽ bị xoá.' : 'Highlight của trận này (' + mb + ') sẽ bị xoá.') +
@@ -5047,7 +5431,7 @@
   }
   function exportProgress(f) { $('exportPct').textContent = Math.max(0, Math.min(99, Math.floor(f * 100))) + '%'; }
   $('exportCancel').addEventListener('click', function () { if (G.exportJob) G.exportJob.cancel(); });
-  $('hlClose').addEventListener('click', function () { Snd.click(); closeHighlight(); });
+  $('hlClose').addEventListener('click', function () { Snd.click(); if (G.state === 'fullvid') closeFullVideo(); else closeHighlight(); });
   $('hlPrevBtn').addEventListener('click', function () { Snd.click(); hlPrev(); });
   $('hlAgainBtn').addEventListener('click', function () { Snd.click(); hlAgain(); });
   $('hlNextBtn').addEventListener('click', function () { Snd.click(); hlNext(); });
@@ -5090,7 +5474,10 @@
     if (!G.demo) weatherStep(w);
     if (G.mode === 'tutorial') tutorialTick(DT, w);
     else if (G.mode === 'training') trainingTick(DT, w, sc);
-    if (!G.demo && G.rec && (G.state === 'play' || G.state === 'scored')) G.rec.push(w);
+    if (!G.demo && G.rec && (G.state === 'play' || G.state === 'scored')) {
+      G.rec.push(w);
+      if (G.fullRec && G.fullRec.cur && ((G.rec.n - 1) % HL.STEP === 0)) fullRecPush(w);
+    }
     if (G.hlw && G.state === 'play') watchSaves(w);
     if (G.ts && G.state === 'play') statsStep(w);
     if (G.ps && G.state === 'play') countTouches(w);
@@ -5156,6 +5543,9 @@
         return;
       case 'highlight':
         highlightStep(dt);
+        return;
+      case 'fullvid':
+        fullVidStep(dt);
         return;
       case 'replay':
         var rp = G.replay, want = rp.k >= rp.slowFrom && rp.k <= rp.slowTo ? REPLAY_SLOW : 1;
@@ -5516,7 +5906,7 @@
     return lk;
   }
   // replay or highlight: recorded frames are being shown
-  function playback() { return G.state === 'replay' || G.state === 'highlight'; }
+  function playback() { return G.state === 'replay' || G.state === 'highlight' || G.state === 'fullvid'; }
   // weather shown on screen: live, or as recorded while a replay runs
   function wxView() { return playback() && G.rwxv ? G.rwxv : G.wxv; }
   function drawWorld(c, w, dt) {
@@ -5705,6 +6095,7 @@
     var cx = v.cw / 2, top = hudTop(u), bh = 11 * u, i;
     if (G.state === 'replay') { drawReplayHUD(c, u, cx); drawPlayerMarks(c, u, w); drawBallArrows(c, u, A, w); return; }
     if (G.state === 'highlight') { drawHighlightHUD(c, u, cx); drawPlayerMarks(c, u, w); drawBallArrows(c, u, A, w); return; }
+    if (G.state === 'fullvid') { drawFullVidHUD(c, u, cx); drawPlayerMarks(c, u, w); drawBallArrows(c, u, A, w); return; }
     // scoreboard
     if (G.mode === 'tutorial' || G.mode === 'training') {
       // the coach / training bar takes the place of the scoreboard

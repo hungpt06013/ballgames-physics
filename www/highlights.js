@@ -42,6 +42,11 @@
     }
     return out;
   }
+  // encode a single frame from recorder buffer into dst[dOff..dOff+FS-1]
+  function encodeOne(buf, o, t0, dst, dOff) {
+    dst[dOff] = q16(buf[o] - t0, MS);
+    for (var j = 1; j < FS; j++) dst[dOff + j] = q16(ANGLE[j] ? wrapA(buf[o + j]) : buf[o + j], SCALE[j]);
+  }
   // frame at (fractional) position k of a clip, written into `dst` (a Float32Array of FS values)
   function frameAt(frames, k, dst) {
     var n = frames.length / FS, a = Math.max(0, Math.min(n - 1, Math.floor(k))), b = Math.min(n - 1, a + 1), u = Math.max(0, Math.min(1, k - a));
@@ -98,6 +103,42 @@
         if (head.v < 3) c.n = c.marks.filter(function (m) { return m.kind === (c.kind === 'miss' ? 'miss' : 'save'); }).length || 1;
       });
       return { match: head.match, clips: head.clips };
+    });
+  }
+  // ---- packing a full match recording ("BGF1"): header JSON + round frame arrays, gzip ----
+  function packFull(full) {
+    var head = {
+      v: 1, fs: FS, match: full.match, events: full.events || [], dur: full.dur || 0,
+      rounds: full.rounds.map(function (r) { var m = Object.assign({}, r); delete m.frames; m.len = r.frames.length; return m; })
+    };
+    var json = new TextEncoder().encode(JSON.stringify(head)), pad = json.length % 2;
+    var total = 4 + json.length + pad, i;
+    for (i = 0; i < full.rounds.length; i++) total += full.rounds[i].frames.byteLength;
+    var out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, json.length, true); out.set(json, 4);
+    var o = 4 + json.length + pad;
+    for (i = 0; i < full.rounds.length; i++) { var fr = delta(full.rounds[i].frames); out.set(new Uint8Array(fr.buffer), o); o += fr.byteLength; }
+    return gzip(out).then(function (z) {
+      var res = new Uint8Array(5 + z.data.length);
+      res.set([66, 71, 70, 49, z.gz ? 1 : 0]); res.set(z.data, 5); // "BGF1" + flag
+      return res;
+    });
+  }
+  function unpackFull(bytes) {
+    if (!(bytes && bytes.length > 5 && bytes[0] === 66 && bytes[1] === 71 && bytes[2] === 70)) return Promise.reject(new Error('not a full match'));
+    var body = bytes.subarray(5);
+    return (bytes[4] ? gunzip(body) : Promise.resolve(body)).then(function (raw) {
+      var copy = new Uint8Array(raw.length); copy.set(raw);
+      var dv = new DataView(copy.buffer), len = dv.getUint32(0, true);
+      var head = JSON.parse(new TextDecoder().decode(copy.subarray(4, 4 + len)));
+      if (head.fs !== FS) throw new Error('old full format');
+      var o = 4 + len + (len % 2);
+      head.rounds.forEach(function (r) {
+        var rlen = r.len;
+        r.frames = undelta(new Int16Array(copy.buffer, o, rlen)); o += rlen * 2;
+        delete r.len;
+      });
+      return { match: head.match, rounds: head.rounds, events: head.events || [], dur: head.dur || 0 };
     });
   }
   function streamBytes(bytes, ts) {
@@ -171,7 +212,14 @@
   function byId(id) { for (var i = 0; i < history.length; i++) if (history[i].id === id) return history[i]; return null; }
   function withHL() { return history.filter(function (r) { return r.hl && !r.hl.gone; }); }
   function usage() { var b = 0, n = 0; withHL().forEach(function (r) { b += r.hl.bytes; n++; }); return { bytes: b, count: n }; }
-  function dropHL(rec) { if (!rec || !rec.hl || rec.hl.gone) return Promise.resolve(); rec.hl.gone = true; saveHistory(); return store.del(rec.id); }
+  function dropHL(rec) {
+    if (!rec) return Promise.resolve();
+    var jobs = [];
+    if (rec.hl && !rec.hl.gone) { rec.hl.gone = true; jobs.push(store.del(rec.id)); }
+    if (rec.full && !rec.full.gone) { rec.full.gone = true; jobs.push(store.del('full_' + rec.id)); }
+    if (jobs.length) saveHistory();
+    return Promise.all(jobs);
+  }
   // (v4.5) favourite matches (rec.fav) never leave the history when it is full; the highlight of a favourite can be
   // pinned (rec.hl.pin): kept whatever the choice of how many to keep, and never dropped to make room on the device.
   // loose(): the kept highlights that the choice applies to (not pinned), newest first
@@ -182,6 +230,7 @@
       if (history[i].fav) continue;
       var r = history.splice(i, 1)[0];
       if (r.hl && !r.hl.gone) store.del(r.id);
+      if (r.full && !r.full.gone) store.del('full_' + r.id);
     }
   }
   // keep the newest `keep` highlights (keep = Infinity: all, 0: none) - pinned ones aside
@@ -206,14 +255,25 @@
     };
     return attempt(20);
   }
-  // store a finished match; `hl` = { match, clips } or null; policy = { mode: 'all'|'last'|'none', keep }
-  function addMatch(rec, hl, policy) {
+  // store a finished match; `hl` = { match, clips } or null; `full` = full match recording or null; policy = { mode: 'all'|'last'|'none', keep }
+  function addMatch(rec, hl, policy, full) {
     history.unshift(rec);
     trim();
     saveHistory();
-    if (!hl || !hl.clips.length || policy.mode === 'none' || (rec.hl && !rec.hl.gone)) return Promise.resolve(rec);
-    return pack(hl).then(function (bytes) {
-      return putHL(rec, bytes, hl.clips.length, false).then(function () { return enforce(policy.mode === 'last' ? policy.keep : Infinity); });
+    if (policy.mode === 'none') return Promise.resolve(rec);
+    var pHL = (!hl || !hl.clips.length || (rec.hl && !rec.hl.gone))
+      ? Promise.resolve()
+      : pack(hl).then(function (bytes) { return putHL(rec, bytes, hl.clips.length, false); }).catch(function () {});
+    var pFull = (!full || !full.rounds || !full.rounds.length)
+      ? Promise.resolve()
+      : packFull(full).then(function (bytes) {
+          return store.put('full_' + rec.id, bytes).then(function () {
+            rec.full = { bytes: bytes.length, rounds: full.rounds.length, evs: (full.events || []).length };
+            saveHistory();
+          });
+        }).catch(function () {});
+    return Promise.all([pHL, pFull]).then(function () {
+      return enforce(policy.mode === 'last' ? policy.keep : Infinity);
     }).then(function () { return rec; }, function () { return rec; });
   }
   // a favourite or not (off: its highlight, if pinned, goes back to following the choice)
@@ -232,18 +292,23 @@
   }
   // alsoHistory: the matches go too; keepFav: favourites (and their highlights) stay
   function clearAll(alsoHistory, keepFav) {
-    var gone = history.filter(function (r) { return r.hl && !r.hl.gone && !(keepFav && r.fav); });
-    var jobs = gone.map(function (r) { return store.del(r.id); });
-    gone.forEach(function (r) { r.hl.gone = true; });
+    var jobs = [];
+    history.forEach(function (r) {
+      if (keepFav && r.fav) return;
+      if (r.hl && !r.hl.gone) { jobs.push(store.del(r.id)); r.hl.gone = true; }
+      if (r.full && !r.full.gone) { jobs.push(store.del('full_' + r.id)); r.full.gone = true; }
+    });
     if (alsoHistory) for (var i = history.length - 1; i >= 0; i--) if (!(keepFav && history[i].fav)) history.splice(i, 1);
     saveHistory();
     return Promise.all(jobs);
   }
   function load(id) { return store.get(id).then(unpack); }
+  function loadFull(id) { return store.get('full_' + id).then(unpackFull); }
 
   window.BGHL = {
-    FS: FS, STEP: STEP, RATE: RATE, encode: encode, frameAt: frameAt, pack: pack, unpack: unpack,
-    history: function () { return history; }, byId: byId, usage: usage, addMatch: addMatch, load: load,
+    FS: FS, STEP: STEP, RATE: RATE, encode: encode, encodeOne: encodeOne, frameAt: frameAt, pack: pack, unpack: unpack,
+    packFull: packFull, unpackFull: unpackFull,
+    history: function () { return history; }, byId: byId, usage: usage, addMatch: addMatch, load: load, loadFull: loadFull,
     dropHL: dropHL, enforce: enforce, clearAll: clearAll, withHL: withHL, loose: loose, setFav: setFav, keepHL: keepHL,
     favs: function () { return history.filter(function (r) { return r.fav; }); }, save: saveHistory, reload: reloadHistory, isApp: !!native, toB64: toB64,
     _store: store

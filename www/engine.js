@@ -58,10 +58,8 @@
   // (v4.6) with the arms (basketball) the feet reach a ball on the floor farther at take-off: POP_REACH_ARM
   var POP_REACH_ARM = 42;
   var GETUP_DELAY = 0.3, RISE_TIME = 2;
-  // every press jumps: a press the player can't jump on yet (a moment before landing, just after a jump) is kept
-  // JUMP_KEEP s and jumps as soon as he can; a player who left the ground less than JUMP_GRACE s ago (a little
-  // bounce) can still jump
-  var JUMP_KEEP = 0.2, JUMP_GRACE = 0.12;
+  // (v4.9) strict grounded check: no mid-air jumps near the ground (JUMP_KEEP still buffers early presses for landing)
+  var JUMP_KEEP = 0.2, GROUND_CT = 0.03;
   // standing sway: aimed this far forward so that, with gravity, the body leans as far forward as back (even sway);
   // jumps are aimed JUMP_LEAN further forward than the body
   // and never tilted more than JUMP_TILT from straight up: a player leaning a lot still really jumps (it was a dive
@@ -399,9 +397,11 @@
       }
       var top = GROUND - (A.moveGoal ? movingGoalH(A, 0) : gh);
       A.goalTop = top;
-      // crossbar slopes down towards the field so the ball never rests on it
-      segs.push(seg(0, top - 20, gd, top, 7));
-      segs.push(seg(W, top - 20, W - gd, top, 7));
+      // crossbar slopes down towards the field so the ball never rests on it; (v4.9) no jumping off the roof / front barrier
+      var rL = seg(0, top - 20, gd, top, 7), rR = seg(W, top - 20, W - gd, top, 7);
+      rL.noJump = true; rR.noJump = true;
+      segs.push(rL);
+      segs.push(rR);
       var sh = GROUND - gh * 1.4;
       A.shield[0] = seg(gd + 16, GROUND, gd + 16, sh, 9);
       A.shield[1] = seg(W - gd - 16, GROUND, W - gd - 16, sh, 9);
@@ -742,8 +742,8 @@
   // press: the button is down
   function control(w, p, press, P, dt) {
     var f = p.f;
-    var grounded = p.cT < 0.07;
-    var canJump = grounded || (p.cT < JUMP_GRACE && !p.upHop);
+    var grounded = p.cT < GROUND_CT;
+    var canJump = grounded;
     if (p.jumpCd > 0) p.jumpCd -= dt;
     if (p.popT > 0) p.popT -= dt;
     if (p.riseT > 0) p.riseT -= dt;
@@ -751,13 +751,13 @@
     if (w.arena.map.tire === true) idleTire(p, press, dt);
     var edge = press && !p.prev;
     var act = press && p.holdT < HOLD_MAX; // the press counts (kick, jump, turning in the air)
-    // every press jumps: at once if on the ground, or if just off it (< JUMP_GRACE s, not flying up), else as soon
-    // as he can within JUMP_KEEP s. (v4.6: never in mid-air - a press during upHop waits for landing)
+    // every press jumps once truly on the ground; early presses (or during upHop) wait up to JUMP_KEEP s for landing
+    // (v4.9: never jump in mid-air while merely near the ground, including bots)
     if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0 && !(p.upHop && !grounded)) p.jumpKeep -= dt;
     if (grounded) p.upHop = false;
     if (p.jumpKeep > 0 && canJump && p.jumpCd <= 0 && p.jumpT <= 0) {
       p.jumpKeep = 0;
-      if (!grounded && P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
+      if (P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
     }
     if (p.jumpT > 0) {
       p.jumpT -= dt;
@@ -832,7 +832,7 @@
     if (p.w > 16) p.w = 16; else if (p.w < -16) p.w = -16;
   }
 
-  function hitStatic(p, j, nx, ny, pen, e, mu, vt0, vmin) {
+  function hitStatic(p, j, nx, ny, pen, e, mu, vt0, vmin, noJump) {
     var r = p.rad[j];
     var cx = p.sx[j] - nx * r, cy = p.sy[j] - ny * r;
     var rx = cx - p.x, ry = cy - p.y;
@@ -856,7 +856,7 @@
     shiftPlayer(p, nx * pen * 0.7, ny * pen * 0.7);
     if (nx > 0.6) p.blk |= 1; else if (nx < -0.6) p.blk |= 2; // a wall / post on his left (1) or right (2),
     if (ny < -0.6) p.blk |= 4; // the ground (or a crossbar) under him (4)
-    if (ny < -0.6 && !vmin) { p.cT = 0; if (j === 0 || (j === NS - 1 && !p.arm)) p.gT = 0; }
+    if (ny < -0.6 && !vmin && !noJump) { p.cT = 0; if (j === 0 || (j === NS - 1 && !p.arm)) p.gT = 0; }
   }
 
   function closest(s, px, py, out) {
@@ -914,8 +914,8 @@
         var d2 = dx * dx + dy * dy;
         if (d2 < rr * rr && d2 > 1e-9) {
           var d = Math.sqrt(d2);
-          if (s.pe > 0) hitStatic(p, j, dx / d, dy / d, rr - d, s.pe, 0.6, 0, P_BOUNCE_MIN); // (an object that bounces players)
-          else hitStatic(p, j, dx / d, dy / d, rr - d, 0, 0.6, 0);
+          if (s.pe > 0) hitStatic(p, j, dx / d, dy / d, rr - d, s.pe, 0.6, 0, P_BOUNCE_MIN, s.noJump); // (an object that bounces players)
+          else hitStatic(p, j, dx / d, dy / d, rr - d, 0, 0.6, 0, 0, s.noJump);
         }
       }
     }
@@ -965,7 +965,8 @@
     var dx = B.x - A.x, dy = B.y - A.y, lim = 115 * (A.sc + B.sc);
     if (dx * dx + dy * dy > lim * lim) { w.stick[k] = 0; w.side[k] = 0; return; }
     var mates = A.team === B.team, touch = false;
-    var side = w.side[k] || (dx > 0 || (dx === 0 && A.id < B.id) ? 1 : -1);
+    var rdx = dx;
+    var side = w.side[k] || (Math.abs(rdx) > 0.5 ? (rdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : (A.id < B.id ? 1 : -1))));
     var snx = 0, sny = 0, sum = 0, deepest = 0, pcx = 0, pcy = 0, ia = 0, jb = 0, onA = false, onB = false, i, j;
     for (i = 0; i < NS; i++) {
       for (j = 0; j < NS; j++) {
@@ -1017,17 +1018,16 @@
           A.vx -= jn * cnx * A.invM; A.vy -= jn * cny * A.invM; A.w -= rna * jn * A.invI;
           B.vx += jn * cnx * B.invM; B.vy += jn * cny * B.invM; B.w += rnb * jn * B.invI;
         }
-        // standing on another player: something to jump off - (v4.6) only if that one stands on the ground himself
-        // (two players in the air, one landing on the other, used to give the one on top a jump in mid-air)
-        if (onA) { if (B.gT < 0.07) A.cT = 0; } else if (onB) { if (A.gT < 0.07) B.cT = 0; }
+        // standing on another player: something to jump off - (v4.9) only if that one stands firmly on the ground himself
+        if (onA) { if (B.gT < GROUND_CT) A.cT = 0; } else if (onB) { if (A.gT < GROUND_CT) B.cT = 0; }
       }
       var over = deepest - PP_SLOP;
       if (over > 0) {
         // overlapping: they move apart at a speed that grows with the overlap (no spin: nobody is tipped over)
         var tgt = Math.min(PP_SEP_V, over * PP_SEP_K), vrel = (B.vx - A.vx) * cnx + (B.vy - A.vy) * cny;
         if (vrel < tgt) separate(A, B, cnx, cny, tgt - vrel, shA, shB, mates);
-        // and a small nudge of the bodies
-        var c = Math.min(over * PP_POS_K, PP_STEP * (1 + over / 16)) * 2; // (a little more for a deep overlap)
+        // (v4.9) prevent fast-moving players from tunneling/phasing straight through each other's centre
+        var c = over <= 4 ? Math.min(over * PP_POS_K, PP_STEP) * 2 : Math.min(over * 0.42, 4.5);
         shiftPlayer(A, -cnx * c * shA, -cny * c * shA); shiftPlayer(B, cnx * c * shB, cny * c * shB);
       }
     }

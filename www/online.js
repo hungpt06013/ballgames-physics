@@ -11,20 +11,22 @@
   var FALLBACK_ICE = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
   function fetchIceServers(cb) {
     if (window.BGP_PEER_OPTS) { cb(window.BGP_PEER_OPTS); return; }
-    var fallback = { debug: 0, config: { iceServers: FALLBACK_ICE } };
-    if (typeof window.fetch !== 'function' || (window.location && window.location.protocol === 'file:')) { cb(fallback); return; }
+    var fallback = { debug: 0, config: { iceServers: FALLBACK_ICE, iceCandidatePoolSize: 4 } };
+    if (typeof window.fetch !== 'function') { cb(fallback); return; }
     var done = false;
     var finish = function (opts) { if (done) return; done = true; clearTimeout(t); cb(opts); };
-    var t = setTimeout(function () { finish(fallback); }, 4000);
+    var t = setTimeout(function () { finish(fallback); }, 3000);
     window.fetch(TURN_WORKER_URL)
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (Array.isArray(data) && data.length > 0) {
-          finish({ debug: 0, config: { iceServers: FALLBACK_ICE.concat(data) } });
+          finish({ debug: 0, config: { iceServers: FALLBACK_ICE.concat(data), iceCandidatePoolSize: 4 } });
         } else {
           finish(fallback);
         }
