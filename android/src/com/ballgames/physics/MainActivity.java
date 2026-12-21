@@ -30,6 +30,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 /** Full-screen WebView that runs the game bundled in assets/www. */
 public class MainActivity extends Activity implements ValueCallback<String> {
@@ -43,6 +46,8 @@ public class MainActivity extends Activity implements ValueCallback<String> {
     private ValueCallback<Uri[]> fileCallback;
     /** Only the game's own releases page / APK link is opened in the browser (no REQUEST_INSTALL_PACKAGES). */
     private static final String RELEASES = "https://github.com/hungpt06013/ballgames-physics/releases/";
+    /** TURN relay config endpoint (called natively on Android to bypass file:// CORS). */
+    private static final String TURN_URL = "https://bgp-turn.hungpt0604.workers.dev/";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -244,10 +249,55 @@ public class MainActivity extends Activity implements ValueCallback<String> {
             }
         }
 
+        /** Fetches TURN ICE servers natively (no WebView file:// CORS block) and returns JSON via window.__turnCb. */
+        @JavascriptInterface
+        public void fetchTurn(final String cbId) {
+            final String safeId = cbId == null ? "" : cbId.replaceAll("[^A-Za-z0-9_-]", "");
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String json = "";
+                    HttpURLConnection conn = null;
+                    InputStream in = null;
+                    try {
+                        conn = (HttpURLConnection) new URL(TURN_URL).openConnection();
+                        conn.setConnectTimeout(4500);
+                        conn.setReadTimeout(4500);
+                        conn.setRequestProperty("Accept", "application/json");
+                        if (conn.getResponseCode() == 200) {
+                            in = conn.getInputStream();
+                            ByteArrayOutputStream out = new ByteArrayOutputStream();
+                            byte[] buf = new byte[4096];
+                            int n;
+                            while ((n = in.read(buf)) > 0 && out.size() < 65536) out.write(buf, 0, n);
+                            json = out.toString("UTF-8");
+                        }
+                    } catch (Exception ignored) {
+                        json = "";
+                    } finally {
+                        try { if (in != null) in.close(); } catch (IOException ignored) {}
+                        if (conn != null) conn.disconnect();
+                    }
+                    final String b64 = Base64.encodeToString(json.getBytes(), Base64.NO_WRAP);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (web != null) {
+                                web.evaluateJavascript("window.__turnCb && window.__turnCb('" + safeId + "','" + b64 + "')", null);
+                            }
+                        }
+                    });
+                }
+            }, "bg-turn").start();
+        }
+
         private OutputStream video;
         private Uri videoUri;
         private File videoFile;
         private String videoMime = "video/mp4";
+        private OutputStream hlOut;
+        private File hlTarget;
+        private File hlTmp;
 
         private File highlightFile(String id) {
             File dir = new File(getFilesDir(), "highlights");
@@ -289,6 +339,99 @@ public class MainActivity extends Activity implements ValueCallback<String> {
         @JavascriptInterface
         public void hlDel(String id) {
             highlightFile(id).delete();
+        }
+
+        @JavascriptInterface
+        public boolean hlPutBegin(String id) {
+            hlPutAbort();
+            try {
+                File f = highlightFile(id);
+                File tmp = new File(f.getPath() + ".tmp");
+                if (tmp.exists()) tmp.delete();
+                hlTarget = f;
+                hlTmp = tmp;
+                hlOut = new FileOutputStream(tmp);
+                return true;
+            } catch (Exception e) {
+                hlPutAbort();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hlPutChunk(String base64) {
+            if (hlOut == null || base64 == null) return false;
+            try {
+                hlOut.write(Base64.decode(base64, Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                hlPutAbort();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hlPutEnd() {
+            if (hlOut == null || hlTarget == null || hlTmp == null) {
+                hlPutAbort();
+                return false;
+            }
+            try {
+                hlOut.flush();
+                hlOut.close();
+                hlOut = null;
+                if (hlTarget.exists()) hlTarget.delete();
+                boolean ok = hlTmp.renameTo(hlTarget);
+                if (!ok) hlTmp.delete();
+                hlTarget = null;
+                hlTmp = null;
+                return ok;
+            } catch (Exception e) {
+                hlPutAbort();
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void hlPutAbort() {
+            try {
+                if (hlOut != null) hlOut.close();
+            } catch (IOException ignored) {}
+            hlOut = null;
+            if (hlTmp != null) {
+                hlTmp.delete();
+                hlTmp = null;
+            }
+            hlTarget = null;
+        }
+
+        @JavascriptInterface
+        public int hlGetSize(String id) {
+            File f = highlightFile(id);
+            if (!f.exists()) return -1;
+            long len = f.length();
+            return len > Integer.MAX_VALUE ? -1 : (int) len;
+        }
+
+        @JavascriptInterface
+        public String hlGetChunk(String id, int offset, int maxLen) {
+            File f = highlightFile(id);
+            if (!f.exists() || offset < 0 || maxLen <= 0) return "";
+            RandomAccessFile raf = null;
+            try {
+                raf = new RandomAccessFile(f, "r");
+                long fileLen = raf.length();
+                if (offset >= fileLen) return "";
+                int toRead = (int) Math.min((long) maxLen, fileLen - offset);
+                byte[] buf = new byte[toRead];
+                raf.seek(offset);
+                raf.readFully(buf);
+                return Base64.encodeToString(buf, Base64.NO_WRAP);
+            } catch (Exception e) {
+                return "";
+            } finally {
+                try { if (raf != null) raf.close(); } catch (IOException ignored) {}
+            }
         }
 
         @JavascriptInterface

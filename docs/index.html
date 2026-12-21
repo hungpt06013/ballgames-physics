@@ -329,13 +329,14 @@
   #fvMain button { height: calc(6.8 * var(--u)); min-height: 28px; border-radius: 99px; border: calc(0.4 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
     font: inherit; font-size: calc(2.9 * var(--u)); font-weight: 900; cursor: pointer; padding: 0 calc(1.8 * var(--u)); white-space: nowrap; }
   #fvTime { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 900; font-size: calc(2.7 * var(--u)); color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
-  #fvSeekWrap { position: relative; flex: 1; display: flex; align-items: center; height: calc(5.2 * var(--u)); }
-  #fvSeek { width: 100%; accent-color: #ffd23f; margin: 0; position: relative; z-index: 2; }
+  #fvSeekWrap { position: relative; flex: 1; display: flex; align-items: center; height: calc(5.2 * var(--u)); touch-action: pan-x; }
+  #fvSeek { width: 100%; accent-color: #ffd23f; margin: 0; position: relative; z-index: 2; touch-action: pan-x; }
   #fvPins { position: absolute; left: 0; right: 0; top: 50%; height: 0; pointer-events: none; z-index: 1; }
   #fvPins i { position: absolute; width: 7px; height: 14px; border-radius: 3px; transform: translate(-50%, -50%); border: 1px solid rgba(0,0,0,0.6); }
   #fvAdmin { display: flex; align-items: center; gap: calc(0.8 * var(--u)); flex-wrap: wrap; justify-content: center; }
   #fvAdmin .chip { font-size: calc(2.6 * var(--u)); padding: calc(0.55 * var(--u)) calc(1.4 * var(--u)); }
   #fvEvInfo { font-size: calc(2.6 * var(--u)); font-weight: 800; color: #fff; background: rgba(0,0,0,0.65); padding: calc(0.4 * var(--u)) calc(1.4 * var(--u)); border-radius: 99px; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-height: 460px) { #fvMain button { height: 28px; padding: 0 8px; font-size: 11px; } #fvAdmin .chip { font-size: 10px; padding: 3px 7px; } #fvTime { font-size: 11px; } }
   .admLbl { font-size: calc(2.9 * var(--u)); font-weight: 800; display: block; margin: calc(0.8 * var(--u)) 0 calc(0.3 * var(--u)); }
   .admBox { border: calc(0.4 * var(--u)) solid var(--ink); border-radius: calc(2.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); background: var(--soft); margin: calc(0.8 * var(--u)) 0; font-size: calc(2.9 * var(--u)); }
   #exportBar { display: flex; align-items: center; gap: calc(1.4 * var(--u)); background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: 99px;
@@ -5491,17 +5492,60 @@
     var s = new Blob([bytes]).stream().pipeThrough(ts);
     return new Response(s).arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
+  function canStream() { return typeof Blob !== 'undefined' && Blob.prototype && typeof Blob.prototype.stream === 'function' && typeof Response !== 'undefined'; }
   function gzip(bytes) {
-    if (typeof CompressionStream === 'undefined') return Promise.resolve({ gz: false, data: bytes });
+    if (typeof CompressionStream === 'undefined' || !canStream()) return Promise.resolve({ gz: false, data: bytes });
     return streamBytes(bytes, new CompressionStream('gzip')).then(function (d) { return { gz: true, data: d }; }, function () { return { gz: false, data: bytes }; });
   }
-  function gunzip(bytes) { return streamBytes(bytes, new DecompressionStream('gzip')); }
+  function gunzip(bytes) {
+    if (typeof DecompressionStream === 'undefined' || !canStream()) return Promise.reject(new Error('no_gunzip'));
+    return streamBytes(bytes, new DecompressionStream('gzip')).catch(function () { throw new Error('gunzip_fail'); });
+  }
 
   // ---- storage of the packed highlights ----
   var native = window.BGNative && typeof window.BGNative.hlPut === 'function' ? window.BGNative : null;
+  var HL_CHUNK = 196608; // 192 KB raw bytes per JNI bridge call (safe for multi-MB full-match videos on Android)
   function toB64(u8) { var s = '', CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
   function fromB64(b64) { var s = atob(b64), u8 = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; }
-  var dbP = null, memory = {};
+  function nativePut(id, bytes) {
+    if (typeof native.hlPutBegin === 'function' && typeof native.hlPutChunk === 'function' && typeof native.hlPutEnd === 'function') {
+      if (!native.hlPutBegin(id)) return false;
+      for (var o = 0; o < bytes.length; o += HL_CHUNK) {
+        if (!native.hlPutChunk(toB64(bytes.subarray(o, Math.min(bytes.length, o + HL_CHUNK))))) {
+          if (typeof native.hlPutAbort === 'function') native.hlPutAbort();
+          return false;
+        }
+      }
+      return !!native.hlPutEnd();
+    }
+    return !!native.hlPut(id, toB64(bytes));
+  }
+  function nativeGet(id) {
+    if (typeof native.hlGetSize === 'function' && typeof native.hlGetChunk === 'function') {
+      var sz = native.hlGetSize(id);
+      if (sz < 0) return null;
+      var out = new Uint8Array(sz);
+      for (var o = 0; o < sz; o += HL_CHUNK) {
+        var b64 = native.hlGetChunk(id, o, Math.min(HL_CHUNK, sz - o));
+        if (!b64) return null;
+        var part = fromB64(b64);
+        out.set(part, o);
+      }
+      return out;
+    }
+    var b = native.hlGet(id);
+    return b ? fromB64(b) : null;
+  }
+  var dbP = null, memory = {}, fullMemKeys = [];
+  function cacheMem(id, bytes) {
+    memory[id] = bytes;
+    if (id.indexOf('full_') === 0) {
+      var idx = fullMemKeys.indexOf(id);
+      if (idx >= 0) fullMemKeys.splice(idx, 1);
+      fullMemKeys.push(id);
+      while (fullMemKeys.length > 2) delete memory[fullMemKeys.shift()];
+    }
+  }
   function db() {
     if (!dbP) dbP = new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
@@ -5523,17 +5567,27 @@
   }
   var store = {
     put: function (id, bytes) {
-      if (native) return Promise.resolve(native.hlPut(id, toB64(bytes))).then(function (ok) { if (!ok) throw new Error('storage full'); });
+      if (native) return Promise.resolve().then(function () {
+        if (!nativePut(id, bytes)) throw new Error('storage full');
+        if (id.indexOf('full_') === 0) cacheMem(id, bytes);
+      });
       return idb('readwrite', function (s) { return s.put(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), id); })
-        .catch(function (e) { if (e && e.name === 'QuotaExceededError') throw e; memory[id] = bytes; });
+        .catch(function (e) { if (e && e.name === 'QuotaExceededError') throw e; cacheMem(id, bytes); });
     },
     get: function (id) {
       if (memory[id]) return Promise.resolve(memory[id]);
-      if (native) { var b = native.hlGet(id); return b ? Promise.resolve(fromB64(b)) : Promise.reject(new Error('missing')); }
+      if (native) return Promise.resolve().then(function () {
+        var u = nativeGet(id);
+        if (!u) throw new Error('missing');
+        if (id.indexOf('full_') === 0) cacheMem(id, u);
+        return u;
+      });
       return idb('readonly', function (s) { return s.get(id); }).then(function (v) { if (!v) throw new Error('missing'); return new Uint8Array(v); });
     },
     del: function (id) {
       delete memory[id];
+      var fi = fullMemKeys.indexOf(id);
+      if (fi >= 0) fullMemKeys.splice(fi, 1);
       if (native) { native.hlDel(id); return Promise.resolve(); }
       return idb('readwrite', function (s) { return s.delete(id); }).catch(function () { /* already gone */ });
     }
@@ -5613,10 +5667,19 @@
     var pFull = (!full || !full.rounds || !full.rounds.length)
       ? Promise.resolve()
       : packFull(full).then(function (bytes) {
-          return store.put('full_' + rec.id, bytes).then(function () {
-            rec.full = { bytes: bytes.length, rounds: full.rounds.length, evs: (full.events || []).length };
-            saveHistory();
-          });
+          var tryPut = function (left) {
+            return store.put('full_' + rec.id, bytes).then(function () {
+              rec.full = { bytes: bytes.length, rounds: full.rounds.length, evs: (full.events || []).length };
+              saveHistory();
+            }, function (e) {
+              var old = history.filter(function (r) { return r !== rec && r.full && !r.full.gone && !(r.hl && r.hl.pin); });
+              if (!left || !old.length) throw e;
+              var victim = old[old.length - 1];
+              victim.full.gone = true; saveHistory();
+              return store.del('full_' + victim.id).then(function () { return tryPut(left - 1); });
+            });
+          };
+          return tryPut(10);
         }).catch(function () {});
     return Promise.all([pHL, pFull]).then(function () {
       return enforce(policy.mode === 'last' ? policy.keep : Infinity);
@@ -6401,22 +6464,54 @@
     { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
-  function fetchIceServers(cb) {
+  var iceCache = null, iceCacheAt = 0, icePending = {}, iceSeq = 0;
+  var ICE_CACHE_MS = 15 * 60 * 1000;
+  window.__turnCb = function (id, b64) {
+    var fn = icePending[id];
+    if (!fn) return;
+    delete icePending[id];
+    var data = null;
+    try {
+      var txt = b64 ? atob(b64) : '';
+      data = txt ? JSON.parse(txt) : null;
+    } catch (e) { data = null; }
+    fn(data);
+  };
+  function makeIceOpts(turnList) {
+    var hasTurn = Array.isArray(turnList) && turnList.length > 0;
+    var servers = hasTurn ? FALLBACK_ICE.concat(turnList) : FALLBACK_ICE;
+    return { debug: 0, hasTurn: hasTurn, config: { iceServers: servers, iceCandidatePoolSize: 4, iceTransportPolicy: 'all' } };
+  }
+  function cloneIceOpts(o) {
+    return { debug: 0, hasTurn: !!o.hasTurn, config: { iceServers: o.config.iceServers.slice(), iceCandidatePoolSize: 4, iceTransportPolicy: 'all' } };
+  }
+  function fetchIceServers(cb, forceFresh) {
     if (window.BGP_PEER_OPTS) { cb(window.BGP_PEER_OPTS); return; }
-    var fallback = { debug: 0, config: { iceServers: FALLBACK_ICE, iceCandidatePoolSize: 4 } };
-    if (typeof window.fetch !== 'function') { cb(fallback); return; }
+    if (!forceFresh && iceCache && iceCache.hasTurn && Date.now() - iceCacheAt < ICE_CACHE_MS) {
+      cb(cloneIceOpts(iceCache));
+      return;
+    }
+    var fallback = makeIceOpts(null);
     var done = false;
-    var finish = function (opts) { if (done) return; done = true; clearTimeout(t); cb(opts); };
-    var t = setTimeout(function () { finish(fallback); }, 3000);
+    var finish = function (opts) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      if (opts && opts.hasTurn) { iceCache = opts; iceCacheAt = Date.now(); }
+      cb(cloneIceOpts(opts || fallback));
+    };
+    var t = setTimeout(function () { finish(fallback); }, 4500);
+    // On Android WebView (file://), fetch() is blocked by CORS on the TURN worker; use native Java HTTPS bridge instead.
+    var N = window.BGNative;
+    if (N && typeof N.fetchTurn === 'function') {
+      var id = 't' + (++iceSeq);
+      icePending[id] = function (data) { finish(makeIceOpts(data)); };
+      try { N.fetchTurn(id); return; } catch (e) { delete icePending[id]; }
+    }
+    if (typeof window.fetch !== 'function') { finish(fallback); return; }
     window.fetch(TURN_WORKER_URL)
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        if (Array.isArray(data) && data.length > 0) {
-          finish({ debug: 0, config: { iceServers: FALLBACK_ICE.concat(data), iceCandidatePoolSize: 4 } });
-        } else {
-          finish(fallback);
-        }
-      })
+      .then(function (data) { finish(makeIceOpts(data)); })
       .catch(function () { finish(fallback); });
   } // (tests may point it at another server)
   // tests only (window.BGP_TEST_NET = { lat, jit, loss }): a slower network - each message waits lat + up to jit ms,
@@ -6575,14 +6670,23 @@
   }
 
   // ---------- Default PeerJS transport ----------
-  function defaultTransport(code, h, getIce, preferClient) {
+  function defaultTransport(code, h, getIce, preferClient, netOpts) {
+    netOpts = netOpts || {};
     var hubId = PREFIX + code + '-0';
-    var state = { closed: false, role: '', peer: null, conns: {}, hostConn: null, triedClient: false, triedHub: false };
+    var state = { closed: false, role: '', peer: null, conns: {}, hostConn: null, triedClient: false, triedHub: false, reconnSigT: null };
 
     function cleanupPeer() {
+      if (state.reconnSigT) { clearTimeout(state.reconnSigT); state.reconnSigT = null; }
       var p = state.peer;
       state.peer = null;
       if (p) { try { p.destroy(); } catch (e) { /* gone */ } }
+    }
+    function scheduleSigReconnect(peer) {
+      if (state.closed || state.peer !== peer || state.reconnSigT) return;
+      state.reconnSigT = setTimeout(function () {
+        state.reconnSigT = null;
+        try { if (!state.closed && state.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ }
+      }, 2000);
     }
     function closeAll() {
       state.closed = true;
@@ -6599,23 +6703,53 @@
       cleanupPeer();
     }
     function watchIce(c, onFail) {
+      var discTimer = null, fired = false;
+      function failOnce() {
+        if (fired || state.closed) return;
+        fired = true;
+        if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+        onFail();
+      }
+      function handleState(st) {
+        if (state.closed || fired) return;
+        if (st === 'failed') { failOnce(); return; }
+        if (st === 'disconnected') {
+          if (!discTimer) discTimer = setTimeout(function () { discTimer = null; failOnce(); }, 5000);
+        } else if (st === 'connected' || st === 'completed') {
+          if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+        }
+      }
       try {
+        if (c && typeof c.on === 'function') {
+          c.on('iceStateChanged', handleState);
+        }
         var pc = c && c.peerConnection;
-        if (!pc || typeof pc.addEventListener !== 'function') return;
-        pc.addEventListener('iceconnectionstatechange', function () {
-          if (state.closed) return;
-          if (pc.iceConnectionState === 'failed') onFail();
-        });
+        if (pc && typeof pc.addEventListener === 'function') {
+          pc.addEventListener('iceconnectionstatechange', function () { handleState(pc.iceConnectionState); });
+        }
       } catch (e) { /* ignore */ }
+    }
+    function applyRelayPolicy(opts) {
+      if (!netOpts.forceRelay || !opts || !opts.hasTurn || !opts.config) return opts;
+      return {
+        debug: opts.debug || 0,
+        hasTurn: true,
+        config: {
+          iceServers: opts.config.iceServers.slice(),
+          iceCandidatePoolSize: opts.config.iceCandidatePoolSize || 4,
+          iceTransportPolicy: 'relay'
+        }
+      };
     }
     function openClient(opts, allowHubFallback) {
       if (state.closed) return;
       state.role = 'client';
-      var peer = state.peer = new window.Peer(opts);
+      var peerOpts = applyRelayPolicy(opts);
+      var peer = state.peer = new window.Peer(peerOpts);
       var opened = false;
       var tm = setTimeout(function () {
         if (!state.closed && !opened) { closeAll(); h.closed('timeout'); }
-      }, 20000);
+      }, 12000);
       peer.on('open', function () {
         if (state.closed) return;
         var c = state.hostConn = peer.connect(hubId, { label: 's', reliable: true, serialization: 'json' });
@@ -6664,25 +6798,23 @@
           closeAll(); h.closed('nohub'); return;
         }
         if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') {
-          if (opened) return; // direct WebRTC stays alive
+          if (opened) { scheduleSigReconnect(peer); return; } // direct WebRTC stays alive
         }
         if (!opened) { closeAll(); h.closed(type); }
       });
       peer.on('disconnected', function () {
-        if (state.closed) return;
-        setTimeout(function () {
-          try { if (!state.closed && state.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ }
-        }, 2000);
+        scheduleSigReconnect(peer);
       });
     }
     function openHubWithOpts(opts) {
       if (state.closed) return;
       state.role = 'hub';
-      var peer = state.peer = new window.Peer(hubId, opts);
+      var peerOpts = applyRelayPolicy(opts);
+      var peer = state.peer = new window.Peer(hubId, peerOpts);
       var opened = false;
       var tm = setTimeout(function () {
         if (!state.closed && !opened) { closeAll(); h.closed('timeout'); }
-      }, 20000);
+      }, 12000);
       peer.on('open', function () {
         if (state.closed) return;
         opened = true; clearTimeout(tm);
@@ -6721,23 +6853,24 @@
           openClient(opts, false);
           return;
         }
-        if (opened && (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed')) return;
+        if (opened && (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed')) {
+          scheduleSigReconnect(peer);
+          return;
+        }
         if (!opened) { closeAll(); h.closed(type); }
       });
       peer.on('disconnected', function () {
-        if (state.closed) return;
-        setTimeout(function () {
-          try { if (!state.closed && state.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ }
-        }, 2000);
+        scheduleSigReconnect(peer);
       });
     }
     function start() {
       if (state.closed) return;
       getIce(function (opts) {
         if (state.closed) return;
+        if (typeof h.meta === 'function') h.meta({ hasTurn: !!(opts && opts.hasTurn), relay: !!(netOpts.forceRelay && opts && opts.hasTurn) });
         if (preferClient) { state.triedClient = true; openClient(opts, true); }
         else { state.triedHub = true; openHubWithOpts(opts); }
-      });
+      }, !!netOpts.forceFresh);
     }
 
     start();
@@ -6753,6 +6886,16 @@
         if (state.role === 'hub') return Object.keys(state.conns).filter(function (id) { return state.conns[id] && state.conns[id].open; });
         return state.hostConn && state.hostConn.open ? ['hub'] : [];
       },
+      isAlive: function () {
+        if (state.closed) return false;
+        if (!state.peer) return true; // still fetching ICE servers
+        return !state.peer.destroyed && !state.peer.disconnected && !!state.peer.open;
+      },
+      reconnectSignal: function () {
+        try {
+          if (!state.closed && state.peer && !state.peer.destroyed && state.peer.disconnected) state.peer.reconnect();
+        } catch (e) { /* ignore */ }
+      },
       close: closeAll
     };
   }
@@ -6763,14 +6906,14 @@
     var store = opts.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
     var nowFn = opts.now || Date.now;
     var randFn = opts.random || Math.random;
-    var getIce = opts.getIce || function (cb) {
+    var getIce = opts.getIce || function (cb, forceFresh) {
       if (typeof window !== 'undefined' && window.BGOnline && typeof window.BGOnline.fetchIceServers === 'function') {
-        window.BGOnline.fetchIceServers(cb);
+        window.BGOnline.fetchIceServers(cb, forceFresh);
       } else {
-        cb({ debug: 0 });
+        cb({ debug: 0, hasTurn: false });
       }
     };
-    var openTransport = opts.transport || function (code, h, preferClient) { return defaultTransport(code, h, getIce, preferClient); };
+    var openTransport = opts.transport || function (code, h, preferClient, netOpts) { return defaultTransport(code, h, getIce, preferClient, netOpts); };
     var canUseNetwork = opts.available || function () {
       return typeof window !== 'undefined' && window.BGOnline && typeof window.BGOnline.available === 'function'
         ? window.BGOnline.available()
@@ -6794,7 +6937,12 @@
     var reconnTimer = null;
     var reconnTries = 0;
     var lastErr = '';
+    var hasTurn = false;
+    var usingRelay = false;
     var preferClientNext = false;
+    var preferRelayNext = false;
+    var forceFreshNext = false;
+    var lastRole = '';
     var pingTimer = null;
     var listeners = { onApply: opts.onApply || null, onStatus: opts.onStatus || null };
     var mutedWrite = false;
@@ -6857,6 +7005,8 @@
         devices: totalDevices(),
         lastSyncAt: lastSyncAt,
         lastErr: lastErr,
+        hasTurn: hasTurn,
+        relay: usingRelay,
         tries: reconnTries,
         dev: meta.dev
       };
@@ -7063,11 +7213,19 @@
       emitStatus();
       var curCode = code;
       var prefC = preferClientNext;
+      var netOpts = { forceFresh: forceFreshNext, forceRelay: preferRelayNext };
       preferClientNext = false;
+      forceFreshNext = false;
       conn = openTransport(curCode, {
+        meta: function (m) {
+          if (code !== curCode || !m) return;
+          hasTurn = !!m.hasTurn;
+          usingRelay = !!m.relay;
+          emitStatus();
+        },
         ready: function (r) {
           if (code !== curCode) return;
-          role = r;
+          role = r; lastRole = r;
           reconnTries = 0;
           lastErr = '';
           status = r === 'hub' ? (conn && conn.peerIds().length ? 'connected' : 'waiting') : 'connecting';
@@ -7079,6 +7237,7 @@
           var pr = peers[peerId] = { lastSeen: nowFn(), gotReply: false };
           peerCounts[peerId] = 1;
           lastErr = '';
+          preferRelayNext = false;
           status = 'connected';
           broadcastCount();
           sendHello(peerId);
@@ -7106,10 +7265,15 @@
         closed: function (why) {
           if (code !== curCode) return;
           lastErr = why || 'closed';
+          if (why === 'ice-failed' || why === 'timeout') {
+            forceFreshNext = true;
+            preferRelayNext = !preferRelayNext;
+            if (lastRole === 'client' || prefC) preferClientNext = true;
+          }
           stopConn();
-          scheduleReconnect(why === 'nohub');
+          scheduleReconnect(why === 'nohub' || why === 'ice-failed');
         }
-      }, prefC);
+      }, prefC, netOpts);
     }
 
     function flushDirty() {
@@ -7190,6 +7354,9 @@
         saveMeta();
       }
       lastErr = '';
+      preferRelayNext = false;
+      forceFreshNext = false;
+      lastRole = '';
       booted = true;
       reconnTries = 0;
       connect();
@@ -7204,6 +7371,11 @@
       status = 'off';
       lastErr = '';
       preferClientNext = false;
+      preferRelayNext = false;
+      forceFreshNext = false;
+      lastRole = '';
+      hasTurn = false;
+      usingRelay = false;
       if (store) { try { store.removeItem(CODE_KEY); } catch (e) { /* storage unavailable */ } }
       emitStatus();
     }
@@ -7222,7 +7394,7 @@
     }
 
     function syncNow() {
-      if (!code) return false;
+      if (!code) return 'off';
       // Ensure local non-empty keys without a timestamp can still be pulled by an empty peer
       var touched = false;
       SYNC_KEYS.forEach(function (k) {
@@ -7233,12 +7405,21 @@
         }
       });
       if (touched) saveMeta();
-      if (!conn) { reconnTries = 0; lastErr = ''; connect(); return true; }
+      if (!conn || (typeof conn.isAlive === 'function' && !conn.isAlive())) {
+        reconnTries = 0; lastErr = ''; forceFreshNext = true; connect(); return 'reconnect';
+      }
       var ids = conn.peerIds();
-      if (!ids.length) { reconnTries = 0; lastErr = ''; connect(); return true; }
+      if (!ids.length) {
+        if (role === 'hub' && status === 'waiting') {
+          if (typeof conn.reconnectSignal === 'function') conn.reconnectSignal();
+          return 'waiting';
+        }
+        reconnTries = 0; lastErr = ''; forceFreshNext = true; preferClientNext = lastRole === 'client'; connect();
+        return 'reconnect';
+      }
       ids.forEach(function (id) { sendHello(id); });
       flushDirty();
-      return true;
+      return 'sent';
     }
 
     function ready() {
@@ -7254,10 +7435,12 @@
 
     function kick() {
       if (!code) return;
-      if (!conn || status === 'offline' || status === 'reconnect') {
+      if (!conn || status === 'offline' || status === 'reconnect' || (typeof conn.isAlive === 'function' && !conn.isAlive())) {
         reconnTries = 0;
+        if (lastRole === 'client') preferClientNext = true;
         connect();
       } else {
+        if (typeof conn.reconnectSignal === 'function') conn.reconnectSignal();
         conn.peerIds().forEach(function (id) { sendRaw(id, { t: 'ping', c: code }); });
       }
     }
@@ -11992,7 +12175,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.9';
+  var GAME_VERSION = '4.9.1';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -12283,15 +12466,16 @@
   var pendingSyncKeys = {}, syncDialogUi = null;
   function fmtSyncStatus(info) {
     if (!info || !info.enabled) return '⚪ Chưa bật đồng bộ';
-    if (info.status === 'connected') return '🟢 Đang kết nối (' + info.devices + ' máy)';
-    if (info.status === 'waiting') return '🟡 Đang chờ thiết bị khác cùng mã… (đang là máy chủ)';
-    if (info.status === 'connecting') return '🟡 Đang nối tới máy kia…';
+    var netTag = info.hasTurn ? (info.relay ? ' · TURN' : ' · P2P/TURN') : ' · STUN';
+    if (info.status === 'connected') return '🟢 Đã kết nối (' + info.devices + ' máy)' + netTag;
+    if (info.status === 'waiting') return '🟡 Đang chờ máy kia cùng mã… (máy chủ' + netTag + ')';
+    if (info.status === 'connecting') return '🟡 Đang nối tới máy kia…' + (info.relay ? ' (qua TURN)' : '');
     if (info.status === 'reconnect') {
       var errMap = {
-        timeout: 'hết thời gian chờ (kiểm tra mạng / thử cùng Wi-Fi)',
-        'ice-failed': 'mạng chặn kết nối trực tiếp WebRTC/NAT (thử cùng Wi-Fi)',
+        timeout: 'hết thời gian chờ',
+        'ice-failed': 'mạng chặn kết nối (đang chuyển qua TURN)',
         nohub: 'không thấy máy tạo mã kia đang mở game',
-        network: 'mất kết nối tới máy chủ đồng bộ',
+        network: 'mất mạng tới máy chủ đồng bộ',
         'server-error': 'máy chủ đồng bộ tạm lỗi',
         'socket-error': 'lỗi kết nối máy chủ đồng bộ',
         closed: 'kết nối vừa bị đóng'
@@ -12417,7 +12601,13 @@
       var c = Sync.code(); if (!c) return;
       try { navigator.share({ title: 'Ballgames Physics – Mã đồng bộ', text: 'Mã đồng bộ Ballgames Physics: ' + c }).catch(function () { /* closed */ }); } catch (e) { toast('Mã đồng bộ: ' + c); }
     });
-    syncBtn.addEventListener('click', function () { Snd.click(); Sync.syncNow(); toast('🔄 Đang kiểm tra đồng bộ…'); });
+    function showSyncNowToast(res) {
+      if (res === 'waiting') toast('🟡 Máy chủ đang sẵn sàng – hãy mở game trên máy kia cùng mã');
+      else if (res === 'reconnect') toast('🔄 Đang làm mới kết nối (TURN)…');
+      else if (res === 'sent') toast('🔄 Đã gửi yêu cầu đồng bộ tới máy kia');
+      else toast('⚠️ Chưa bật đồng bộ');
+    }
+    syncBtn.addEventListener('click', function () { Snd.click(); showSyncNowToast(Sync.syncNow()); });
     pushBtn.addEventListener('click', function () { Snd.click(); Sync.pushAllNow(); toast('📤 Đã gửi dữ liệu máy này sang các thiết bị cùng mã'); });
     offBtn.addEventListener('click', function () { Snd.click(); Sync.disable(); err.textContent = ''; toast('⏹ Đã tắt đồng bộ tự động'); });
     joinBtn.addEventListener('click', function () {
@@ -12446,7 +12636,14 @@
   }
   $('syncOpenBtn').addEventListener('click', function () { Snd.click(); openSyncDialog(); });
   $('syncBtn').addEventListener('click', function () { Snd.click(); openSyncDialog(); });
-  $('syncNowBtn').addEventListener('click', function () { Snd.click(); if (Sync) { Sync.syncNow(); toast('🔄 Đang kiểm tra đồng bộ…'); } });
+  $('syncNowBtn').addEventListener('click', function () {
+    Snd.click();
+    if (!Sync) return;
+    var res = Sync.syncNow();
+    if (res === 'waiting') toast('🟡 Máy chủ đang sẵn sàng – hãy mở game trên máy kia cùng mã');
+    else if (res === 'reconnect') toast('🔄 Đang làm mới kết nối (TURN)…');
+    else toast('🔄 Đang kiểm tra đồng bộ…');
+  });
   if (Sync) { Sync.onStatus(updateSyncUI); Sync.onApply(onSyncApply); updateSyncUI(Sync.info()); }
 
   // ---------- match history ----------
@@ -12846,8 +13043,11 @@
     HL.loadFull(r.id).then(function (full) {
       if (G.screen !== 'history') return;
       playFullMatch(full, 'history');
-    }, function () {
-      toast('⚠️ Không mở được video cả trận của trận này');
+    }, function (e) {
+      var msg = e && e.message === 'missing'
+        ? 'ℹ️ Video cả trận này nằm trên máy đã đá (chưa đồng bộ file video sang máy này)'
+        : '⚠️ Không mở được video cả trận (' + (e && e.message || 'lỗi đọc file') + ')';
+      toast(msg);
     });
   }
 
@@ -13079,14 +13279,15 @@
   }
   function fvLoadRound(idx, localT) {
     var fv = G.fv, r = fv.full.rounds[idx];
-    if (!r) return;
+    if (!r || !r.frames || r.frames.length < FS) return;
+    if (!r.count) r.count = Math.floor(r.frames.length / FS);
     if (fv.rIdx !== idx) {
       fv.rIdx = idx;
-      var w = E.createWorld(r.def ? E.normMap(r.def) : r.map, fv.full.match.settings, 1, r.mods || {});
+      var w = E.createWorld(r.def ? E.normMap(r.def) : r.map, (fv.full.match && fv.full.match.settings) || null, 1, r.mods || {});
       if (r.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
       if (!r.arm) for (i = 0; i < 4; i++) w.players[i].arm = false;
       fv.w = w; G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0; G.skinFx = null; G.crowdMood = null; G.excite = 0;
-      var lk = fv.full.match.looks;
+      var lk = fv.full.match && fv.full.match.looks;
       if (lk && Array.isArray(lk.balls) && r.round) G.looks = Object.assign({}, lk, { ball: derbyBall(lk, r.round) });
       fv.si = 0;
       Snd.setCrowd(!!w.arena.map.crowd);

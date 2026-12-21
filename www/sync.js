@@ -48,14 +48,23 @@
   }
 
   // ---------- Default PeerJS transport ----------
-  function defaultTransport(code, h, getIce, preferClient) {
+  function defaultTransport(code, h, getIce, preferClient, netOpts) {
+    netOpts = netOpts || {};
     var hubId = PREFIX + code + '-0';
-    var state = { closed: false, role: '', peer: null, conns: {}, hostConn: null, triedClient: false, triedHub: false };
+    var state = { closed: false, role: '', peer: null, conns: {}, hostConn: null, triedClient: false, triedHub: false, reconnSigT: null };
 
     function cleanupPeer() {
+      if (state.reconnSigT) { clearTimeout(state.reconnSigT); state.reconnSigT = null; }
       var p = state.peer;
       state.peer = null;
       if (p) { try { p.destroy(); } catch (e) { /* gone */ } }
+    }
+    function scheduleSigReconnect(peer) {
+      if (state.closed || state.peer !== peer || state.reconnSigT) return;
+      state.reconnSigT = setTimeout(function () {
+        state.reconnSigT = null;
+        try { if (!state.closed && state.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ }
+      }, 2000);
     }
     function closeAll() {
       state.closed = true;
@@ -72,23 +81,53 @@
       cleanupPeer();
     }
     function watchIce(c, onFail) {
+      var discTimer = null, fired = false;
+      function failOnce() {
+        if (fired || state.closed) return;
+        fired = true;
+        if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+        onFail();
+      }
+      function handleState(st) {
+        if (state.closed || fired) return;
+        if (st === 'failed') { failOnce(); return; }
+        if (st === 'disconnected') {
+          if (!discTimer) discTimer = setTimeout(function () { discTimer = null; failOnce(); }, 5000);
+        } else if (st === 'connected' || st === 'completed') {
+          if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+        }
+      }
       try {
+        if (c && typeof c.on === 'function') {
+          c.on('iceStateChanged', handleState);
+        }
         var pc = c && c.peerConnection;
-        if (!pc || typeof pc.addEventListener !== 'function') return;
-        pc.addEventListener('iceconnectionstatechange', function () {
-          if (state.closed) return;
-          if (pc.iceConnectionState === 'failed') onFail();
-        });
+        if (pc && typeof pc.addEventListener === 'function') {
+          pc.addEventListener('iceconnectionstatechange', function () { handleState(pc.iceConnectionState); });
+        }
       } catch (e) { /* ignore */ }
+    }
+    function applyRelayPolicy(opts) {
+      if (!netOpts.forceRelay || !opts || !opts.hasTurn || !opts.config) return opts;
+      return {
+        debug: opts.debug || 0,
+        hasTurn: true,
+        config: {
+          iceServers: opts.config.iceServers.slice(),
+          iceCandidatePoolSize: opts.config.iceCandidatePoolSize || 4,
+          iceTransportPolicy: 'relay'
+        }
+      };
     }
     function openClient(opts, allowHubFallback) {
       if (state.closed) return;
       state.role = 'client';
-      var peer = state.peer = new window.Peer(opts);
+      var peerOpts = applyRelayPolicy(opts);
+      var peer = state.peer = new window.Peer(peerOpts);
       var opened = false;
       var tm = setTimeout(function () {
         if (!state.closed && !opened) { closeAll(); h.closed('timeout'); }
-      }, 20000);
+      }, 12000);
       peer.on('open', function () {
         if (state.closed) return;
         var c = state.hostConn = peer.connect(hubId, { label: 's', reliable: true, serialization: 'json' });
@@ -137,25 +176,23 @@
           closeAll(); h.closed('nohub'); return;
         }
         if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') {
-          if (opened) return; // direct WebRTC stays alive
+          if (opened) { scheduleSigReconnect(peer); return; } // direct WebRTC stays alive
         }
         if (!opened) { closeAll(); h.closed(type); }
       });
       peer.on('disconnected', function () {
-        if (state.closed) return;
-        setTimeout(function () {
-          try { if (!state.closed && state.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ }
-        }, 2000);
+        scheduleSigReconnect(peer);
       });
     }
     function openHubWithOpts(opts) {
       if (state.closed) return;
       state.role = 'hub';
-      var peer = state.peer = new window.Peer(hubId, opts);
+      var peerOpts = applyRelayPolicy(opts);
+      var peer = state.peer = new window.Peer(hubId, peerOpts);
       var opened = false;
       var tm = setTimeout(function () {
         if (!state.closed && !opened) { closeAll(); h.closed('timeout'); }
-      }, 20000);
+      }, 12000);
       peer.on('open', function () {
         if (state.closed) return;
         opened = true; clearTimeout(tm);
@@ -194,23 +231,24 @@
           openClient(opts, false);
           return;
         }
-        if (opened && (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed')) return;
+        if (opened && (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed')) {
+          scheduleSigReconnect(peer);
+          return;
+        }
         if (!opened) { closeAll(); h.closed(type); }
       });
       peer.on('disconnected', function () {
-        if (state.closed) return;
-        setTimeout(function () {
-          try { if (!state.closed && state.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (x) { /* later */ }
-        }, 2000);
+        scheduleSigReconnect(peer);
       });
     }
     function start() {
       if (state.closed) return;
       getIce(function (opts) {
         if (state.closed) return;
+        if (typeof h.meta === 'function') h.meta({ hasTurn: !!(opts && opts.hasTurn), relay: !!(netOpts.forceRelay && opts && opts.hasTurn) });
         if (preferClient) { state.triedClient = true; openClient(opts, true); }
         else { state.triedHub = true; openHubWithOpts(opts); }
-      });
+      }, !!netOpts.forceFresh);
     }
 
     start();
@@ -226,6 +264,16 @@
         if (state.role === 'hub') return Object.keys(state.conns).filter(function (id) { return state.conns[id] && state.conns[id].open; });
         return state.hostConn && state.hostConn.open ? ['hub'] : [];
       },
+      isAlive: function () {
+        if (state.closed) return false;
+        if (!state.peer) return true; // still fetching ICE servers
+        return !state.peer.destroyed && !state.peer.disconnected && !!state.peer.open;
+      },
+      reconnectSignal: function () {
+        try {
+          if (!state.closed && state.peer && !state.peer.destroyed && state.peer.disconnected) state.peer.reconnect();
+        } catch (e) { /* ignore */ }
+      },
       close: closeAll
     };
   }
@@ -236,14 +284,14 @@
     var store = opts.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
     var nowFn = opts.now || Date.now;
     var randFn = opts.random || Math.random;
-    var getIce = opts.getIce || function (cb) {
+    var getIce = opts.getIce || function (cb, forceFresh) {
       if (typeof window !== 'undefined' && window.BGOnline && typeof window.BGOnline.fetchIceServers === 'function') {
-        window.BGOnline.fetchIceServers(cb);
+        window.BGOnline.fetchIceServers(cb, forceFresh);
       } else {
-        cb({ debug: 0 });
+        cb({ debug: 0, hasTurn: false });
       }
     };
-    var openTransport = opts.transport || function (code, h, preferClient) { return defaultTransport(code, h, getIce, preferClient); };
+    var openTransport = opts.transport || function (code, h, preferClient, netOpts) { return defaultTransport(code, h, getIce, preferClient, netOpts); };
     var canUseNetwork = opts.available || function () {
       return typeof window !== 'undefined' && window.BGOnline && typeof window.BGOnline.available === 'function'
         ? window.BGOnline.available()
@@ -267,7 +315,12 @@
     var reconnTimer = null;
     var reconnTries = 0;
     var lastErr = '';
+    var hasTurn = false;
+    var usingRelay = false;
     var preferClientNext = false;
+    var preferRelayNext = false;
+    var forceFreshNext = false;
+    var lastRole = '';
     var pingTimer = null;
     var listeners = { onApply: opts.onApply || null, onStatus: opts.onStatus || null };
     var mutedWrite = false;
@@ -330,6 +383,8 @@
         devices: totalDevices(),
         lastSyncAt: lastSyncAt,
         lastErr: lastErr,
+        hasTurn: hasTurn,
+        relay: usingRelay,
         tries: reconnTries,
         dev: meta.dev
       };
@@ -536,11 +591,19 @@
       emitStatus();
       var curCode = code;
       var prefC = preferClientNext;
+      var netOpts = { forceFresh: forceFreshNext, forceRelay: preferRelayNext };
       preferClientNext = false;
+      forceFreshNext = false;
       conn = openTransport(curCode, {
+        meta: function (m) {
+          if (code !== curCode || !m) return;
+          hasTurn = !!m.hasTurn;
+          usingRelay = !!m.relay;
+          emitStatus();
+        },
         ready: function (r) {
           if (code !== curCode) return;
-          role = r;
+          role = r; lastRole = r;
           reconnTries = 0;
           lastErr = '';
           status = r === 'hub' ? (conn && conn.peerIds().length ? 'connected' : 'waiting') : 'connecting';
@@ -552,6 +615,7 @@
           var pr = peers[peerId] = { lastSeen: nowFn(), gotReply: false };
           peerCounts[peerId] = 1;
           lastErr = '';
+          preferRelayNext = false;
           status = 'connected';
           broadcastCount();
           sendHello(peerId);
@@ -579,10 +643,15 @@
         closed: function (why) {
           if (code !== curCode) return;
           lastErr = why || 'closed';
+          if (why === 'ice-failed' || why === 'timeout') {
+            forceFreshNext = true;
+            preferRelayNext = !preferRelayNext;
+            if (lastRole === 'client' || prefC) preferClientNext = true;
+          }
           stopConn();
-          scheduleReconnect(why === 'nohub');
+          scheduleReconnect(why === 'nohub' || why === 'ice-failed');
         }
-      }, prefC);
+      }, prefC, netOpts);
     }
 
     function flushDirty() {
@@ -663,6 +732,9 @@
         saveMeta();
       }
       lastErr = '';
+      preferRelayNext = false;
+      forceFreshNext = false;
+      lastRole = '';
       booted = true;
       reconnTries = 0;
       connect();
@@ -677,6 +749,11 @@
       status = 'off';
       lastErr = '';
       preferClientNext = false;
+      preferRelayNext = false;
+      forceFreshNext = false;
+      lastRole = '';
+      hasTurn = false;
+      usingRelay = false;
       if (store) { try { store.removeItem(CODE_KEY); } catch (e) { /* storage unavailable */ } }
       emitStatus();
     }
@@ -695,7 +772,7 @@
     }
 
     function syncNow() {
-      if (!code) return false;
+      if (!code) return 'off';
       // Ensure local non-empty keys without a timestamp can still be pulled by an empty peer
       var touched = false;
       SYNC_KEYS.forEach(function (k) {
@@ -706,12 +783,21 @@
         }
       });
       if (touched) saveMeta();
-      if (!conn) { reconnTries = 0; lastErr = ''; connect(); return true; }
+      if (!conn || (typeof conn.isAlive === 'function' && !conn.isAlive())) {
+        reconnTries = 0; lastErr = ''; forceFreshNext = true; connect(); return 'reconnect';
+      }
       var ids = conn.peerIds();
-      if (!ids.length) { reconnTries = 0; lastErr = ''; connect(); return true; }
+      if (!ids.length) {
+        if (role === 'hub' && status === 'waiting') {
+          if (typeof conn.reconnectSignal === 'function') conn.reconnectSignal();
+          return 'waiting';
+        }
+        reconnTries = 0; lastErr = ''; forceFreshNext = true; preferClientNext = lastRole === 'client'; connect();
+        return 'reconnect';
+      }
       ids.forEach(function (id) { sendHello(id); });
       flushDirty();
-      return true;
+      return 'sent';
     }
 
     function ready() {
@@ -727,10 +813,12 @@
 
     function kick() {
       if (!code) return;
-      if (!conn || status === 'offline' || status === 'reconnect') {
+      if (!conn || status === 'offline' || status === 'reconnect' || (typeof conn.isAlive === 'function' && !conn.isAlive())) {
         reconnTries = 0;
+        if (lastRole === 'client') preferClientNext = true;
         connect();
       } else {
+        if (typeof conn.reconnectSignal === 'function') conn.reconnectSignal();
         conn.peerIds().forEach(function (id) { sendRaw(id, { t: 'ping', c: code }); });
       }
     }

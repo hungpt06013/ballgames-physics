@@ -145,17 +145,60 @@
     var s = new Blob([bytes]).stream().pipeThrough(ts);
     return new Response(s).arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
+  function canStream() { return typeof Blob !== 'undefined' && Blob.prototype && typeof Blob.prototype.stream === 'function' && typeof Response !== 'undefined'; }
   function gzip(bytes) {
-    if (typeof CompressionStream === 'undefined') return Promise.resolve({ gz: false, data: bytes });
+    if (typeof CompressionStream === 'undefined' || !canStream()) return Promise.resolve({ gz: false, data: bytes });
     return streamBytes(bytes, new CompressionStream('gzip')).then(function (d) { return { gz: true, data: d }; }, function () { return { gz: false, data: bytes }; });
   }
-  function gunzip(bytes) { return streamBytes(bytes, new DecompressionStream('gzip')); }
+  function gunzip(bytes) {
+    if (typeof DecompressionStream === 'undefined' || !canStream()) return Promise.reject(new Error('no_gunzip'));
+    return streamBytes(bytes, new DecompressionStream('gzip')).catch(function () { throw new Error('gunzip_fail'); });
+  }
 
   // ---- storage of the packed highlights ----
   var native = window.BGNative && typeof window.BGNative.hlPut === 'function' ? window.BGNative : null;
+  var HL_CHUNK = 196608; // 192 KB raw bytes per JNI bridge call (safe for multi-MB full-match videos on Android)
   function toB64(u8) { var s = '', CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
   function fromB64(b64) { var s = atob(b64), u8 = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; }
-  var dbP = null, memory = {};
+  function nativePut(id, bytes) {
+    if (typeof native.hlPutBegin === 'function' && typeof native.hlPutChunk === 'function' && typeof native.hlPutEnd === 'function') {
+      if (!native.hlPutBegin(id)) return false;
+      for (var o = 0; o < bytes.length; o += HL_CHUNK) {
+        if (!native.hlPutChunk(toB64(bytes.subarray(o, Math.min(bytes.length, o + HL_CHUNK))))) {
+          if (typeof native.hlPutAbort === 'function') native.hlPutAbort();
+          return false;
+        }
+      }
+      return !!native.hlPutEnd();
+    }
+    return !!native.hlPut(id, toB64(bytes));
+  }
+  function nativeGet(id) {
+    if (typeof native.hlGetSize === 'function' && typeof native.hlGetChunk === 'function') {
+      var sz = native.hlGetSize(id);
+      if (sz < 0) return null;
+      var out = new Uint8Array(sz);
+      for (var o = 0; o < sz; o += HL_CHUNK) {
+        var b64 = native.hlGetChunk(id, o, Math.min(HL_CHUNK, sz - o));
+        if (!b64) return null;
+        var part = fromB64(b64);
+        out.set(part, o);
+      }
+      return out;
+    }
+    var b = native.hlGet(id);
+    return b ? fromB64(b) : null;
+  }
+  var dbP = null, memory = {}, fullMemKeys = [];
+  function cacheMem(id, bytes) {
+    memory[id] = bytes;
+    if (id.indexOf('full_') === 0) {
+      var idx = fullMemKeys.indexOf(id);
+      if (idx >= 0) fullMemKeys.splice(idx, 1);
+      fullMemKeys.push(id);
+      while (fullMemKeys.length > 2) delete memory[fullMemKeys.shift()];
+    }
+  }
   function db() {
     if (!dbP) dbP = new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
@@ -177,17 +220,27 @@
   }
   var store = {
     put: function (id, bytes) {
-      if (native) return Promise.resolve(native.hlPut(id, toB64(bytes))).then(function (ok) { if (!ok) throw new Error('storage full'); });
+      if (native) return Promise.resolve().then(function () {
+        if (!nativePut(id, bytes)) throw new Error('storage full');
+        if (id.indexOf('full_') === 0) cacheMem(id, bytes);
+      });
       return idb('readwrite', function (s) { return s.put(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), id); })
-        .catch(function (e) { if (e && e.name === 'QuotaExceededError') throw e; memory[id] = bytes; });
+        .catch(function (e) { if (e && e.name === 'QuotaExceededError') throw e; cacheMem(id, bytes); });
     },
     get: function (id) {
       if (memory[id]) return Promise.resolve(memory[id]);
-      if (native) { var b = native.hlGet(id); return b ? Promise.resolve(fromB64(b)) : Promise.reject(new Error('missing')); }
+      if (native) return Promise.resolve().then(function () {
+        var u = nativeGet(id);
+        if (!u) throw new Error('missing');
+        if (id.indexOf('full_') === 0) cacheMem(id, u);
+        return u;
+      });
       return idb('readonly', function (s) { return s.get(id); }).then(function (v) { if (!v) throw new Error('missing'); return new Uint8Array(v); });
     },
     del: function (id) {
       delete memory[id];
+      var fi = fullMemKeys.indexOf(id);
+      if (fi >= 0) fullMemKeys.splice(fi, 1);
       if (native) { native.hlDel(id); return Promise.resolve(); }
       return idb('readwrite', function (s) { return s.delete(id); }).catch(function () { /* already gone */ });
     }
@@ -267,10 +320,19 @@
     var pFull = (!full || !full.rounds || !full.rounds.length)
       ? Promise.resolve()
       : packFull(full).then(function (bytes) {
-          return store.put('full_' + rec.id, bytes).then(function () {
-            rec.full = { bytes: bytes.length, rounds: full.rounds.length, evs: (full.events || []).length };
-            saveHistory();
-          });
+          var tryPut = function (left) {
+            return store.put('full_' + rec.id, bytes).then(function () {
+              rec.full = { bytes: bytes.length, rounds: full.rounds.length, evs: (full.events || []).length };
+              saveHistory();
+            }, function (e) {
+              var old = history.filter(function (r) { return r !== rec && r.full && !r.full.gone && !(r.hl && r.hl.pin); });
+              if (!left || !old.length) throw e;
+              var victim = old[old.length - 1];
+              victim.full.gone = true; saveHistory();
+              return store.del('full_' + victim.id).then(function () { return tryPut(left - 1); });
+            });
+          };
+          return tryPut(10);
         }).catch(function () {});
     return Promise.all([pHL, pFull]).then(function () {
       return enforce(policy.mode === 'last' ? policy.keep : Infinity);

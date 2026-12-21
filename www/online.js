@@ -15,22 +15,54 @@
     { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
   ];
-  function fetchIceServers(cb) {
+  var iceCache = null, iceCacheAt = 0, icePending = {}, iceSeq = 0;
+  var ICE_CACHE_MS = 15 * 60 * 1000;
+  window.__turnCb = function (id, b64) {
+    var fn = icePending[id];
+    if (!fn) return;
+    delete icePending[id];
+    var data = null;
+    try {
+      var txt = b64 ? atob(b64) : '';
+      data = txt ? JSON.parse(txt) : null;
+    } catch (e) { data = null; }
+    fn(data);
+  };
+  function makeIceOpts(turnList) {
+    var hasTurn = Array.isArray(turnList) && turnList.length > 0;
+    var servers = hasTurn ? FALLBACK_ICE.concat(turnList) : FALLBACK_ICE;
+    return { debug: 0, hasTurn: hasTurn, config: { iceServers: servers, iceCandidatePoolSize: 4, iceTransportPolicy: 'all' } };
+  }
+  function cloneIceOpts(o) {
+    return { debug: 0, hasTurn: !!o.hasTurn, config: { iceServers: o.config.iceServers.slice(), iceCandidatePoolSize: 4, iceTransportPolicy: 'all' } };
+  }
+  function fetchIceServers(cb, forceFresh) {
     if (window.BGP_PEER_OPTS) { cb(window.BGP_PEER_OPTS); return; }
-    var fallback = { debug: 0, config: { iceServers: FALLBACK_ICE, iceCandidatePoolSize: 4 } };
-    if (typeof window.fetch !== 'function') { cb(fallback); return; }
+    if (!forceFresh && iceCache && iceCache.hasTurn && Date.now() - iceCacheAt < ICE_CACHE_MS) {
+      cb(cloneIceOpts(iceCache));
+      return;
+    }
+    var fallback = makeIceOpts(null);
     var done = false;
-    var finish = function (opts) { if (done) return; done = true; clearTimeout(t); cb(opts); };
-    var t = setTimeout(function () { finish(fallback); }, 3000);
+    var finish = function (opts) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      if (opts && opts.hasTurn) { iceCache = opts; iceCacheAt = Date.now(); }
+      cb(cloneIceOpts(opts || fallback));
+    };
+    var t = setTimeout(function () { finish(fallback); }, 4500);
+    // On Android WebView (file://), fetch() is blocked by CORS on the TURN worker; use native Java HTTPS bridge instead.
+    var N = window.BGNative;
+    if (N && typeof N.fetchTurn === 'function') {
+      var id = 't' + (++iceSeq);
+      icePending[id] = function (data) { finish(makeIceOpts(data)); };
+      try { N.fetchTurn(id); return; } catch (e) { delete icePending[id]; }
+    }
+    if (typeof window.fetch !== 'function') { finish(fallback); return; }
     window.fetch(TURN_WORKER_URL)
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        if (Array.isArray(data) && data.length > 0) {
-          finish({ debug: 0, config: { iceServers: FALLBACK_ICE.concat(data), iceCandidatePoolSize: 4 } });
-        } else {
-          finish(fallback);
-        }
-      })
+      .then(function (data) { finish(makeIceOpts(data)); })
       .catch(function () { finish(fallback); });
   } // (tests may point it at another server)
   // tests only (window.BGP_TEST_NET = { lat, jit, loss }): a slower network - each message waits lat + up to jit ms,

@@ -329,13 +329,14 @@
   #fvMain button { height: calc(6.8 * var(--u)); min-height: 28px; border-radius: 99px; border: calc(0.4 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
     font: inherit; font-size: calc(2.9 * var(--u)); font-weight: 900; cursor: pointer; padding: 0 calc(1.8 * var(--u)); white-space: nowrap; }
   #fvTime { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 900; font-size: calc(2.7 * var(--u)); color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
-  #fvSeekWrap { position: relative; flex: 1; display: flex; align-items: center; height: calc(5.2 * var(--u)); }
-  #fvSeek { width: 100%; accent-color: #ffd23f; margin: 0; position: relative; z-index: 2; }
+  #fvSeekWrap { position: relative; flex: 1; display: flex; align-items: center; height: calc(5.2 * var(--u)); touch-action: pan-x; }
+  #fvSeek { width: 100%; accent-color: #ffd23f; margin: 0; position: relative; z-index: 2; touch-action: pan-x; }
   #fvPins { position: absolute; left: 0; right: 0; top: 50%; height: 0; pointer-events: none; z-index: 1; }
   #fvPins i { position: absolute; width: 7px; height: 14px; border-radius: 3px; transform: translate(-50%, -50%); border: 1px solid rgba(0,0,0,0.6); }
   #fvAdmin { display: flex; align-items: center; gap: calc(0.8 * var(--u)); flex-wrap: wrap; justify-content: center; }
   #fvAdmin .chip { font-size: calc(2.6 * var(--u)); padding: calc(0.55 * var(--u)) calc(1.4 * var(--u)); }
   #fvEvInfo { font-size: calc(2.6 * var(--u)); font-weight: 800; color: #fff; background: rgba(0,0,0,0.65); padding: calc(0.4 * var(--u)) calc(1.4 * var(--u)); border-radius: 99px; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-height: 460px) { #fvMain button { height: 28px; padding: 0 8px; font-size: 11px; } #fvAdmin .chip { font-size: 10px; padding: 3px 7px; } #fvTime { font-size: 11px; } }
   .admLbl { font-size: calc(2.9 * var(--u)); font-weight: 800; display: block; margin: calc(0.8 * var(--u)) 0 calc(0.3 * var(--u)); }
   .admBox { border: calc(0.4 * var(--u)) solid var(--ink); border-radius: calc(2.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.4 * var(--u)); background: var(--soft); margin: calc(0.8 * var(--u)) 0; font-size: calc(2.9 * var(--u)); }
   #exportBar { display: flex; align-items: center; gap: calc(1.4 * var(--u)); background: var(--paper); border: calc(0.5 * var(--u)) solid var(--ink); border-radius: 99px;

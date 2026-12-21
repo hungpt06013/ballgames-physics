@@ -3804,7 +3804,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.9';
+  var GAME_VERSION = '4.9.1';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -4095,15 +4095,16 @@
   var pendingSyncKeys = {}, syncDialogUi = null;
   function fmtSyncStatus(info) {
     if (!info || !info.enabled) return '⚪ Chưa bật đồng bộ';
-    if (info.status === 'connected') return '🟢 Đang kết nối (' + info.devices + ' máy)';
-    if (info.status === 'waiting') return '🟡 Đang chờ thiết bị khác cùng mã… (đang là máy chủ)';
-    if (info.status === 'connecting') return '🟡 Đang nối tới máy kia…';
+    var netTag = info.hasTurn ? (info.relay ? ' · TURN' : ' · P2P/TURN') : ' · STUN';
+    if (info.status === 'connected') return '🟢 Đã kết nối (' + info.devices + ' máy)' + netTag;
+    if (info.status === 'waiting') return '🟡 Đang chờ máy kia cùng mã… (máy chủ' + netTag + ')';
+    if (info.status === 'connecting') return '🟡 Đang nối tới máy kia…' + (info.relay ? ' (qua TURN)' : '');
     if (info.status === 'reconnect') {
       var errMap = {
-        timeout: 'hết thời gian chờ (kiểm tra mạng / thử cùng Wi-Fi)',
-        'ice-failed': 'mạng chặn kết nối trực tiếp WebRTC/NAT (thử cùng Wi-Fi)',
+        timeout: 'hết thời gian chờ',
+        'ice-failed': 'mạng chặn kết nối (đang chuyển qua TURN)',
         nohub: 'không thấy máy tạo mã kia đang mở game',
-        network: 'mất kết nối tới máy chủ đồng bộ',
+        network: 'mất mạng tới máy chủ đồng bộ',
         'server-error': 'máy chủ đồng bộ tạm lỗi',
         'socket-error': 'lỗi kết nối máy chủ đồng bộ',
         closed: 'kết nối vừa bị đóng'
@@ -4229,7 +4230,13 @@
       var c = Sync.code(); if (!c) return;
       try { navigator.share({ title: 'Ballgames Physics – Mã đồng bộ', text: 'Mã đồng bộ Ballgames Physics: ' + c }).catch(function () { /* closed */ }); } catch (e) { toast('Mã đồng bộ: ' + c); }
     });
-    syncBtn.addEventListener('click', function () { Snd.click(); Sync.syncNow(); toast('🔄 Đang kiểm tra đồng bộ…'); });
+    function showSyncNowToast(res) {
+      if (res === 'waiting') toast('🟡 Máy chủ đang sẵn sàng – hãy mở game trên máy kia cùng mã');
+      else if (res === 'reconnect') toast('🔄 Đang làm mới kết nối (TURN)…');
+      else if (res === 'sent') toast('🔄 Đã gửi yêu cầu đồng bộ tới máy kia');
+      else toast('⚠️ Chưa bật đồng bộ');
+    }
+    syncBtn.addEventListener('click', function () { Snd.click(); showSyncNowToast(Sync.syncNow()); });
     pushBtn.addEventListener('click', function () { Snd.click(); Sync.pushAllNow(); toast('📤 Đã gửi dữ liệu máy này sang các thiết bị cùng mã'); });
     offBtn.addEventListener('click', function () { Snd.click(); Sync.disable(); err.textContent = ''; toast('⏹ Đã tắt đồng bộ tự động'); });
     joinBtn.addEventListener('click', function () {
@@ -4258,7 +4265,14 @@
   }
   $('syncOpenBtn').addEventListener('click', function () { Snd.click(); openSyncDialog(); });
   $('syncBtn').addEventListener('click', function () { Snd.click(); openSyncDialog(); });
-  $('syncNowBtn').addEventListener('click', function () { Snd.click(); if (Sync) { Sync.syncNow(); toast('🔄 Đang kiểm tra đồng bộ…'); } });
+  $('syncNowBtn').addEventListener('click', function () {
+    Snd.click();
+    if (!Sync) return;
+    var res = Sync.syncNow();
+    if (res === 'waiting') toast('🟡 Máy chủ đang sẵn sàng – hãy mở game trên máy kia cùng mã');
+    else if (res === 'reconnect') toast('🔄 Đang làm mới kết nối (TURN)…');
+    else toast('🔄 Đang kiểm tra đồng bộ…');
+  });
   if (Sync) { Sync.onStatus(updateSyncUI); Sync.onApply(onSyncApply); updateSyncUI(Sync.info()); }
 
   // ---------- match history ----------
@@ -4658,8 +4672,11 @@
     HL.loadFull(r.id).then(function (full) {
       if (G.screen !== 'history') return;
       playFullMatch(full, 'history');
-    }, function () {
-      toast('⚠️ Không mở được video cả trận của trận này');
+    }, function (e) {
+      var msg = e && e.message === 'missing'
+        ? 'ℹ️ Video cả trận này nằm trên máy đã đá (chưa đồng bộ file video sang máy này)'
+        : '⚠️ Không mở được video cả trận (' + (e && e.message || 'lỗi đọc file') + ')';
+      toast(msg);
     });
   }
 
@@ -4891,14 +4908,15 @@
   }
   function fvLoadRound(idx, localT) {
     var fv = G.fv, r = fv.full.rounds[idx];
-    if (!r) return;
+    if (!r || !r.frames || r.frames.length < FS) return;
+    if (!r.count) r.count = Math.floor(r.frames.length / FS);
     if (fv.rIdx !== idx) {
       fv.rIdx = idx;
-      var w = E.createWorld(r.def ? E.normMap(r.def) : r.map, fv.full.match.settings, 1, r.mods || {});
+      var w = E.createWorld(r.def ? E.normMap(r.def) : r.map, (fv.full.match && fv.full.match.settings) || null, 1, r.mods || {});
       if (r.swap) for (var i = 0; i < 4; i++) w.players[i].role = 1 - w.players[i].role;
       if (!r.arm) for (i = 0; i < 4; i++) w.players[i].arm = false;
       fv.w = w; G.world = w; G.trails = [[], []]; G.flash = null; G.rwxv = null; G.parts.length = 0; G.skinFx = null; G.crowdMood = null; G.excite = 0;
-      var lk = fv.full.match.looks;
+      var lk = fv.full.match && fv.full.match.looks;
       if (lk && Array.isArray(lk.balls) && r.round) G.looks = Object.assign({}, lk, { ball: derbyBall(lk, r.round) });
       fv.si = 0;
       Snd.setCrowd(!!w.arena.map.crowd);
