@@ -1,4 +1,4 @@
-# ⚽ Ballgames Physics – v4.9.1
+# ⚽ Ballgames Physics – v4.9.2
 
 Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội chỉ **1 nút**.
 
