@@ -313,8 +313,9 @@
     background: var(--btn); color: var(--text); font-size: calc(3.8 * var(--u)); font-weight: 900; cursor: pointer; padding: 0; line-height: 1; }
   /* ⏮ previous / next ⏭ clip: in the bottom film bar, at its right end */
   #hlNav { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(1.3 * var(--u)); z-index: 10; display: flex; gap: calc(1.2 * var(--u)); }
-  #hlNav button { height: calc(7.4 * var(--u)); min-height: 30px; border-radius: 99px; border: calc(0.5 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
+  #hlNav button, #hlSpdBtn { height: calc(7.4 * var(--u)); min-height: 30px; border-radius: 99px; border: calc(0.5 * var(--u)) solid var(--ink); background: var(--btn); color: var(--text);
     font: inherit; font-size: calc(3.2 * var(--u)); font-weight: 900; cursor: pointer; padding: 0 calc(2.4 * var(--u)); white-space: nowrap; line-height: 1; }
+  #hlSpdBtn { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: calc(1.3 * var(--u)); z-index: 10; min-width: calc(11 * var(--u)); }
   #hlNav button:disabled { opacity: 0.45; }
   /* (v4.9) Admin button at bottom-right of menu */
   #adminBtn { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 12;
@@ -868,6 +869,7 @@
 </div>
 
 <button id="hlClose" class="hidden" aria-label="Đóng highlight">✖</button>
+<button id="hlSpdBtn" class="hidden" aria-label="Tốc độ phát">1×</button>
 <div id="hlNav" class="hidden"><button id="hlPrevBtn" aria-label="Pha trước">⏮ Pha trước</button><button id="hlAgainBtn" class="hidden" aria-label="Xem lại pha này">↺ Xem lại</button><button id="hlNextBtn" aria-label="Pha sau">Pha sau ⏭</button></div>
 <div id="fvControls" class="hidden">
   <div id="fvAdmin" class="hidden">
