@@ -875,6 +875,7 @@
   <div id="fvAdmin" class="hidden">
     <span id="fvEvInfo">Admin: chưa có sự kiện gần đây</span>
     <button class="chip" id="fvSaveBtn">🧤 Cứu thua</button>
+    <button class="chip" id="fvBlockBtn">🛑 Chặn bóng</button>
     <button class="chip" id="fvMissBtn">😱 Suýt vào</button>
     <button class="chip" id="fvNoteBtn">📝 Ghi chú</button>
     <button class="chip" id="fvDoneBtn">☁️ Hoàn tất &amp; Gửi</button>
@@ -9093,6 +9094,8 @@
     $('hlNav').classList.toggle('hidden', !(id === null && G.state === 'highlight' && !(G.hlp && G.hlp.exporting)));
     $('fvControls').classList.toggle('hidden', !(id === null && G.state === 'fullvid'));
     $('fvAdmin').classList.toggle('hidden', !(id === null && G.state === 'fullvid' && isAdmin()));
+    $('fvPrev').classList.toggle('hidden', !isAdmin());
+    $('fvNext').classList.toggle('hidden', !isAdmin());
     $('adminBtn').classList.toggle('hidden', id !== 'menu');
     $('coach').classList.toggle('hidden', !(G.mode === 'tutorial' && id === null && G.state !== 'menu'));
     $('trainHud').classList.toggle('hidden', !(G.mode === 'training' && id === null && G.state !== 'menu'));
@@ -10072,7 +10075,8 @@
     var hl = clips ? { match: { id: rec.id, date: rec.date, mode: mode, fmt: G.cfg.fmt, settings: G.hlSettings, looks: G.looks, names: sideNames(),
       mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null }, clips: clips } : null;
     var full = finishFullRec({ id: rec.id, date: rec.date, mode: mode, fmt: G.cfg.fmt, settings: G.hlSettings, looks: G.looks, names: sideNames(),
-      score: rec.score.slice(), maps: rec.maps.slice(), mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null });
+      score: rec.score.slice(), maps: rec.maps.slice(), dur: rec.dur, golden: !!G.golden,
+      mvp: ms ? { n: ms.list[ms.mvp].n, r: ms.list[ms.mvp].r } : null });
     G.lastHL = hl; G.lastFull = full; G.lastRec = rec;
     var tools = [['☰ Menu', 'toMenu'], [favLabel(rec), 'favOver']];
     if (G.cfg.test) tools.unshift(['🛠️ Sửa tiếp', 'editBack']); // (a test match from the editor)
@@ -10086,11 +10090,18 @@
     });
   }
   function matchRecord(winner, draw) {
-    var mode = G.mode, r = {
-      id: 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), date: Date.now(), mode: mode, fmt: G.cfg.fmt,
+    var mode = G.mode, fmt = G.cfg.fmt || '';
+    var matchDur = Math.round(G.matchT || 0);
+    if (fmt[0] === 't' && !G.golden) {
+      var cfgDur = +fmt.slice(1) || 0;
+      if (cfgDur > 0 && matchDur >= cfgDur - 1) matchDur = cfgDur;
+    }
+    var r = {
+      id: 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), date: Date.now(), mode: mode, fmt: fmt,
       maps: (G.playedMaps || []).slice(), score: G.score.slice(), names: [0, 1, 2, 3].map(nameOf), bots: G.bots.map(Boolean),
-      winner: draw ? -1 : winner, draw: !!draw, dur: Math.round(G.matchT || 0), goals: G.goalsLog || [], hl: null
+      winner: draw ? -1 : winner, draw: !!draw, dur: matchDur, goals: G.goalsLog || [], hl: null
     };
+    if (G.golden) r.golden = true;
     // what everybody wore (the history shows the match in its own colours)
     if (G.looks) { r.side = G.looks.side.map(function (c) { return { main: c.main, dark: c.dark }; }); r.cols = G.looks.p.map(function (x) { return { main: x.col.main, dark: x.col.dark }; }); }
     if (mode === 'team4' && G.looks && G.looks.teamNames) r.teamNames = G.looks.teamNames.slice();
@@ -12607,7 +12618,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.9.3';
+  var GAME_VERSION = '4.9.4';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)
@@ -13561,7 +13572,7 @@
   function openAdminDialog() {
     if (!adminUnlocked) {
       var body = el('div');
-      body.appendChild(el('p', 'hint', 'Nhập mật khẩu quản trị để bật chế độ Admin (đánh giá cứu thua / suýt vào trong video cả trận & gửi lên GitHub).'));
+      body.appendChild(el('p', 'hint', 'Nhập mật khẩu quản trị để bật chế độ Admin (đánh giá cứu thua / chặn bóng / suýt vào trong video cả trận & gửi lên GitHub).'));
       var inp = document.createElement('input'); inp.type = 'password'; inp.className = 'name'; inp.placeholder = 'Mật khẩu Admin…'; inp.autocomplete = 'off';
       body.appendChild(inp);
       var err = el('div', 'cuErr'); body.appendChild(err);
@@ -13577,7 +13588,7 @@
       return;
     }
     var b2 = el('div');
-    b2.appendChild(el('p', '', '🟢 Chế độ Admin đang bật. Mở video cả trận (sau trận hoặc trong Lịch sử) để đánh dấu chỗ máy xét sai cứu thua / suýt vào.'));
+    b2.appendChild(el('p', '', '🟢 Chế độ Admin đang bật. Mở video cả trận (sau trận hoặc trong Lịch sử) để đánh dấu chỗ máy xét sai cứu thua / chặn bóng / suýt vào.'));
     var box = el('div', 'admBox');
     var lbl = el('label', 'admLbl', '🔑 GitHub Token (tuỳ chọn – lưu riêng trên máy này, không đồng bộ):');
     var tk = document.createElement('input'); tk.type = 'password'; tk.className = 'name'; tk.value = getGhToken(); tk.placeholder = 'github_pat_... (quyền Contents: Read & Write)';
@@ -13678,6 +13689,24 @@
   var FV_SPEEDS = [1, 0.5, 0.2, 0.1];
   // Tighter auto slow-motion windows than highlights (highlight: save [-1.0,+0.6], miss [-1.2,+0.6])
   var FV_SLOW_WIN = { save: [0.5, 0.25], block: [0.45, 0.25], miss: [0.55, 0.25] };
+  var FV_EV_WIN = 0.16; // (v4.9.4) only match nearby event within +-0.16s so edit buttons don't crowd adjacent events
+  function fvDisplayDur(full) {
+    var m = (full && full.match) || {}, fDur = (full && full.dur) || 0;
+    var fmt = m.fmt || '';
+    var rec = m.id ? HL.byId(m.id) : null;
+    var recDur = typeof m.dur === 'number' && m.dur > 0 ? m.dur : (rec && rec.dur > 0 ? rec.dur : 0);
+    if (fmt[0] === 't') {
+      var cfgDur = +fmt.slice(1) || 0;
+      var isGolden = m.golden !== undefined
+        ? !!m.golden
+        : !!(rec && (rec.golden || (rec.goals && rec.goals.some(function (g) { return g.t > cfgDur + 0.5; })) || rec.dur > cfgDur + 1));
+      if (!isGolden && cfgDur > 0 && fDur >= cfgDur - 1) return cfgDur;
+      if (isGolden && recDur > 0) return Math.max(cfgDur, Math.min(fDur || recDur, recDur));
+    }
+    if (recDur > 0 && fDur >= recDur - 1) return recDur;
+    return fDur;
+  }
+  function fvShownT(fv) { return fv ? Math.min(fv.displayDur, fv.t) : 0; }
   function fvInSlow(events, roundNo, localT) {
     if (!events) return false;
     for (var i = 0; i < events.length; i++) {
@@ -13733,6 +13762,7 @@
     if (verdict) {
       return {
         save_ok: '✅ Cứu thua đúng', not_save: '❌ Không phải cứu thua', missed_save: '➕ Cứu thua bị sót',
+        block_ok: '✅ Chặn bóng đúng', not_block: '❌ Không phải chặn bóng', missed_block: '➕ Chặn bóng bị sót',
         miss_ok: '✅ Suýt vào đúng', not_miss: '❌ Không phải suýt vào', missed_miss: '➕ Suýt vào bị sót'
       }[verdict] || verdict;
     }
@@ -13740,10 +13770,10 @@
   }
   function playFullMatch(full, from) {
     if (!full || !full.rounds || !full.rounds.length) { toast('Không có video cả trận'); return; }
-    var dur = full.dur || 0;
+    var dur = full.dur || 0, displayDur = fvDisplayDur(full);
     G.fv = {
       full: full, from: from, back: { world: G.world, looks: G.looks }, quiet: Snd.quiet,
-      t: 0, dur: dur, paused: false, spdIdx: 0, curSpd: FV_SPEEDS[0], inSlow: false, rIdx: -1, w: null, f: new Float32Array(FS),
+      t: 0, dur: dur, displayDur: displayDur, paused: false, spdIdx: 0, curSpd: FV_SPEEDS[0], inSlow: false, rIdx: -1, w: null, f: new Float32Array(FS),
       si: 0, evFired: {}, labels: {}, notes: {}, added: [], curEv: null
     };
     G.looks = (full.match && full.match.looks) || G.looks;
@@ -13784,11 +13814,11 @@
     var fv = G.fv, box = $('fvPins');
     if (!fv || !box) return;
     box.innerHTML = '';
+    if (!isAdmin()) return;
     var dur = Math.max(0.1, fv.dur);
     var allEv = fv.full.events.concat(fv.added);
     allEv.forEach(function (ev) {
       var lbl = fv.labels[ev.id];
-      if (!isAdmin() && ev.kind === 'miss_cand' && !lbl) return;
       var pin = document.createElement('i');
       pin.style.left = Math.max(0, Math.min(100, (ev.vTime / dur) * 100)) + '%';
       pin.style.background = lbl ? '#c77dff' : (ev.kind === 'goal' ? '#4ade80' : (ev.kind === 'save' ? '#38bdf8' : (ev.kind === 'miss' ? '#fb923c' : (ev.kind === 'block' ? '#fde047' : '#94a3b8'))));
@@ -13798,7 +13828,7 @@
   function fvNearestEv() {
     var fv = G.fv;
     if (!fv) return null;
-    var best = null, bestD = 1.2;
+    var best = null, bestD = FV_EV_WIN;
     var all = fv.full.events.concat(fv.added);
     for (var i = 0; i < all.length; i++) {
       var ev = all[i];
@@ -13811,24 +13841,29 @@
   function fvSyncUI() {
     var fv = G.fv;
     if (!fv) return;
+    var shownT = fvShownT(fv);
     $('fvPlay').textContent = fv.paused ? '▶' : '⏸';
     $('fvSpd').textContent = fmtSpd(FV_SPEEDS[fv.spdIdx]);
-    $('fvTime').textContent = fmtDur(fv.t) + ' / ' + fmtDur(fv.dur);
+    $('fvTime').textContent = fmtDur(shownT) + ' / ' + fmtDur(fv.displayDur);
     $('fvSeek').value = fv.dur > 0 ? Math.round((fv.t / fv.dur) * 1000) : 0;
+    $('fvPrev').classList.toggle('hidden', !isAdmin());
+    $('fvNext').classList.toggle('hidden', !isAdmin());
     if (isAdmin()) {
       var ev = fvNearestEv();
       fv.curEv = ev;
-      var info = $('fvEvInfo'), sBtn = $('fvSaveBtn'), mBtn = $('fvMissBtn');
+      var info = $('fvEvInfo'), sBtn = $('fvSaveBtn'), bBtn = $('fvBlockBtn'), mBtn = $('fvMissBtn');
       if (ev) {
         var lbl = fv.labels[ev.id];
         info.textContent = lbl
           ? fvLabelFor(ev.kind, lbl) + ' (' + fmtDur(ev.vTime) + ')'
-          : 'Admin: ' + fmtDur(fv.t) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
-        sBtn.textContent = lbl === 'not_save' ? '↩ Bỏ sai cứu thua' : (ev.kind === 'save' || ev.kind === 'block' ? '❌ Ko phải cứu thua' : '➕ Thêm cứu thua');
-        mBtn.textContent = lbl === 'not_miss' ? '↩ Bỏ sai suýt vào' : (ev.kind === 'miss' || ev.kind === 'miss_cand' ? '❌ Ko phải suýt vào' : '➕ Thêm suýt vào');
+          : 'Admin: ' + fmtDur(shownT) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
+        sBtn.textContent = lbl === 'not_save' ? '↩ Bỏ sai cứu thua' : (ev.kind === 'save' ? '❌ Ko phải cứu thua' : (ev.kind === 'missed_save' ? '↩ Bỏ cứu thua thêm' : '➕ Cứu thua bị sót'));
+        bBtn.textContent = lbl === 'not_block' ? '↩ Bỏ sai chặn bóng' : (ev.kind === 'block' ? '❌ Ko phải chặn bóng' : (ev.kind === 'missed_block' ? '↩ Bỏ chặn bóng thêm' : '➕ Chặn bóng bị sót'));
+        mBtn.textContent = lbl === 'not_miss' ? '↩ Bỏ sai suýt vào' : ((ev.kind === 'miss' || ev.kind === 'miss_cand') ? '❌ Ko phải suýt vào' : (ev.kind === 'missed_miss' ? '↩ Bỏ suýt vào thêm' : '➕ Suýt vào bị sót'));
       } else {
-        info.textContent = 'Admin: ' + fmtDur(fv.t) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
+        info.textContent = 'Admin: ' + fmtDur(shownT) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
         sBtn.textContent = '➕ Cứu thua bị sót';
+        bBtn.textContent = '➕ Chặn bóng bị sót';
         mBtn.textContent = '➕ Suýt vào bị sót';
       }
     }
@@ -13849,8 +13884,8 @@
   }
   function fvSeekRel(dt) { if (G.fv) fvSeekTo(G.fv.t + dt); }
   function fvJumpEv(dir) {
-    var fv = G.fv; if (!fv) return;
-    var list = fv.full.events.concat(fv.added).filter(function (e) { return isAdmin() || e.kind !== 'miss_cand'; }).sort(function (a, b) { return a.vTime - b.vTime; });
+    var fv = G.fv; if (!fv || !isAdmin()) return;
+    var list = fv.full.events.concat(fv.added).sort(function (a, b) { return a.vTime - b.vTime; });
     if (!list.length) return;
     var target = null;
     if (dir > 0) { for (var i = 0; i < list.length; i++) if (list[i].vTime > fv.t + 0.35) { target = list[i]; break; } }
@@ -13860,18 +13895,19 @@
   function fvToggleLabel(kind) {
     var fv = G.fv; if (!fv || !isAdmin()) return;
     var ev = fvNearestEv();
-    if (ev && ((kind === 'save' && (ev.kind === 'save' || ev.kind === 'block')) || (kind === 'miss' && (ev.kind === 'miss' || ev.kind === 'miss_cand')))) {
-      var bad = kind === 'save' ? 'not_save' : 'not_miss';
-      var ok = kind === 'save' ? 'save_ok' : 'miss_ok';
+    var matchOrig = ev && ((kind === 'save' && ev.kind === 'save') || (kind === 'block' && ev.kind === 'block') || (kind === 'miss' && (ev.kind === 'miss' || ev.kind === 'miss_cand')));
+    var matchAdded = ev && ((kind === 'save' && ev.kind === 'missed_save') || (kind === 'block' && ev.kind === 'missed_block') || (kind === 'miss' && ev.kind === 'missed_miss'));
+    if (matchOrig) {
+      var bad = 'not_' + kind, ok = kind + '_ok';
       if (fv.labels[ev.id] === bad) fv.labels[ev.id] = ok;
       else if (fv.labels[ev.id] === ok) delete fv.labels[ev.id];
       else fv.labels[ev.id] = bad;
-    } else if (ev && ((kind === 'save' && ev.kind === 'missed_save') || (kind === 'miss' && ev.kind === 'missed_miss'))) {
+    } else if (matchAdded) {
       delete fv.labels[ev.id];
       fv.added = fv.added.filter(function (a) { return a.id !== ev.id; });
     } else {
       var r = fvRoundAt(fv.full, fv.t), id = 'adm_' + Date.now() + '_' + fv.added.length;
-      var newEv = { id: id, kind: kind === 'save' ? 'missed_save' : 'missed_miss', round: r.round, map: r.map, t: Math.round((fv.t - r.offset) * 1000) / 1000, matchT: fv.t, vTime: fv.t, by: -1, team: -1 };
+      var newEv = { id: id, kind: 'missed_' + kind, round: r.round, map: r.map, t: Math.round((fv.t - r.offset) * 1000) / 1000, matchT: fv.t, vTime: fv.t, by: -1, team: -1 };
       fv.added.push(newEv);
       fv.labels[id] = newEv.kind;
     }
@@ -13998,7 +14034,7 @@
     if (fl && fl.t < 1.7) {
       barText(c, fl.txt, cx, HL_ROW * u, 4.5 * u * (0.7 + 0.3 * easeBack(Math.min(1, fl.t / 0.25))), onBlack(fl.col), 'center', room);
     } else {
-      var title = '🎬 CẢ TRẬN · ' + fmtDur(fv.t) + ' / ' + fmtDur(fv.dur) + ' · Ván ' + (r ? r.round : 1) + ' (' + sc.slice(0, is4(m.mode) ? 4 : 2).join('-') + ')';
+      var title = '🎬 CẢ TRẬN · ' + fmtDur(fvShownT(fv)) + ' / ' + fmtDur(fv.displayDur) + ' · Ván ' + (r ? r.round : 1) + ' (' + sc.slice(0, is4(m.mode) ? 4 : 2).join('-') + ')';
       barText(c, title, cx, HL_ROW * u, 3.6 * u, '#ffffff', 'center', room);
     }
   }
@@ -14023,6 +14059,7 @@
   });
   $('fvSeek').addEventListener('input', function () { if (G.fv) fvSeekTo((+$('fvSeek').value / 1000) * G.fv.dur); });
   $('fvSaveBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('save'); });
+  $('fvBlockBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('block'); });
   $('fvMissBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('miss'); });
   $('fvNoteBtn').addEventListener('click', function () { Snd.click(); fvEditNote(); });
   $('fvDoneBtn').addEventListener('click', function () { Snd.click(); fvSubmitAdmin(); });

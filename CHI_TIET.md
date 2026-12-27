@@ -1,4 +1,4 @@
-# Ballgames Physics – chi tiết luật và kỹ thuật (v4.9.3)
+# Ballgames Physics – chi tiết luật và kỹ thuật (v4.9.4)
 
 Bản ngắn gọn: [README](README.md). Ở đây là mọi luật chính xác và ghi chú kỹ thuật, cho ai sửa game.
 
@@ -144,6 +144,8 @@ Menu → **🛠️ TỰ TẠO MÔN**: danh sách môn tự tạo (mỗi môn m�
 Dữ liệu (xu, đồ, thống kê, cài đặt, lịch sử) lưu trong máy (localStorage; highlight trong IndexedDB trên web, trong bộ nhớ app trên Android); cập nhật từ bản cũ vẫn giữ cài đặt.
 
 ## Cấu trúc
+- **v4.9.4 (Video cả trận & Admin):** Khi không ở chế độ Admin, ẩn toàn bộ vạch màu sự kiện (`#fvPins`) và 2 nút nhảy sự kiện (`⏮` / `⏭`) dưới thanh video cả trận. Thời gian hiển thị của video cả trận (áp dụng cho cả Admin và người thường) luôn bám theo thời gian kết thúc trận thực tế: trận tính giờ không đá bàn vàng hiển thị đúng thời gian đã chọn (ví dụ `3:00 / 3:00`, không nhảy sang `3:04`); chỉ khi hoà và đồng ý bàn vàng mới vượt mốc giờ đó. Ở chế độ Admin, thu hẹp khoảng nhận diện sự kiện của nút sửa nhãn xuống `±0,16` giây (`FV_EV_WIN = 0.16`) để không lấn sang các tình huống kế cận, đồng thời tách riêng nút **🛑 Chặn bóng** (`#fvBlockBtn`: `❌ Ko phải chặn bóng` / `➕ Chặn bóng bị sót` / `↩ Bỏ sai chặn bóng`) khỏi nút cứu thua.
+
 - `www/engine.js` – engine vật lý (thân cứng + va chạm), 8 môn (`MAPS`), môn tự tạo (`normMap`, `registerMap`, đồ vật trên sân `placeObjs`), biến thể (`MODS`), vật phẩm (`ITEMS`), bot AI (`LEVELS`, `Bot`).
 - `www/game.js` – luồng game, điều khiển, HUD, menu, phát lại, hướng dẫn, phát hiện cứu thua, highlight, lịch sử, thống kê trận, bình chọn khi hết giờ hoà, xuất video.
 - `www/highlights.js` – nén khung hình highlight (30 hình/giây, số nguyên 16 bit, delta + gzip), lưu trữ (IndexedDB / file trong app) và lịch sử trận.
