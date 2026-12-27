@@ -187,14 +187,14 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
               if (on) st.on[f.by]++; else if (off) st.off[f.by]++;
               if ((on || off) && f.post && g !== D) st.wood[f.by]++;
               ev.push((on ? 'on' : off ? 'off' : 'fl') + '@' + f.last.toFixed(3) + '#' + f.by + 'r' + r);
-              if (g !== D && deep && !f.danger && f.sp >= CLEAR_SPEED && f.far >= CLEAR_DIST) { st.clear[f.by]++; ev.push('clear@' + f.last.toFixed(3) + '#' + f.by + 'r' + r); }
+              if (g !== D && deep && !f.danger && f.sp >= CLEAR_SPEED && f.far >= CLEAR_DIST && f.maxX > W / 2) { st.clear[f.by]++; ev.push('clear@' + f.last.toFixed(3) + '#' + f.by + 'r' + r); }
             };
             for (let k = 0; k <= endK; k++) {
               const bs = steps[k].balls[bi], t = steps[k].t, lt = Math.max(bs.t0, bs.t1);
               if (f && lt > f.last + 1e-9) {
                 if (bs.lp === f.by && touchOf(bs, 1 - f.team) <= f.last + 1e-9 && lt - f.last < SHOT_GAP) f.last = lt; else { end(-1); f = null; }
               }
-              if (!f && bs.lt >= 0 && bs.lp >= 0 && lt >= 0 && t - lt <= 0.03) f = { team: bs.lt, by: bs.lp, last: lt, x0: bs.x, danger: (k > 0 ? fut[k - 1][bi] : -1) === 1 - bs.lt, sp: 0, on: false, gap: Infinity, post: false, far: 0 };
+              if (!f && bs.lt >= 0 && bs.lp >= 0 && lt >= 0 && t - lt <= 0.03) f = { team: bs.lt, by: bs.lp, last: lt, x0: bs.x, danger: (k > 0 ? fut[k - 1][bi] : -1) === 1 - bs.lt, sp: 0, on: false, gap: Infinity, post: false, far: 0, maxX: bs.lt === 0 ? bs.x : W - bs.x };
               if (f) {
                 const D = f.team, age = t - f.last, sp = Math.hypot(bs.vx, bs.vy);
                 if (age <= 0.15) f.sp = Math.max(f.sp, sp);
@@ -202,6 +202,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
                 if (frame(k, bs, D)) f.post = true;
                 if (age >= MISS_FROM && (type === 'hoop' || (D === 1 ? -bs.vx : bs.vx) > 100)) f.gap = Math.min(f.gap, scoreGap(bs, D));
                 f.far = Math.max(f.far, D === 0 ? bs.x - f.x0 : f.x0 - bs.x);
+                f.maxX = Math.max(f.maxX, D === 0 ? bs.x : W - bs.x);
                 if (age > SHOT_LOOK || (bs.touchGround && sp < 20)) { end(-1); f = null; }
               }
             }

@@ -20,9 +20,8 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
   await page.goto(fileUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(300);
 
-  // 1. Version matches android/version.env (4.9.4)
+  // 1. Version matches android/version.env
   var vn = (fs.readFileSync(path.resolve(__dirname, '../android/version.env'), 'utf8').match(/VERSION_NAME=(\S+)/) || [])[1];
-  assert.strictEqual(vn, '4.9.4', 'version.env should be 4.9.4');
   assert.strictEqual(await page.textContent('#menuVer'), 'v' + vn, 'menuVer matches android/version.env');
   assert.strictEqual(await page.evaluate(function () { return window.__api.version; }), vn);
   console.log('ok   version is v' + vn);
@@ -89,7 +88,17 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
   var nonAdm = await page.evaluate(function () {
     var fv = __game.fv;
     fv.paused = true;
-    fv.t = 184.0;
+    fv.t = 92.1; // exactly 50% of 184.2s
+    document.getElementById('fvSeek').value = '500';
+    document.getElementById('fvSeek').dispatchEvent(new Event('input'));
+    var midTxt = document.getElementById('fvTime').textContent;
+
+    fv.t = 180.0; // still before end of 184.2s video -> should NOT be stuck at 3:00 yet
+    document.getElementById('fvSeek').value = String(Math.round((180.0 / 184.2) * 1000));
+    document.getElementById('fvSeek').dispatchEvent(new Event('input'));
+    var nearEndTxt = document.getElementById('fvTime').textContent;
+
+    fv.t = 184.2;
     document.getElementById('fvSeek').value = '1000';
     document.getElementById('fvSeek').dispatchEvent(new Event('input'));
     return {
@@ -97,6 +106,8 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
       prevHidden: document.getElementById('fvPrev').classList.contains('hidden'),
       nextHidden: document.getElementById('fvNext').classList.contains('hidden'),
       adminHidden: document.getElementById('fvAdmin').classList.contains('hidden'),
+      midTxt: midTxt,
+      nearEndTxt: nearEndTxt,
       timeTxt: document.getElementById('fvTime').textContent
     };
   });
@@ -104,8 +115,10 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
   assert.strictEqual(nonAdm.prevHidden, true, 'non-admin must have #fvPrev hidden');
   assert.strictEqual(nonAdm.nextHidden, true, 'non-admin must have #fvNext hidden');
   assert.strictEqual(nonAdm.adminHidden, true, 'non-admin must have #fvAdmin hidden');
+  assert.strictEqual(nonAdm.midTxt, '1:30 / 3:00', 'at 50% of video, scaled time shows 1:30 / 3:00');
+  assert.ok(nonAdm.nearEndTxt !== '3:00 / 3:00', 'near end (180s/184.2s), time has not prematurely hit 3:00: ' + nonAdm.nearEndTxt);
   assert.strictEqual(nonAdm.timeTxt, '3:00 / 3:00', 'timed match without golden goal displays 3:00 / 3:00, not 3:04');
-  console.log('ok   non-admin hides pins & prev/next, shows 3:00 / 3:00 (not 3:04)');
+  console.log('ok   non-admin hides pins & prev/next, scales 0:00 -> 1:30 -> ' + nonAdm.nearEndTxt + ' -> 3:00 / 3:00');
   await page.click('#hlClose');
   await page.waitForTimeout(100);
 
