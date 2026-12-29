@@ -35,7 +35,8 @@
   // 10: v4.7.1 (strict no mid-air jump, instant ground jump, no back-sticking on downward jump)
   // 11: v4.9 (strict grounded check, no goal-roof/barrier jump, anti-tunneling player separation)
   // 12: v4.9.5+ (zero phantom ball reach, tightened leg hitbox, player capsule anti-tunneling)
-  var VERSION = 12;
+  // 13: v4.9.6+ (full-body scaled capsule collision solver, adaptive sub-stepping, zero clearance stats)
+  var VERSION = 13;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased

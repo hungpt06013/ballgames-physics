@@ -26,35 +26,30 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
   assert.strictEqual(await page.textContent('#menuVer'), 'v' + vn, 'menuVer matches android/version.env');
   console.log('ok   version is v' + vn);
 
-  // 2. Rating rebalance check: Dihfish vs Bot Khó P4 from user screenshot
+  // 2. Rating rebalance check: Dihfish vs Bot Khó P4 from user screenshot (no clearances)
   var rtRes = await page.evaluate(function () {
     var d = __api.rate(
-      { goals: 2, saves: 2, blocks: 8, clears: 0, shots: 2, touches: 36, own: 2 }, 1, 1,
+      { goals: 2, saves: 2, blocks: 8, shots: 2, touches: 36, own: 2 }, 1, 1,
       { mins: 3, total: 13, against: 6, n: 4, on: 24, oppOn: 48, pOn: 2, pOppOn: 24, terr: 0.53, oppG: 1.5 }
     );
     var p2 = __api.rate(
-      { goals: 3, saves: 1, blocks: 9, clears: 1, shots: 22, touches: 48, own: 1 }, 1, 1,
+      { goals: 3, saves: 1, blocks: 9, shots: 22, touches: 48, own: 1 }, 1, 1,
       { mins: 3, total: 13, against: 6, n: 4, on: 24, oppOn: 48, pOn: 22, pOppOn: 24, terr: 0.53, oppG: 1.5 }
     );
     var p3 = __api.rate(
-      { goals: 0, saves: 3, blocks: 10, clears: 4, shots: 27, touches: 58, own: 1 }, -1, -1,
+      { goals: 0, saves: 3, blocks: 10, shots: 27, touches: 58, own: 1 }, -1, -1,
       { mins: 3, total: 13, against: 7, n: 4, on: 48, oppOn: 24, pOn: 27, pOppOn: 12, terr: 0.47, oppG: 2.5 }
     );
     var p4 = __api.rate(
-      { goals: 3, saves: 4, blocks: 9, clears: 4, shots: 21, touches: 52, own: 1 }, -1, -1,
+      { goals: 3, saves: 4, blocks: 9, shots: 21, touches: 52, own: 1 }, -1, -1,
       { mins: 3, total: 13, against: 7, n: 4, on: 48, oppOn: 24, pOn: 21, pOppOn: 12, terr: 0.47, oppG: 2.5 }
     );
-    var p4NoClr = __api.rate(
-      { goals: 3, saves: 4, blocks: 9, clears: 0, shots: 21, touches: 52, own: 1 }, -1, -1,
-      { mins: 3, total: 13, against: 7, n: 4, on: 48, oppOn: 24, pOn: 21, pOppOn: 12, terr: 0.47, oppG: 2.5 }
-    );
-    return { d: d, p2: p2, p3: p3, p4: p4, p4NoClr: p4NoClr };
+    return { d: d, p2: p2, p3: p3, p4: p4 };
   });
   assert.ok(rtRes.p4 > rtRes.d + 0.5, 'P4 should clearly outrate Dihfish: ' + JSON.stringify(rtRes));
-  assert.ok(rtRes.p4NoClr > rtRes.d + 0.5, 'P4 should outrate Dihfish even without clearances: ' + JSON.stringify(rtRes));
   console.log('ok   rebalanced ratings: Dihfish ' + rtRes.d + ', P2 ' + rtRes.p2 + ', P3 ' + rtRes.p3 + ', P4 ' + rtRes.p4);
 
-  // 3. Play a real 1-point match & verify per-player 🧹 Phá bóng column exists in #resultStats
+  // 3. Play a real 1-point match & verify 🧹 Phá bóng is completely removed from #resultStats & fullvid UI
   await page.evaluate(function () {
     __api.startMatch({ mode: 'bot', level: 'hard', fmt: 'p1', maps: ['soccer'], mods: false, items: false, weather: false });
     for (var i = 0; i < 60 * 120 && __game.state !== 'over'; i++) {
@@ -66,64 +61,27 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
   });
   await page.waitForTimeout(150);
 
-  var hasClearCol = await page.evaluate(function () {
+  var uiCheck = await page.evaluate(function () {
     var hs = Array.prototype.slice.call(document.querySelectorAll('#resultStats .pstats .ph'));
-    return hs.some(function (h) { return h.title === 'Phá bóng' && h.textContent === '🧹'; });
-  });
-  assert.strictEqual(hasClearCol, true, 'statsTable must include per-player 🧹 Phá bóng column');
-  console.log('ok   statsTable shows per-player 🧹 Phá bóng column');
-
-  // 4. Full-match video: clearance flash ('🧹 PHÁ BÓNG!') visible for normal users & proportional time
-  await page.evaluate(function () {
-    var HL = window.BGHL, FS = HL.FS;
-    var dur = 6.0, nFrames = Math.round(dur * 30);
-    var frames = new Int16Array(nFrames * FS);
-    for (var f = 0; f < nFrames; f++) {
-      var o = f * FS;
-      frames[o] = Math.round(f / 30 * 1000);
-      frames[o + 1] = 400 * 2; frames[o + 2] = 680 * 2;
-      frames[o + 9] = 500 * 2; frames[o + 10] = 680 * 2;
-      frames[o + 17] = 1200 * 2; frames[o + 18] = 680 * 2;
-      frames[o + 25] = 1100 * 2; frames[o + 26] = 680 * 2;
-      frames[o + 33] = 800 * 2; frames[o + 34] = 500 * 2;
-    }
-    __game.lastFull = {
-      match: { id: 'c1', date: Date.now(), mode: 'bot', maps: ['soccer'], score: [1, 0], fmt: 'p1', names: ['P1', 'Bot'], looks: __game.looks },
-      dur: dur,
-      rounds: [{ round: 1, map: 'soccer', mods: {}, sc0: [0, 0], offset: 0, dur: dur, count: nFrames, t0: 0, sounds: [], frames: frames }],
-      events: [{ id: 10, kind: 'clear', round: 1, map: 'soccer', t: 2.0, vTime: 2.0, bi: 0, by: 0, team: 0 }]
-    };
-  });
-  await page.click('#overTools [data-act="fullWatch"]');
-  await page.waitForTimeout(120);
-
-  var clrCheck = await page.evaluate(function () {
-    __game.fade = 0; __game.fadeDir = 0;
-    var fv = __game.fv;
-    fv.t = 1.96; fv.curSpd = 1; fv.evFired = {}; __game.flash = null; __game.parts.length = 0;
-    __api.step(1 / 60, 10);
+    var trows = Array.prototype.slice.call(document.querySelectorAll('#resultStats .trow')).map(function (e) { return e.textContent; });
     return {
-      flash: __game.flash ? __game.flash.txt : '',
-      parts: __game.parts.length,
-      hasClearBtn: !!document.getElementById('fvClearBtn'),
-      clearBtnText: document.getElementById('fvClearBtn').textContent
+      hasClearCol: hs.some(function (h) { return h.title === 'Phá bóng' || h.textContent === '🧹'; }),
+      hasClearRow: trows.some(function (t) { return t.indexOf('Phá bóng') >= 0; }),
+      hasClearBtn: !!document.getElementById('fvClearBtn')
     };
   });
-  assert.strictEqual(clrCheck.flash, '🧹 PHÁ BÓNG!', 'clearance flash fires in fullvid');
-  assert.ok(clrCheck.parts > 5, 'clearance spawns particle effect');
-  assert.strictEqual(clrCheck.hasClearBtn, true, '#fvClearBtn exists');
-  assert.ok(clrCheck.clearBtnText.indexOf('Phá bóng') >= 0, '#fvClearBtn label');
-  console.log('ok   fullvid shows 🧹 PHÁ BÓNG! flash and #fvClearBtn exists for admin');
+  assert.strictEqual(uiCheck.hasClearCol, false, 'statsTable must NOT include 🧹 Phá bóng column');
+  assert.strictEqual(uiCheck.hasClearRow, false, 'teamPanel must NOT include Phá bóng row');
+  assert.strictEqual(uiCheck.hasClearBtn, false, '#fvClearBtn must NOT exist');
+  console.log('ok   statsTable, teamPanel, and #fvClearBtn have zero clearance remnants');
 
-  // 5. Verify source rules: clearance requires crossing halfway (maxX > W / 2) and admin clear label handlers exist
+  // 4. Verify source removed all clearance tracking & admin clear labels, while keeping fvShownT
   var gameSrc = fs.readFileSync(path.resolve(__dirname, '../www/game.js'), 'utf8');
-  assert.ok(gameSrc.indexOf('f.maxX > W / 2') >= 0, 'clearance checks ball crossed into opponent half');
-  assert.ok(gameSrc.indexOf("statAdd(f.by, 'clears')") >= 0, 'clearance increments per-player stat');
-  assert.ok(gameSrc.indexOf("fullRecEvent('clear'") >= 0, 'clearance emits fullRecEvent');
-  assert.ok(gameSrc.indexOf("not_clear: '❌ Không phải phá bóng'") >= 0, 'admin clear labels exist');
-  assert.ok(gameSrc.indexOf("missed_clear: '➕ Phá bóng bị sót'") >= 0, 'admin missed_clear label exists');
+  assert.ok(gameSrc.indexOf("statAdd(f.by, 'clears')") < 0, 'clearance statAdd removed');
+  assert.ok(gameSrc.indexOf("fullRecEvent('clear'") < 0, 'clearance fullRecEvent removed');
+  assert.ok(gameSrc.indexOf("not_clear:") < 0 && gameSrc.indexOf("missed_clear:") < 0, 'admin clear labels removed');
   assert.ok(gameSrc.indexOf('fv.t / fv.dur) * fv.displayDur') >= 0, 'fvShownT scales proportionally');
-  console.log('ok   clearance halfway rule, per-player stat, fullRecEvent, and admin clear button verified');
+  console.log('ok   all clearance stats/events/admin hooks removed and fvShownT verified');
 
   assert.strictEqual(errs.length, 0, 'no page errors: ' + errs.join('; '));
   await browser.close();

@@ -45,6 +45,8 @@
   var ARM_VMAX = 1450;
   // two players touching for longer than STICK_T s are eased apart, sideways, at up to STICK_V px/s
   var STICK_T = 0.3, STICK_V = 200, STICK_GAP = 3, PAIR = [[0, 0, 1, 2], [0, 0, 3, 4], [0, 0, 0, 5]];
+  // 1-factorization pair schedule preserves exact mirror symmetry (0<->2, 1<->3) when teammates and opponents interact at once
+  var PAIRD = [[0, 1, 0], [2, 3, 5], [1, 3, 4], [0, 2, 1], [0, 3, 2], [1, 2, 3]];
   // two players overlapping: up to PP_SLOP px is left alone (bodies resting against each other don't shake); deeper
   // overlaps are worked out mostly through speed (moving apart at up to PP_SEP_V px/s, as smoothly as any other motion)
   // and only a little by moving the bodies (at most PP_STEP px per pass), so nobody jumps from one frame to the next
@@ -493,7 +495,7 @@
       x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, leg: LEG_REST, legW: 0, ls: 1, arm: false,
       phase: 0, prev: false, press: false, gT: 1, cT: 1, jumpCd: 0, jumpT: 0, jumpKeep: 0, popT: 0, downT: 0, riseT: 0, upHop: false, air: false, slide: 0,
       idleT: 0, crouch: 0, leanOnce: null, tireT: null,
-      holdT: 0, blk: 0,
+      holdT: 0, blk: 0, cblk: 0,
       sc: 1, baseSc: 1, invM: 0, invI: 0, rad: new Float64Array(NS),
       sx: new Float64Array(NS), sy: new Float64Array(NS),
       ex: new Float64Array(NS), ey: new Float64Array(NS)
@@ -754,14 +756,14 @@
     // every press jumps once truly on the ground; early presses (or during upHop) wait up to JUMP_KEEP s for landing
     // (v4.9: never jump in mid-air while merely near the ground, including bots)
     if (edge) p.jumpKeep = JUMP_KEEP; else if (p.jumpKeep > 0 && !(p.upHop && !grounded)) p.jumpKeep -= dt;
-    if (grounded) p.upHop = false;
+    if (grounded && !(p.upHop && p.vy < -100)) p.upHop = false;
     if (p.jumpKeep > 0 && canJump && p.jumpCd <= 0 && p.jumpT <= 0) {
       p.jumpKeep = 0;
       if (P.jumpDelay > 0) p.jumpT = P.jumpDelay; else jump(w, p, P);
     }
     if (p.jumpT > 0) {
       p.jumpT -= dt;
-      if (p.jumpT <= 0 && !p.upHop) jump(w, p, P);
+      if (p.jumpT <= 0) jump(w, p, P);
     }
     p.prev = press; p.press = act;
     // a held leg tires after HOLD_TIRE s: it trembles and sinks, and is back down at HOLD_MAX s
@@ -856,6 +858,8 @@
     shiftPlayer(p, nx * pen * 0.7, ny * pen * 0.7);
     if (nx > 0.6) p.blk |= 1; else if (nx < -0.6) p.blk |= 2; // a wall / post on his left (1) or right (2),
     if (ny < -0.6) p.blk |= 4; // the ground (or a crossbar) under him (4)
+    if (nx > 0.35) p.cblk |= 1; else if (nx < -0.35) p.cblk |= 2;
+    if (ny < -0.35) p.cblk |= 4;
     if (ny < -0.6 && !vmin && !noJump) { p.cT = 0; if (j === 0 || (j === NS - 1 && !p.arm)) p.gT = 0; }
   }
 
@@ -935,7 +939,7 @@
   }
 
   // can p not be pushed along (nx, ny)? (a wall / post that way, or the ground under him when pushed down)
-  function blocked(p, nx, ny) { return (nx < -0.3 && (p.blk & 1)) || (nx > 0.3 && (p.blk & 2)) || (ny > 0.5 && (p.blk & 4)); }
+  function blocked(p, nx, ny) { return (nx < -0.3 && (p.cblk & 1)) || (nx > 0.3 && (p.cblk & 2)) || (ny > 0.5 && (p.cblk & 4)); }
   // A and B move apart along (nx, ny) by dv more (A one way, B the other; shA / shB: how it is shared). Team-mates are
   // only pushed sideways, and the one in front is never sent off faster: first whoever runs into the other is slowed
   // down, then the one behind steps back (the one in front moves only when the one behind can't, and only on the
@@ -947,20 +951,14 @@
     if (rest > 0) {
       var backA = nx * A.f > 0; // B is in front of A: A is the one behind
       var shBk = backA ? shA : shB, fr = backA ? B : A, shFr = backA ? shB : shA;
-      var toBk = shBk > 0 ? rest : 0, toFr = shBk > 0 ? 0 : (shFr > 0 && (fr.blk & 4) ? rest : 0);
+      var toBk = shBk > 0 ? rest : 0, toFr = shBk > 0 ? 0 : (shFr > 0 && ((fr.blk & 4) || blocked(backA ? A : B, -nx, 0)) ? rest : 0);
       if (backA) { a += toBk; b += toFr; } else { b += toBk; a += toFr; }
     }
     A.vx -= nx * a; B.vx += nx * b;
   }
-  // Two players bump into each other (every part of them, legs too). All the parts touching are taken together as one
-  // contact (one push for the pair, not one per touching part: those added up into jumps and shaking). Parts caught
-  // inside each other (a raised leg around the other's body, legs hooked) push both ways at once and cancel out: then
-  // they are pushed apart sideways. Team-mates never knock each other about: they are only pushed apart sideways,
-  // whichever way they touch (one lying or flying on top of the other slides off), so a team-mate jumping right behind
-  // can't launch the one in front, and nobody jumps off a team-mate. Two players who stay in touch (leaning on each
-  // other, piled up) are eased apart sideways after STICK_T s, always the same way, and when one of them is against
-  // a wall or a post the other one moves. `k`: the pair (w.stick[k] how long it has been touching, w.side[k] the way
-  // they are eased apart), `part`: the share of a step of this call.
+  // Two players bump into each other (every part of them, legs and arms too). All the parts touching are taken together
+  // as one contact (one push for the pair, not one per touching part). Continuous scaled capsules close every gap
+  // along legs, torso, and swinging limbs so players at any scale or speed never phase through each other.
   // zero-alloc closest points between segments (ax1,ay1)-(ax2,ay2) and (bx1,by1)-(bx2,by2)
   var tmpSS = [0, 0, 0, 0];
   function segSegClosest(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2, out) {
@@ -984,67 +982,132 @@
     out[0] = ax1 + d1x * s; out[1] = ay1 + d1y * s;
     out[2] = bx1 + d2x * t; out[3] = by1 + d2y * t;
   }
-  var CAP_PAIRS = [[0, 1, 0, 1, 8, 8], [0, 1, 1, 2, 8, 9], [1, 2, 0, 1, 9, 8], [1, 2, 1, 2, 9, 9], [0, 1, 2, 5, 8, 14], [1, 2, 2, 5, 9, 14], [2, 5, 0, 1, 14, 8], [2, 5, 1, 2, 14, 9]];
+  var SEG_LEG = [[0, 1, 9], [1, 2, 9], [2, 5, 14], [2, 6, 8], [6, 7, 8]];
+  var SEG_ARM = [[0, 1, 9], [1, 2, 9], [2, 5, 14], [4, 6, 9], [6, 7, 9]];
   function playerPlayer(w, k, A, B, part) {
     var dx = B.x - A.x, dy = B.y - A.y, lim = 115 * (A.sc + B.sc);
     if (dx * dx + dy * dy > lim * lim) { w.stick[k] = 0; w.side[k] = 0; return; }
     var mates = A.team === B.team, touch = false;
-    var rdx = dx, prevDx = (B.x - B.vx * DT) - (A.x - A.vx * DT), sdx = Math.abs(prevDx) > 1 ? prevDx : rdx;
-    var side = w.side[k] || (Math.abs(sdx) > 0.5 ? (sdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : (A.id < B.id ? 1 : -1))));
+    var sepRange = 8 * (A.sc + B.sc);
+    var symTie = mates ? ((A.team === 0 ? 1 : -1) * (A.role < B.role ? 1 : -1)) : (A.team === 0 ? 1 : -1);
+    var prevDx = (B.x - B.vx * DT) - (A.x - A.vx * DT);
+    var sdx = Math.abs(dx) > 0.5 ? dx : (Math.abs(prevDx) > 0.5 ? prevDx : 0);
+    var dirNow = sdx !== 0 ? (sdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : symTie));
+    var side = (Math.abs(dx) < sepRange && w.side[k]) ? w.side[k] : dirNow;
     var snx = 0, sny = 0, sum = 0, deepest = 0, pcx = 0, pcy = 0, ia = 0, jb = 0, onA = false, onB = false, i, j;
     for (i = 0; i < NS; i++) {
       for (j = 0; j < NS; j++) {
         var nx = B.sx[j] - A.sx[i], ny = B.sy[j] - A.sy[i], rr = A.rad[i] + B.rad[j];
         var d2 = nx * nx + ny * ny, rt = rr + STICK_GAP;
-        if (d2 >= rt * rt || d2 < 1e-9) continue;
+        if (d2 >= rt * rt) continue;
         touch = true; // (pressed against each other counts as touching, even with no overlap left)
         if (d2 >= rr * rr) continue;
-        var d = Math.sqrt(d2), pen = rr - d;
-        nx /= d; ny /= d;
+        var d, pen;
+        if (d2 < 1e-9) {
+          d = 0;
+          if (!mates && Math.abs(dy) > 2) { nx = 0; ny = dy > 0 ? 1 : -1; }
+          else { nx = side; ny = 0; }
+        } else {
+          d = Math.sqrt(d2); nx /= d; ny /= d;
+        }
+        pen = rr - d;
         snx += nx * pen; sny += ny * pen; sum += pen;
         pcx += (A.sx[i] + nx * A.rad[i]) * pen; pcy += (A.sy[i] + ny * A.rad[i]) * pen;
         if (pen > deepest) { deepest = pen; ia = i; jb = j; }
         if (ny > 0.6) onA = true; else if (ny < -0.6) onB = true;
       }
     }
-    // continuous body capsules close the shin/thigh gaps between BODY[0], BODY[1], BODY[2] so fast players can't phase through
-    for (i = 0; i < CAP_PAIRS.length; i++) {
-      var cp = CAP_PAIRS[i], a1 = cp[0], a2 = cp[1], b1 = cp[2], b2 = cp[3];
-      var cr = cp[4] * A.sc + cp[5] * B.sc;
-      segSegClosest(A.sx[a1], A.sy[a1], A.sx[a2], A.sy[a2], B.sx[b1], B.sy[b1], B.sx[b2], B.sy[b2], tmpSS);
-      var cnx0 = tmpSS[2] - tmpSS[0], cny0 = tmpSS[3] - tmpSS[1], cd2 = cnx0 * cnx0 + cny0 * cny0;
-      if (cd2 >= cr * cr || cd2 < 1e-9) continue;
-      touch = true;
-      var cd = Math.sqrt(cd2), cpen = cr - cd;
-      cnx0 /= cd; cny0 /= cd;
-      snx += cnx0 * cpen; sny += cny0 * cpen; sum += cpen;
-      pcx += (tmpSS[0] + cnx0 * cp[4] * A.sc) * cpen; pcy += (tmpSS[1] + cny0 * cp[4] * A.sc) * cpen;
-      if (cpen > deepest) { deepest = cpen; ia = a1; jb = b1; }
-      if (cny0 > 0.6) onA = true; else if (cny0 < -0.6) onB = true;
+    // continuous body & limb capsules scaled by each player's own size A.sc / B.sc (only checked when AABBs can meet)
+    var capLim = 95 * (A.sc + B.sc);
+    if (Math.abs(dx) < capLim && Math.abs(dy) < 105 * (A.sc + B.sc)) {
+      var segsA = A.arm ? SEG_ARM : SEG_LEG, segsB = B.arm ? SEG_ARM : SEG_LEG;
+      for (i = 0; i < 5; i++) {
+        var sa = segsA[i], a1 = sa[0], a2 = sa[1], ra = sa[2] * A.sc;
+        var ax1 = A.sx[a1], ay1 = A.sy[a1], ax2 = A.sx[a2], ay2 = A.sy[a2];
+        var abx0 = ax1 < ax2 ? ax1 : ax2, abx1 = ax1 > ax2 ? ax1 : ax2;
+        var aby0 = ay1 < ay2 ? ay1 : ay2, aby1 = ay1 > ay2 ? ay1 : ay2;
+        for (j = 0; j < 5; j++) {
+          var sb = segsB[j], b1 = sb[0], b2 = sb[1], rb = sb[2] * B.sc, cr = ra + rb;
+          var bx1 = B.sx[b1], by1 = B.sy[b1], bx2 = B.sx[b2], by2 = B.sy[b2];
+          if ((bx1 < bx2 ? bx2 : bx1) + cr < abx0 || (bx1 < bx2 ? bx1 : bx2) - cr > abx1) continue;
+          if ((by1 < by2 ? by2 : by1) + cr < aby0 || (by1 < by2 ? by1 : by2) - cr > aby1) continue;
+          segSegClosest(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2, tmpSS);
+          var cnx0 = tmpSS[2] - tmpSS[0], cny0 = tmpSS[3] - tmpSS[1], cd2 = cnx0 * cnx0 + cny0 * cny0;
+          if (cd2 >= cr * cr) continue;
+          touch = true;
+          var cd, cpen;
+          if (cd2 < 1e-9) {
+            cd = 0;
+            if (!mates && Math.abs(dy) > 2) { cnx0 = 0; cny0 = dy > 0 ? 1 : -1; }
+            else { cnx0 = side; cny0 = 0; }
+          } else {
+            cd = Math.sqrt(cd2); cnx0 /= cd; cny0 /= cd;
+          }
+          cpen = cr - cd;
+          snx += cnx0 * cpen; sny += cny0 * cpen; sum += cpen;
+          pcx += (tmpSS[0] + cnx0 * ra) * cpen; pcy += (tmpSS[1] + cny0 * ra) * cpen;
+          if (cpen > deepest) { deepest = cpen; ia = a1; jb = b1; }
+          if (cny0 > 0.6) onA = true; else if (cny0 < -0.6) onB = true;
+        }
+      }
     }
     if (sum > 0) {
+      if (!w.side[k] && Math.abs(snx) > 0.35 * sum) side = snx > 0 ? 1 : -1;
       // the way they are pushed apart (from A towards B)
       var cnx, cny;
       if (mates) { cnx = side; cny = 0; } else {
-        var hook = 1 - Math.sqrt(snx * snx + sny * sny) / sum; // 0: all the parts agree, 1: they cancel out
-        cnx = snx / sum + side * hook; cny = sny / sum;
-        var cl = Math.sqrt(cnx * cnx + cny * cny);
-        if (cl > 1e-6) { cnx /= cl; cny /= cl; } else { cnx = side; cny = 0; }
+        var snLen = Math.sqrt(snx * snx + sny * sny);
+        var hook = 1 - snLen / sum;
+        if (snLen < 1e-6) { cnx = side; cny = 0; }
+        else {
+          cnx = snx / sum + side * hook; cny = sny / sum;
+          var cl = Math.sqrt(cnx * cnx + cny * cny);
+          if (cl > 1e-6) { cnx /= cl; cny /= cl; } else { cnx = side; cny = 0; }
+        }
       }
-      // a wall / post behind one of them, or the ground under the one below: the other one gives way
+      // chain-propagate static wall/floor blocking so stacked players can't be pushed into walls/floor
+      var blkA = blocked(A, -cnx, -cny), blkB = blocked(B, cnx, cny);
       var shA = A.invM / (A.invM + B.invM), shB = 1 - shA;
-      if (blocked(B, cnx, cny)) { shA = 1; shB = 0; } else if (blocked(A, -cnx, -cny)) { shA = 0; shB = 1; }
+      if (blkB && !blkA) { shA = 1; shB = 0; }
+      else if (blkA && !blkB) { shA = 0; shB = 1; }
+      if (cnx > 0.5 && (A.cblk & 1)) B.cblk |= 1;
+      if (cnx < -0.5 && (B.cblk & 1)) A.cblk |= 1;
+      if (cnx < -0.5 && (A.cblk & 2)) B.cblk |= 2;
+      if (cnx > 0.5 && (B.cblk & 2)) A.cblk |= 2;
+      if (cny < -0.5 && (A.cblk & 4)) B.cblk |= 4;
+      if (cny > 0.5 && (B.cblk & 4)) A.cblk |= 4;
       var cx = pcx / sum, cy = pcy / sum, rax = cx - A.x, ray = cy - A.y, rbx = cx - B.x, rby = cy - B.y;
       if (mates) {
-        // team-mates don't run into each other: the sideways speed towards each other is taken out (only the one
-        // running into the other is held back: the other keeps his own speed, nobody is pushed on)
+        // team-mates don't knock each other about or launch the one in front: only the approaching speed is checked
         var into = (A.vx - B.vx) * side;
         if (into > 0) { if (A.vx * side > -B.vx * side) A.vx -= side * into; else B.vx += side * into; }
-        // one coming down onto a team-mate standing on the ground stops on him instead of sinking into him (and then
-        // slides off sideways); the one below is not touched, so nobody is lifted
+        // one coming down onto a team-mate stops on him instead of sinking into him (and slides off)
+        var up = sny > 0 ? A : B, lo = sny > 0 ? B : A;
         if (sny * sny > 0.36 * (snx * snx + sny * sny)) {
-          var up = sny > 0 ? A : B, lo = sny > 0 ? B : A;
-          if ((lo.blk & 4) && lo.vy > -50 && up.vy > lo.vy) up.vy = lo.vy;
+          if (lo.cblk & 4) up.cblk |= 4;
+          var effPM = part > 0 ? part : 0.25;
+          if ((lo.blk & 4) && lo.vy > -50) {
+            if (up.vy > lo.vy) up.vy = lo.vy;
+            if (deepest > PP_SLOP) shiftPlayer(up, 0, -Math.min(deepest - PP_SLOP, 4) * effPM);
+          } else if (up.vy > 120 && (up.vy - lo.vy) > 250 && deepest > 6 * Math.min(A.sc, B.sc)) {
+            var dvY = up.vy - lo.vy, imU = up.invM / (up.invM + lo.invM), imL = 1 - imU;
+            if (blocked(lo, 0, 1)) { up.vy = lo.vy; }
+            else if (blocked(up, 0, -1)) { lo.vy = up.vy; }
+            else { up.vy -= dvY * imU; lo.vy += dvY * imL; }
+            var py = Math.min((deepest - PP_SLOP) * 0.45, 5) * effPM;
+            if (blocked(lo, 0, 1)) shiftPlayer(up, 0, -py);
+            else if (blocked(up, 0, -1)) shiftPlayer(lo, 0, py);
+            else { shiftPlayer(up, 0, -py * imU); shiftPlayer(lo, 0, py * imL); }
+          }
+        }
+        // for positional/separation pushes: only the teammate behind backs off unless blocked (so jumping behind never launches front)
+        var backA = side * A.f > 0, bk = backA ? A : B, fr = backA ? B : A;
+        var blkBk = backA ? blkA : blkB, blkFr = backA ? blkB : blkA;
+        if (!blkBk) {
+          if (fr.vx * fr.f < -150 && Math.abs(bk.vx) < 150 && !blkFr) { shA = 0.5; shB = 0.5; }
+          else if (backA) { shA = 1; shB = 0; } else { shA = 0; shB = 1; }
+        } else if (!blkFr) {
+          if (backA) { shA = 0; shB = 1; } else { shA = 1; shB = 0; }
         }
       } else {
         // one bump at the middle of the touching parts (with the speed of a swinging leg there)
@@ -1053,27 +1116,36 @@
         var vn = (vbx - vax) * cnx + (vby - vay) * cny;
         if (vn < 0) {
           var rna = rax * cny - ray * cnx, rnb = rbx * cny - rby * cnx;
-          var jn = -(1 + PP_E) * vn / (A.invM + B.invM + rna * rna * A.invI + rnb * rnb * B.invI);
-          A.vx -= jn * cnx * A.invM; A.vy -= jn * cny * A.invM; A.w -= rna * jn * A.invI;
-          B.vx += jn * cnx * B.invM; B.vy += jn * cny * B.invM; B.w += rnb * jn * B.invI;
+          var imA = blkA && !blkB ? 0 : A.invM, iiA = blkA && !blkB ? 0 : A.invI;
+          var imB = blkB && !blkA ? 0 : B.invM, iiB = blkB && !blkA ? 0 : B.invI;
+          var denom = imA + imB + rna * rna * iiA + rnb * rnb * iiB;
+          if (denom > 1e-12) {
+            var jn = -(1 + PP_E) * vn / denom;
+            A.vx -= jn * cnx * imA; A.vy -= jn * cny * imA; A.w -= rna * jn * iiA;
+            B.vx += jn * cnx * imB; B.vy += jn * cny * imB; B.w += rnb * jn * iiB;
+          }
         }
         // standing on another player: something to jump off - (v4.9) only if that one stands firmly on the ground himself
         if (onA) { if (B.gT < GROUND_CT) A.cT = 0; } else if (onB) { if (A.gT < GROUND_CT) B.cT = 0; }
       }
-      var over = deepest - PP_SLOP;
+      var slop = Math.min(PP_SLOP, 0.9 * Math.min(A.sc, B.sc));
+      var over = deepest - slop;
       if (over > 0) {
-        // overlapping: they move apart at a speed that grows with the overlap (no spin: nobody is tipped over)
-        var sepV = over > 8 ? 650 : PP_SEP_V;
+        var msc = Math.min(A.sc, B.sc), effP = part > 0 ? part : 0.25;
+        var sepV = over > 8 * msc ? (mates ? 420 : 620) : (mates ? 280 : PP_SEP_V);
         var tgt = Math.min(sepV, over * PP_SEP_K), vrel = (B.vx - A.vx) * cnx + (B.vy - A.vy) * cny;
         if (vrel < tgt) separate(A, B, cnx, cny, tgt - vrel, shA, shB, mates);
-        // prevent fast-moving players from tunneling/phasing straight through each other's centre
-        var c = over <= 4 ? Math.min(over * PP_POS_K, PP_STEP) * 2 : Math.min(over * 0.48, 6.5);
+        var sm = Math.min(Math.max(msc, 0.55), 1.15);
+        var maxStep = (mates ? 5.2 : 6.4) * sm;
+        var c = over <= 4 * msc
+          ? Math.min(over * 0.35, 1.3 * sm) * effP
+          : Math.min(over * 0.45, maxStep) * effP;
         shiftPlayer(A, -cnx * c * shA, -cny * c * shA); shiftPlayer(B, cnx * c * shB, cny * c * shB);
       }
     }
     // (a moment apart doesn't start the count again: it only winds down, twice as fast)
     if (!touch) { w.stick[k] = Math.max(0, w.stick[k] - 2 * DT * part); if (w.stick[k] === 0) w.side[k] = 0; return; }
-    if (!w.side[k]) w.side[k] = side;
+    if (!w.side[k] || Math.abs(dx) >= sepRange) w.side[k] = side;
     w.stick[k] += DT * part;
     var late = w.stick[k] - STICK_T;
     if (late > 0) {
@@ -1542,10 +1614,57 @@
         p.vx += (-16 * (p.x - hz.torX) - 0.4 * p.vx + 500 * Math.sin(w.time * 5 + i)) * tp * dt;
         p.w += (9 - p.w) * 2 * tp * dt;
       }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.a = wrap(p.a + p.w * dt);
-      p.leg += p.legW * dt;
       p.gT += dt; p.cT += dt;
+    }
+    // adaptive sub-stepping only when two active players are close enough to interact
+    var pSub = 1, nearAny = false;
+    for (i = 0; i < 4; i++) {
+      if (!pl[i].active) continue;
+      for (j = i + 1; j < 4; j++) {
+        if (!pl[j].active) continue;
+        var pA = pl[i], pB = pl[j];
+        var dmax = (Math.hypot(pA.vx - pB.vx, pA.vy - pB.vy) + (Math.abs(pA.w) * pA.sc + Math.abs(pB.w) * pB.sc) * 95 + (Math.abs(pA.legW) * pA.sc + Math.abs(pB.legW) * pB.sc) * 70) * dt;
+        var reachP = 120 * (pA.sc + pB.sc) + dmax;
+        if (Math.abs(pB.x - pA.x) < reachP && Math.abs(pB.y - pA.y) < reachP) {
+          nearAny = true;
+          var stepLim = 9 * Math.min(pA.sc, pB.sc);
+          if (dmax > stepLim) {
+            var ns = Math.ceil(dmax / stepLim);
+            if (ns > pSub) pSub = ns > 8 ? 8 : ns;
+          }
+        }
+      }
+    }
+    for (i = 0; i < 4; i++) pl[i].blk = 0;
+    if (pSub > 1) {
+      var subDt = dt / pSub, nSolve = 2;
+      for (var ps = 0; ps < pSub; ps++) {
+        for (i = 0; i < 4; i++) {
+          p = pl[i];
+          if (!p.active) continue;
+          p.x += p.vx * subDt; p.y += p.vy * subDt;
+          p.a = wrap(p.a + p.w * subDt);
+          p.leg += p.legW * subDt;
+        }
+        for (var sit = 0; sit < nSolve; sit++) {
+          for (i = 0; i < 4; i++) if (pl[i].active) { pl[i].cblk = pl[i].blk; shapes(pl[i]); playerStatic(A, pl[i], hz.craters); }
+          for (var pi = 0; pi < 6; pi++) {
+            var pd = PAIRD[pi];
+            if (pl[pd[0]].active && pl[pd[1]].active) playerPlayer(w, pd[2], pl[pd[0]], pl[pd[1]], 1 / (pSub * nSolve));
+          }
+        }
+      }
+    } else {
+      for (i = 0; i < 4; i++) {
+        p = pl[i];
+        if (!p.active) continue;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.a = wrap(p.a + p.w * dt);
+        p.leg += p.legW * dt;
+      }
+      if (!nearAny) {
+        for (i = 0; i < 6; i++) if (w.stick[i] > 0) { w.stick[i] = Math.max(0, w.stick[i] - 2 * DT); if (w.stick[i] === 0) w.side[i] = 0; }
+      }
     }
     for (bi = 0; bi < nb; bi++) {
       b = balls[bi];
@@ -1568,12 +1687,15 @@
       b.ang += b.spin * dt;
       b.touchGround = false;
     }
-    for (i = 0; i < 4; i++) pl[i].blk = 0;
     for (var it = 0; it < nIt; it++) {
-      for (i = 0; i < 4; i++) if (pl[i].active) { shapes(pl[i]); playerStatic(A, pl[i], hz.craters); }
-      for (i = 0; i < 4; i++) {
-        if (!pl[i].active) continue;
-        for (j = i + 1; j < 4; j++) if (pl[j].active) playerPlayer(w, PAIR[i][j], pl[i], pl[j], 1 / nIt);
+      if (pSub === 1) {
+        for (i = 0; i < 4; i++) if (pl[i].active) { pl[i].cblk = pl[i].blk; shapes(pl[i]); playerStatic(A, pl[i], hz.craters); }
+        if (nearAny) {
+          for (var pi2 = 0; pi2 < 6; pi2++) {
+            var pd2 = PAIRD[pi2];
+            if (pl[pd2[0]].active && pl[pd2[1]].active) playerPlayer(w, pd2[2], pl[pd2[0]], pl[pd2[1]], 1 / nIt);
+          }
+        }
       }
       for (bi = 0; bi < nb; bi++) {
         b = balls[bi];
@@ -1581,6 +1703,9 @@
         for (i = 0; i < 4; i++) if (pl[i].active) ballPlayer(w, b, bi, pl[i], P);
       }
       if (nb > 1) ballBall(balls[0], balls[1], P.ballR);
+    }
+    if (pSub > 1) {
+      for (i = 0; i < 4; i++) if (pl[i].active) { shapes(pl[i]); playerStatic(A, pl[i], hz.craters); }
     }
     for (bi = 0; bi < nb; bi++) {
       b = balls[bi];

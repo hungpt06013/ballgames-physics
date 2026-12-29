@@ -92,7 +92,7 @@ const E = require('../www/engine.js');
     if (G.state === 'play') __api.endMatch(true);
     const T = G.ts, dbg = G.dbg.map(d => d.r).join(' ');
     G.dbg = null;
-    return { on: T.on.slice(), off: T.off.slice(), wood: T.wood.slice(), clear: T.clear.slice(), saves: G.ps.map(p => p.saves), blocks: G.ps.map(p => p.blocks), score: G.score.join('-'), dbg };
+    return { on: T.on.slice(), off: T.off.slice(), wood: T.wood.slice(), saves: G.ps.map(p => p.saves), blocks: G.ps.map(p => p.blocks), score: G.score.join('-'), dbg };
   }, o);
   const GR = 780 - 24;
   let r = await sit({ kx: 260, ball: { x: 720, y: GR - 60, vx: -1300, vy: -200 } });
@@ -110,11 +110,7 @@ const E = require('../www/engine.js');
   for (const dy of dys) { const q = await sit({ ball: { x: 165 + 320, y: 450 + dy, vx: -1000, vy: 0 } }); if (q.wood[2] === 1 && q.score === '0-0') { wood = q; break; } }
   check('a shot off the crossbar: a shot off target, off the woodwork', !!wood && wood.off[2] === 1, JSON.stringify(wood));
   r = await sit({ by: 'blue', ball: { x: 400, y: GR - 10, vx: -900, vy: 0 }, kick: { at: 0.05, x: 300, y: GR - 60, vx: 1400, vy: -500 } });
-  check('a defender booting the ball away from his own third under attack: a clearance (no shot, even toward the other goal)', r.clear[0] === 1 && r.on[0] === 0 && r.off[0] === 0, JSON.stringify(r));
-  r = await sit({ by: 'red', ball: { x: 300, y: GR, vx: 0, vy: 0 }, kick: { at: 0.05, x: 300, y: GR - 60, vx: 1400, vy: -500 } });
-  check('booting the ball away from his own third without being attacked: no clearance', r.clear[0] === 0, JSON.stringify(r));
-  r = await sit({ by: 'blue', ball: { x: 950, y: GR - 10, vx: -900, vy: 0 }, kick: { at: 0.05, x: 900, y: GR - 60, vx: 1400, vy: -500 } });
-  check('the same kick from the middle: no clearance', r.clear[0] === 0, JSON.stringify(r));
+  check('a defender booting the ball away from his own third: no shot even toward the other goal', r.on[0] === 0 && r.off[0] === 0, JSON.stringify(r));
 
   console.log('--- on the screen ---');
   // a real match between bots, then its end screen and its history entry
@@ -135,7 +131,7 @@ const E = require('../www/engine.js');
   });
   const pct = r.segs.map(x => parseInt(x));
   check('end screen: possession and territory as two bars of shares (each adding up to 100 %)', r.segs.length === 4 && pct[0] + pct[1] === 100 && pct[2] + pct[3] === 100, JSON.stringify(r.segs));
-  check('...shots (on target), woodwork, near misses, clearances', ['Sút (trúng đích)', 'Trúng cột / xà', 'Suýt vào', 'Phá bóng'].every(t => r.rows.some(x => x.indexOf(t) >= 0)), JSON.stringify(r.rows));
+  check('...shots (on target), woodwork, near misses', ['Sút (trúng đích)', 'Trúng cột / xà', 'Suýt vào'].every(t => r.rows.some(x => x.indexOf(t) >= 0)), JSON.stringify(r.rows));
   check('...the players\' table has the blocks (🛑)', r.head.indexOf('🛑') >= 0, JSON.stringify(r.head));
   check('the match keeps its stats in the history', r.ts && r.ts.list.length === 2 && typeof r.ts.list[0].poss === 'number', JSON.stringify(r.ts));
   await page.evaluate(() => { __api.toMenu(); document.querySelector('[data-act="history"]').click(); });
@@ -153,7 +149,7 @@ const E = require('../www/engine.js');
     const g = document.querySelector('#resultStats .tgrid');
     return { names: g ? Array.from(g.querySelectorAll('.tn')).map(e => e.textContent) : [], cells: g ? g.children.length : 0, bars: document.querySelectorAll('#resultStats .tbar').length };
   });
-  check('4 players: one grid, a column per player, bots named by their place, possession in %, no territory', r.names.join() === '🤖 P1,🤖 P2,🤖 P3,🤖 P4' && r.bars === 0 && r.cells === 5 * 6, JSON.stringify(r));
+  check('4 players: one grid, a column per player, bots named by their place, possession in %, no territory', r.names.join() === '🤖 P1,🤖 P2,🤖 P3,🤖 P4' && r.bars === 0 && r.cells === 5 * 5, JSON.stringify(r));
 
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(fails ? fails + ' of ' + n + ' FAILED' : 'all ' + n + ' passed');

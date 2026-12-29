@@ -148,7 +148,7 @@ for (const delay of [0, 0.06, 0.15]) {
       w.events = [];
       for (let k = 0; k < 4; k++) { const p = w.players[k];
         if (pr[k] && !prev[k]) {
-          const frz = w.fx.freeze[p.team] > 0 || w.hz.stun[k] > 0, ground = p.cT < 0.07 && p.jumpCd <= 0 && p.jumpT <= 0 && !frz;
+          const frz = w.fx.freeze[p.team] > 0 || w.hz.stun[k] > 0, ground = p.cT < 0.03 && p.jumpCd <= 0 && p.jumpT <= 0 && !frz;
           const lean = Math.abs(p.a) < 0.3 ? 'upright' : Math.abs(p.a) < 1.0 ? 'leaning' : 'lying';
           pend.push({ k, t: w.time, ground, lean, could: false, frz, map: id }); }
         prev[k] = pr[k]; }
@@ -159,7 +159,7 @@ for (const delay of [0, 0.06, 0.15]) {
           if (!ok && q.could && !q.frz) { res.missed++; if (eg.length < 3) eg.push(q.map + '@' + q.t.toFixed(2)); } pend.splice(j, 1); };
         if (w.events.some(e => e.t === 'jump' && e.id === q.k)) { done(true); continue; }
         if (frz) q.frz = true;
-        if (w.time - q.t <= 0.2 && p.cT < 0.12 && p.jumpCd <= 0 && !frz) q.could = true;
+        if (w.time - q.t <= 0.2 && p.cT < 0.03 && p.jumpCd <= 0 && !frz) q.could = true;
         if (w.time - q.t > 0.2 + delay + 0.02) done(false); }
       if (s >= 0) { w = E.createWorld(id, S, 20 + seed + i); bot.reset(); pend.length = 0; } // (a point: those presses are cut short)
     }

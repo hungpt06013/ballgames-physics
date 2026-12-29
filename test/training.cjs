@@ -179,7 +179,8 @@ vm.runInContext(fs.readFileSync(path.join(root, 'www/meta.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(root, 'www/game.js'), 'utf8'), ctx);
 
 var G = ctx.__game, api = ctx.__api;
-assert.strictEqual(api.version, '4.7.2', 'GAME_VERSION must be 4.7.2');
+var envVer = (fs.readFileSync(path.join(root, 'android/version.env'), 'utf8').match(/VERSION_NAME=(\S+)/) || [])[1];
+assert.strictEqual(api.version, envVer, 'GAME_VERSION must match android/version.env (' + envVer + ')');
 
 // Check startTraining & state isolation
 api.startTraining();

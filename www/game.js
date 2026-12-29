@@ -3205,7 +3205,7 @@
     return out.join(' + ');
   }
 
-  // ---------- the sides' stats of a match: possession, territory, shots, near misses, clearances ----------
+  // ---------- the sides' stats of a match: possession, territory, shots, near misses ----------
   // Counted on every physics step of play (not while a point is celebrated or replayed), for each ball (two balls:
   // both). Per body; shown per side (2 players / vs bot / 2 vs 2) or per player (4 alone).
   //  - possession: the ball belongs to whoever touched it last (before the first touch of a round, to nobody)
@@ -3221,19 +3221,15 @@
   //    the goal it attacks (frameHit: the bar over the goal mouth, the ring or the board, a post) and did not go in.
   //    Into his own goal: no shot.
   //  - near misses: the near misses the highlight finds (fileMiss), all of them
-  //  - clearances (goals, hoops, posts): a flight from a touch in the third of the pitch at his own end that did not go
-  //    in, the ball not going into his own goal just before that touch (that is a save / block or nothing), kicked
-  //    at CLEAR_SPEED or more, and taken CLEAR_DIST px or more further from his own end before the flight is over
-  //    (even all the way to the other goal: from there that is a clearance, not a shot)
   // (players' blocks: with the saves - endThreat)
-  var SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, CLEAR_SPEED = 500, CLEAR_DIST = 400, CLEAR_ZONE = W / 3, CLEAR_OPP_T = 2.0, BLOCK_PACE = 150, BLOCK_GAP = 0.06;
+  var SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, OWN_THIRD = W / 3, BLOCK_PACE = 150, BLOCK_GAP = 0.06;
   var SHOT_TYPES = { goal: 1, hoop: 1, posts: 1 };
   // how close (px, as E.scoreGap measures) a hard kick at the goal has to come to be a shot off target: three
   // quarters of the goal's height over the bar, a ring's width off the ring, three quarters of the bar's height
   function shotNear(A) {
     return A.type === 'goal' ? 0.75 * (GROUND - A.goalTop) : A.type === 'hoop' ? A.rimFront - A.boardX : A.type === 'posts' ? 0.75 * (GROUND - A.barY) : 0;
   }
-  function newTeamStats() { var z = function () { return [0, 0, 0, 0]; }; return { poss: z(), terr: [0, 0], on: z(), off: z(), wood: z(), miss: z(), clear: z(), shotRounds: 0 }; }
+  function newTeamStats() { var z = function () { return [0, 0, 0, 0]; }; return { poss: z(), terr: [0, 0], on: z(), off: z(), wood: z(), miss: z(), shotRounds: 0 }; }
   function statsStep(w) {
     var T = G.ts, S = G.hlw, A = w.arena, shots = !!(S && SHOT_TYPES[A.type]);
     for (var bi = 0; bi < w.balls.length && bi < 2; bi++) {
@@ -3302,37 +3298,26 @@
     }
     if (!f) {
       if (b.lastTeam < 0 || b.lastPid < 0 || last < 0 || w.time - last > 0.03) return; // (a flight starts right at a touch)
-      var oppT = b.touchT[1 - b.lastTeam], inVx = S.preVx[bi];
-      var towardOwn = (b.lastTeam === 0 ? -inVx : inVx) > 50 || S.futPrev[bi] === 1 - b.lastTeam;
-      var underAtt = oppT >= 0 && last - oppT <= CLEAR_OPP_T && towardOwn;
-      f = S.sf[bi] = { bi: bi, team: b.lastTeam, by: b.lastPid, last: last, x0: b.x, danger: S.futPrev[bi] === 1 - b.lastTeam, underAtt: underAtt, sp: 0, on: false, gap: Infinity, post: false, far: 0, maxX: b.lastTeam === 0 ? b.x : W - b.x };
+      f = S.sf[bi] = { bi: bi, team: b.lastTeam, by: b.lastPid, last: last, x0: b.x, sp: 0, on: false, gap: Infinity, post: false };
     }
     var D = f.team, age = w.time - f.last, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
     if (age <= 0.15) f.sp = Math.max(f.sp, sp);
     if (S.futNow[bi] === D) f.on = true;
     if (frameHit(w, b, D)) f.post = true;
     if (age >= MISS_FROM && (A.type === 'hoop' || (D === 1 ? -b.vx : b.vx) > 100)) f.gap = Math.min(f.gap, E.scoreGap(A, b, D));
-    f.far = Math.max(f.far, (D === 0 ? b.x - f.x0 : f.x0 - b.x));
-    f.maxX = Math.max(f.maxX, D === 0 ? b.x : W - b.x);
     if (age > SHOT_LOOK || (b.touchGround && sp < 20)) { endShot(S, f, -1); S.sf[bi] = null; }
   }
   // a flight is over (goal: the side the ball just scored for, or -1)
   function endShot(S, f, goal) {
     var T = G.ts, A = G.world.arena, D = f.team;
-    if (!T || goal === 1 - D) return; // (into his own goal: no shot, no clearance)
-    // (from the third of the pitch at his own end a kick is a clearance, not a shot - unless it went in)
-    var x0 = D === 0 ? f.x0 : W - f.x0, deep = x0 <= CLEAR_ZONE;
+    if (!T || goal === 1 - D) return; // (into his own goal: no shot)
+    // (from the third of the pitch at his own end a kick is not counted as a shot unless it went in)
+    var x0 = D === 0 ? f.x0 : W - f.x0, deep = x0 <= OWN_THIRD;
     var on = goal === D || (f.on && !deep), off = !on && !deep && f.sp >= SHOT_SPEED && f.gap <= shotNear(A);
     if (G.dbg) G.dbg.push({ r: on ? 'shot-on' : (off ? 'shot-off' : 'flight'), t: f.last, round: G.round, by: f.by, wood: f.post && goal !== D });
     if (on) { T.on[f.by]++; statAdd(f.by, 'shots'); } // (the players' table: shots on target)
     else if (off) T.off[f.by]++;
     if ((on || off) && f.post && goal !== D) T.wood[f.by]++;
-    // clearance: from own third, while under attack (opponent touched <= 2s ago toward our goal), kicked hard across halfway
-    if (goal !== D && deep && f.underAtt && f.sp >= CLEAR_SPEED && f.far >= CLEAR_DIST && f.maxX > W / 2) {
-      T.clear[f.by]++; statAdd(f.by, 'clears');
-      if (G.dbg) G.dbg.push({ r: 'clear', t: f.last, round: G.round, by: f.by });
-      fullRecEvent('clear', { by: f.by, team: D, bi: f.bi, t: f.last });
-    }
   }
   // every flight is over (a point for `team` with ball `sb`, or the round / match ends: -1)
   function endShots(S, team, sb) {
@@ -3344,11 +3329,11 @@
     var T = G.ts;
     if (!T) return null;
     var ffa = G.mode === 'ffa', n = ffa ? 4 : 2, out = [], pt = 0, tt = T.terr[0] + T.terr[1], k;
-    for (k = 0; k < n; k++) out.push({ poss: 0, terr: null, shots: 0, on: 0, wood: 0, miss: 0, clear: 0 });
+    for (k = 0; k < n; k++) out.push({ poss: 0, terr: null, shots: 0, on: 0, wood: 0, miss: 0 });
     for (var id = 0; id < 4; id++) {
       var o = out[ffa ? id : slotTeam(id)];
       o.poss += T.poss[id]; pt += T.poss[id];
-      o.shots += T.on[id] + T.off[id]; o.on += T.on[id]; o.wood += T.wood[id]; o.miss += T.miss[id]; o.clear += T.clear[id];
+      o.shots += T.on[id] + T.off[id]; o.on += T.on[id]; o.wood += T.wood[id]; o.miss += T.miss[id];
     }
     var poss = shares(out.map(function (o) { return o.poss; }));
     out.forEach(function (o, k) { o.poss = poss[k]; });
@@ -3374,7 +3359,7 @@
   }
   function newStats() {
     var out = [];
-    for (var i = 0; i < (is4(G.mode) ? 4 : 2); i++) out.push({ goals: 0, saves: 0, blocks: 0, clears: 0, shots: 0, touches: 0, own: 0 });
+    for (var i = 0; i < (is4(G.mode) ? 4 : 2); i++) out.push({ goals: 0, saves: 0, blocks: 0, shots: 0, touches: 0, own: 0 });
     return out;
   }
   function statAdd(id, key, n) { if (G.ps && id >= 0 && id < 4) G.ps[personOf(id)][key] += n || 1; }
@@ -3410,12 +3395,12 @@
   // (ratings already in the history keep the number they were given)
   function rate(st, result, margin, m) {
     var mins = Math.max(1, m.mins), T = Math.max(4, m.total), n2 = m.n / 2;
-    var g = st.goals || 0, s = st.saves || 0, b = st.blocks || 0, c = st.clears || 0, sh = st.shots || 0, o = st.own || 0;
-    var per = 0.85 * Math.tanh((g + 0.55 * s + 0.25 * b + 0.15 * c + 0.06 * sh) / mins * n2 / 1.7);
+    var g = st.goals || 0, s = st.saves || 0, b = st.blocks || 0, sh = st.shots || 0, o = st.own || 0;
+    var per = 0.85 * Math.tanh((g + 0.55 * s + 0.25 * b + 0.06 * sh) / mins * n2 / 1.7);
     var share = 0.85 * (g * n2 - 0.45 * m.total) / T;
     var og = m.oppG !== undefined && m.oppG !== null ? m.oppG : Math.max(0, (m.against - o) / n2);
     var edge = 1.45 * (g - og) / Math.max(4, g + og);
-    var stop = s + 0.4 * b + 0.2 * c, keep = 1.75 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
+    var stop = s + 0.4 * b, keep = 1.75 * (stop / Math.max(1, stop + m.against / n2) - 0.3);
     var saveBonus = 0.3 * Math.tanh((s / mins) * n2 / 1.5);
     var own = o * (0.7 / mins + 0.7 * n2 / T);
     var res = (result > 0 ? 0.32 : 0) + 1.05 * Math.max(-1, Math.min(1, margin / T));
@@ -3468,7 +3453,7 @@
     if (!G.ps) return null;
     var list = G.ps.map(function (st, i) {
       var won = G.mode === 'team4' ? slotTeam(i) === slotTeam(winner) : i === winner;
-      return { n: personName(i), g: st.goals, s: st.saves, b: st.blocks, c: st.clears || 0, sh: st.shots, t: st.touches, o: st.own, r: rate(st, draw ? 0 : (won ? 1 : -1), marginOf(i), rateMatch(i)), win: !draw && won };
+      return { n: personName(i), g: st.goals, s: st.saves, b: st.blocks, sh: st.shots, t: st.touches, o: st.own, r: rate(st, draw ? 0 : (won ? 1 : -1), marginOf(i), rateMatch(i)), win: !draw && won };
     });
     var mvp = 0;
     list.forEach(function (x, i) {
@@ -3479,7 +3464,7 @@
   }
   function fmtRating(r) { return r.toFixed(1).replace('.', ','); }
   // the sides' stats (end of match screen and history): possession and territory as bars in the sides' colours, then
-  // shots (on target), off the woodwork, near misses, clearances; with 4 alone, a column per player
+  // shots (on target), off the woodwork, near misses; with 4 alone, a column per player
   // (r: a match of the history, in its own colours and names)
   function teamPanel(ts, mode, r) {
     var L = ts.list, n = L.length, four = n > 2, box = el('div', 'tstats' + (four ? ' four' : ''));
@@ -3517,7 +3502,6 @@
       row('Sút (trúng đích)', function (o) { return o.shots + ' (' + o.on + ')'; });
       row('Trúng cột / xà', function (o) { return String(o.wood); });
       row('Suýt vào', function (o) { return String(o.miss); });
-      row('Phá bóng', function (o) { return String(o.clear); });
     }
     if (grid) box.appendChild(grid);
     return box;
@@ -3535,7 +3519,7 @@
   // (r: a match of the history, with the colours it was played in)
   function statsTable(ms, mode, r) {
     var box = el('div', 'pstats'), own = ms.list.some(function (x) { return x.o > 0; });
-    var cols = [['⚽', 'g', 'Bàn thắng'], ['🧤', 's', 'Cứu thua'], ['🛑', 'b', 'Chặn bóng'], ['🧹', 'c', 'Phá bóng'], ['🎯', 'sh', 'Sút trúng đích'], ['👟', 't', 'Chạm bóng']];
+    var cols = [['⚽', 'g', 'Bàn thắng'], ['🧤', 's', 'Cứu thua'], ['🛑', 'b', 'Chặn bóng'], ['🎯', 'sh', 'Sút trúng đích'], ['👟', 't', 'Chạm bóng']];
     if (own) cols.push(['😬', 'o', 'Phản lưới']);
     cols.push(['⭐', 'r', 'Điểm (rating)']);
     box.style.gridTemplateColumns = 'minmax(0, 1fr) repeat(' + cols.length + ', auto)';
@@ -4799,7 +4783,7 @@
   function openAdminDialog() {
     if (!adminUnlocked) {
       var body = el('div');
-      body.appendChild(el('p', 'hint', 'Nhập mật khẩu quản trị để bật chế độ Admin (đánh giá cứu thua / chặn bóng / phá bóng / suýt vào trong video cả trận & gửi lên GitHub).'));
+      body.appendChild(el('p', 'hint', 'Nhập mật khẩu quản trị để bật chế độ Admin (đánh giá cứu thua / chặn bóng / suýt vào trong video cả trận & gửi lên GitHub).'));
       var inp = document.createElement('input'); inp.type = 'password'; inp.className = 'name'; inp.placeholder = 'Mật khẩu Admin…'; inp.autocomplete = 'off';
       body.appendChild(inp);
       var err = el('div', 'cuErr'); body.appendChild(err);
@@ -4815,7 +4799,7 @@
       return;
     }
     var b2 = el('div');
-    b2.appendChild(el('p', '', '🟢 Chế độ Admin đang bật. Mở video cả trận (sau trận hoặc trong Lịch sử) để đánh dấu chỗ máy xét sai cứu thua / chặn bóng / phá bóng / suýt vào.'));
+    b2.appendChild(el('p', '', '🟢 Chế độ Admin đang bật. Mở video cả trận (sau trận hoặc trong Lịch sử) để đánh dấu chỗ máy xét sai cứu thua / chặn bóng / suýt vào.'));
     var box = el('div', 'admBox');
     var lbl = el('label', 'admLbl', '🔑 GitHub Token (tuỳ chọn – lưu riêng trên máy này, không đồng bộ):');
     var tk = document.createElement('input'); tk.type = 'password'; tk.className = 'name'; tk.value = getGhToken(); tk.placeholder = 'github_pat_... (quyền Contents: Read & Write)';
@@ -4915,7 +4899,7 @@
   // ---- Full-match video player & Admin labeling ----
   var FV_SPEEDS = [1, 0.5, 0.2, 0.1];
   // Tighter auto slow-motion windows than highlights (highlight: save [-1.0,+0.6], miss [-1.2,+0.6])
-  var FV_SLOW_WIN = { save: [0.5, 0.25], block: [0.45, 0.25], clear: [0.4, 0.25], miss: [0.55, 0.25] };
+  var FV_SLOW_WIN = { save: [0.5, 0.25], block: [0.45, 0.25], miss: [0.55, 0.25] };
   var FV_EV_WIN = 0.16; // (v4.9.4) only match nearby event within +-0.16s so edit buttons don't crowd adjacent events
   function fvDisplayDur(full) {
     var m = (full && full.match) || {}, fDur = (full && full.dur) || 0;
@@ -4963,10 +4947,6 @@
       txt = '🛑 CHẶN BÓNG!';
       col = pColOf(ev.by);
       G.crowdMood = team === 0 ? { left: 'applaud', right: 'idle', t: 1.5 } : { left: 'idle', right: 'applaud', t: 1.5 };
-    } else if (ev.kind === 'clear') {
-      txt = '🧹 PHÁ BÓNG!';
-      col = pColOf(ev.by);
-      G.crowdMood = team === 0 ? { left: 'applaud', right: 'idle', t: 1.4 } : { left: 'idle', right: 'applaud', t: 1.4 };
     } else if (ev.kind === 'miss') {
       txt = '😱 SUÝT VÀO!';
       col = pColOf(ev.by);
@@ -4998,11 +4978,10 @@
       return {
         save_ok: '✅ Cứu thua đúng', not_save: '❌ Không phải cứu thua', missed_save: '➕ Cứu thua bị sót',
         block_ok: '✅ Chặn bóng đúng', not_block: '❌ Không phải chặn bóng', missed_block: '➕ Chặn bóng bị sót',
-        clear_ok: '✅ Phá bóng đúng', not_clear: '❌ Không phải phá bóng', missed_clear: '➕ Phá bóng bị sót',
         miss_ok: '✅ Suýt vào đúng', not_miss: '❌ Không phải suýt vào', missed_miss: '➕ Suýt vào bị sót'
       }[verdict] || verdict;
     }
-    return { goal: '⚽ Bàn thắng', save: '🧤 Cứu thua', block: '🛑 Chặn bóng', clear: '🧹 Phá bóng', miss: '😱 Suýt vào', miss_cand: '❔ Gần xà/cột (bỏ qua)', zap: '⚡ Sét' }[kind] || kind;
+    return { goal: '⚽ Bàn thắng', save: '🧤 Cứu thua', block: '🛑 Chặn bóng', miss: '😱 Suýt vào', miss_cand: '❔ Gần xà/cột (bỏ qua)', zap: '⚡ Sét' }[kind] || kind;
   }
   function playFullMatch(full, from) {
     if (!full || !full.rounds || !full.rounds.length) { toast('Không có video cả trận'); return; }
@@ -5057,7 +5036,7 @@
       var lbl = fv.labels[ev.id];
       var pin = document.createElement('i');
       pin.style.left = Math.max(0, Math.min(100, (ev.vTime / dur) * 100)) + '%';
-      pin.style.background = lbl ? '#c77dff' : (ev.kind === 'goal' ? '#4ade80' : (ev.kind === 'save' ? '#38bdf8' : (ev.kind === 'miss' ? '#fb923c' : (ev.kind === 'block' ? '#fde047' : (ev.kind === 'clear' ? '#2dd4bf' : '#94a3b8')))));
+      pin.style.background = lbl ? '#c77dff' : (ev.kind === 'goal' ? '#4ade80' : (ev.kind === 'save' ? '#38bdf8' : (ev.kind === 'miss' ? '#fb923c' : (ev.kind === 'block' ? '#fde047' : '#94a3b8'))));
       box.appendChild(pin);
     });
   }
@@ -5087,7 +5066,7 @@
     if (isAdmin()) {
       var ev = fvNearestEv();
       fv.curEv = ev;
-      var info = $('fvEvInfo'), sBtn = $('fvSaveBtn'), bBtn = $('fvBlockBtn'), cBtn = $('fvClearBtn'), mBtn = $('fvMissBtn');
+      var info = $('fvEvInfo'), sBtn = $('fvSaveBtn'), bBtn = $('fvBlockBtn'), mBtn = $('fvMissBtn');
       if (ev) {
         var lbl = fv.labels[ev.id];
         info.textContent = lbl
@@ -5095,13 +5074,11 @@
           : 'Admin: ' + fmtDur(shownT) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
         sBtn.textContent = lbl === 'not_save' ? '↩ Bỏ sai cứu thua' : (ev.kind === 'save' ? '❌ Ko phải cứu thua' : (ev.kind === 'missed_save' ? '↩ Bỏ cứu thua thêm' : '➕ Cứu thua bị sót'));
         bBtn.textContent = lbl === 'not_block' ? '↩ Bỏ sai chặn bóng' : (ev.kind === 'block' ? '❌ Ko phải chặn bóng' : (ev.kind === 'missed_block' ? '↩ Bỏ chặn bóng thêm' : '➕ Chặn bóng bị sót'));
-        cBtn.textContent = lbl === 'not_clear' ? '↩ Bỏ sai phá bóng' : (ev.kind === 'clear' ? '❌ Ko phải phá bóng' : (ev.kind === 'missed_clear' ? '↩ Bỏ phá bóng thêm' : '➕ Phá bóng bị sót'));
         mBtn.textContent = lbl === 'not_miss' ? '↩ Bỏ sai suýt vào' : ((ev.kind === 'miss' || ev.kind === 'miss_cand') ? '❌ Ko phải suýt vào' : (ev.kind === 'missed_miss' ? '↩ Bỏ suýt vào thêm' : '➕ Suýt vào bị sót'));
       } else {
         info.textContent = 'Admin: ' + fmtDur(shownT) + ' · ' + Object.keys(fv.labels).length + ' chỉnh sửa';
         sBtn.textContent = '➕ Cứu thua bị sót';
         bBtn.textContent = '➕ Chặn bóng bị sót';
-        cBtn.textContent = '➕ Phá bóng bị sót';
         mBtn.textContent = '➕ Suýt vào bị sót';
       }
     }
@@ -5133,8 +5110,8 @@
   function fvToggleLabel(kind) {
     var fv = G.fv; if (!fv || !isAdmin()) return;
     var ev = fvNearestEv();
-    var matchOrig = ev && ((kind === 'save' && ev.kind === 'save') || (kind === 'block' && ev.kind === 'block') || (kind === 'clear' && ev.kind === 'clear') || (kind === 'miss' && (ev.kind === 'miss' || ev.kind === 'miss_cand')));
-    var matchAdded = ev && ((kind === 'save' && ev.kind === 'missed_save') || (kind === 'block' && ev.kind === 'missed_block') || (kind === 'clear' && ev.kind === 'missed_clear') || (kind === 'miss' && ev.kind === 'missed_miss'));
+    var matchOrig = ev && ((kind === 'save' && ev.kind === 'save') || (kind === 'block' && ev.kind === 'block') || (kind === 'miss' && (ev.kind === 'miss' || ev.kind === 'miss_cand')));
+    var matchAdded = ev && ((kind === 'save' && ev.kind === 'missed_save') || (kind === 'block' && ev.kind === 'missed_block') || (kind === 'miss' && ev.kind === 'missed_miss'));
     if (matchOrig) {
       var bad = 'not_' + kind, ok = kind + '_ok';
       if (fv.labels[ev.id] === bad) fv.labels[ev.id] = ok;
@@ -5298,7 +5275,6 @@
   $('fvSeek').addEventListener('input', function () { if (G.fv) fvSeekTo((+$('fvSeek').value / 1000) * G.fv.dur); });
   $('fvSaveBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('save'); });
   $('fvBlockBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('block'); });
-  $('fvClearBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('clear'); });
   $('fvMissBtn').addEventListener('click', function () { Snd.click(); fvToggleLabel('miss'); });
   $('fvNoteBtn').addEventListener('click', function () { Snd.click(); fvEditNote(); });
   $('fvDoneBtn').addEventListener('click', function () { Snd.click(); fvSubmitAdmin(); });

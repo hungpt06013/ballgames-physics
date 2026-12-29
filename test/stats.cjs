@@ -23,7 +23,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
     const E = BGP, W = E.W, DT = E.DT;
     // ---------------- the rules (CHI_TIET.md) ----------------
     const LOOK = 1.6, PACE = 400, GAP = 0.15, ACTIVE = 0.35, JUMP = 1.5, CONFIRM = 0.25, MORE = 1.2, CHAIN = 3, CF_KEEP = 2.6, CF_EVERY = 4;
-    const BLOCK_PACE = 150, SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, CLEAR_SPEED = 500, CLEAR_DIST = 400, CLEAR_ZONE = W / 3;
+    const BLOCK_PACE = 150, BLOCK_GAP = 0.06, SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, OWN_THIRD = W / 3;
     const MISS_LOOK = 2, MISS_SPEED = 450, MISS_NEAR = { goal: 1.9, hoop: 1.5, posts: 1.5 }, MISS_FROM = 0.1, MISS_CUT = 0.15, MISS_FILE = 1.5, MISS_WOOD = 0.04, MISS_SAVE = 0.1;
     const SHOT_TYPES = { goal: 1, hoop: 1, posts: 1 };
     const CF_N = Math.round(CF_KEEP / DT);
@@ -99,7 +99,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
         if (G.state !== 'over') __api.endMatch(true);
       } finally { E.stepPlayers = orig; }
       const T = G.ts, ps = G.ps;
-      const game = { poss: T.poss.slice(), terr: T.terr.slice(), on: T.on.slice(), off: T.off.slice(), wood: T.wood.slice(), miss: T.miss.slice(), clear: T.clear.slice(),
+      const game = { poss: T.poss.slice(), terr: T.terr.slice(), on: T.on.slice(), off: T.off.slice(), wood: T.wood.slice(), miss: T.miss.slice(),
         saves: ps.map(p => p.saves), blocks: ps.map(p => p.blocks), shots: ps.map(p => p.shots) };
       const ref = __ref(log, four);
       const dbg = G.dbg.map(d => d.r + '@' + d.t.toFixed(3) + '#' + d.by + (d.round ? 'r' + d.round : '')).join(' ');
@@ -110,7 +110,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
     // ---------------- the referee ----------------
     window.__ref = function (log, four) {
       const z = () => [0, 0, 0, 0];
-      const st = { poss: z(), terr: [0, 0], on: z(), off: z(), wood: z(), miss: z(), clear: z(), saves: four ? z() : [0, 0], blocks: four ? z() : [0, 0] };
+      const st = { poss: z(), terr: [0, 0], on: z(), off: z(), wood: z(), miss: z(), saves: four ? z() : [0, 0], blocks: four ? z() : [0, 0] };
       const person = id => four ? id : (id < 2 ? 0 : 1), why = [], ev = [];
       let repro = true;
       const rounds = Object.keys(log.rounds).map(Number).sort((a, b) => a - b);
@@ -182,27 +182,24 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
               const D = f.team;
               if (g === 1 - D) return;
               const near = type === 'goal' ? 0.75 * (E.GROUND - A.goalTop) : type === 'hoop' ? A.rimFront - A.boardX : 0.75 * (E.GROUND - A.barY);
-              const x0 = D === 0 ? f.x0 : W - f.x0, deep = x0 <= CLEAR_ZONE; // (from his own third: no shot unless it went in)
+              const x0 = D === 0 ? f.x0 : W - f.x0, deep = x0 <= OWN_THIRD; // (from his own third: no shot unless it went in)
               const on = g === D || (f.on && !deep), off = !on && !deep && f.sp >= SHOT_SPEED && f.gap <= near;
               if (on) st.on[f.by]++; else if (off) st.off[f.by]++;
               if ((on || off) && f.post && g !== D) st.wood[f.by]++;
               ev.push((on ? 'on' : off ? 'off' : 'fl') + '@' + f.last.toFixed(3) + '#' + f.by + 'r' + r);
-              if (g !== D && deep && !f.danger && f.sp >= CLEAR_SPEED && f.far >= CLEAR_DIST && f.maxX > W / 2) { st.clear[f.by]++; ev.push('clear@' + f.last.toFixed(3) + '#' + f.by + 'r' + r); }
             };
             for (let k = 0; k <= endK; k++) {
               const bs = steps[k].balls[bi], t = steps[k].t, lt = Math.max(bs.t0, bs.t1);
               if (f && lt > f.last + 1e-9) {
                 if (bs.lp === f.by && touchOf(bs, 1 - f.team) <= f.last + 1e-9 && lt - f.last < SHOT_GAP) f.last = lt; else { end(-1); f = null; }
               }
-              if (!f && bs.lt >= 0 && bs.lp >= 0 && lt >= 0 && t - lt <= 0.03) f = { team: bs.lt, by: bs.lp, last: lt, x0: bs.x, danger: (k > 0 ? fut[k - 1][bi] : -1) === 1 - bs.lt, sp: 0, on: false, gap: Infinity, post: false, far: 0, maxX: bs.lt === 0 ? bs.x : W - bs.x };
+              if (!f && bs.lt >= 0 && bs.lp >= 0 && lt >= 0 && t - lt <= 0.03) f = { team: bs.lt, by: bs.lp, last: lt, x0: bs.x, sp: 0, on: false, gap: Infinity, post: false };
               if (f) {
                 const D = f.team, age = t - f.last, sp = Math.hypot(bs.vx, bs.vy);
                 if (age <= 0.15) f.sp = Math.max(f.sp, sp);
                 if (fut[k][bi] === D) f.on = true;
                 if (frame(k, bs, D)) f.post = true;
                 if (age >= MISS_FROM && (type === 'hoop' || (D === 1 ? -bs.vx : bs.vx) > 100)) f.gap = Math.min(f.gap, scoreGap(bs, D));
-                f.far = Math.max(f.far, D === 0 ? bs.x - f.x0 : f.x0 - bs.x);
-                f.maxX = Math.max(f.maxX, D === 0 ? bs.x : W - bs.x);
                 if (age > SHOT_LOOK || (bs.touchGround && sp < 20)) { end(-1); f = null; }
               }
             }
@@ -299,7 +296,8 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
                 let verdict = null, by = by0, x = bs.lx, at = tdef, air = bs.la;
                 const kc = stepOf(def, tdef);
                 const block = r2 => { verdict = (def === 0 ? bs.lx <= W / 2 : bs.lx >= W / 2) && d.pace >= BLOCK_PACE ? 'block' : null; why.push(r2); };
-                if (tdef - shot < GAP) why.push('scramble');
+                if (tdef - shot < BLOCK_GAP) why.push('scramble');
+                else if (tdef - shot < GAP) block('close-block');
                 else if (d.pace < PACE && type !== 'hoop') block('slow');
                 else {
                   let act = kc >= 0 ? activeTouch(by0, kc, tdef) : false;
@@ -308,10 +306,10 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
                   else if (def === 0 ? x > W / 2 : x < W / 2) block('their half');
                   else {
                     // the what-if (as long ago as the game keeps: CF_KEEP s): from his press, without it - (v4.6.3) and
-                    // without every press of his since the shot (in the air: in the last JUMP s, the jump that took him
-                    // up), each from its start (tOf(j - 1): the time step j starts)
+                    // without every press of his since the shot (in the air: in the last JUMP s, clamped to shot - 0.5 s),
+                    // each from its start (tOf(j - 1): the time step j starts)
                     const kAt = (() => { let kk = -1; for (let j = 0; j <= k; j++) if (steps[j].t <= at + 1e-6) kk = j; return kk; })();
-                    const oldest = Math.max(0, k + 1 - CF_N + 1), from = air ? at - JUMP : Math.max(shot, at - JUMP);
+                    const oldest = Math.max(0, k + 1 - CF_N + 1), from = air ? Math.max(shot - 0.5, at - JUMP) : Math.max(shot, at - JUMP);
                     let k1 = kAt; while (k1 >= 0 && !steps[k1].pr[by]) k1--;
                     let k0 = k1; while (k0 - 1 >= 0 && steps[k0 - 1].pr[by]) k0--;
                     if (k1 >= oldest) for (let j = Math.max(k0, oldest) - 1; j >= oldest && tOf(j - 1) >= from - 1e-6; j--) if (steps[j].pr[by]) { k0 = j; while (k0 - 1 >= oldest && steps[k0 - 1].pr[by]) k0--; j = k0; }
@@ -374,7 +372,7 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
   if (process.env.STATS_ONE) { const r = await run(JSON.parse(process.env.STATS_ONE)); console.log(JSON.stringify(r, null, 1)); await browser.close(); return; }
 
   // ---- compare ----
-  const KEYS = ['on', 'off', 'wood', 'miss', 'clear', 'saves', 'blocks'];
+  const KEYS = ['on', 'off', 'wood', 'miss', 'saves', 'blocks'];
   const bad = [], stats = {};
   let total = 0, reproBad = 0;
   function compare(label, o, r) {
@@ -386,9 +384,9 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
     ['poss', 'terr'].forEach(k => { const g = r.game[k], f = r.ref[k]; if (g.some((x, i) => Math.abs(x - f[i]) > 1e-6)) diff.push(k + ' game ' + g.map(x => x.toFixed(3)).join('/') + ' ref ' + f.map(x => x.toFixed(3)).join('/')); });
     const sh = r.game.shots.join() === (o.mode === 'team4' || o.mode === 'ffa' ? r.game.on : [r.game.on[0] + r.game.on[1], r.game.on[2] + r.game.on[3]]).join();
     if (!sh) diff.push('players\' shots ' + r.game.shots.join('/') + ' vs on target ' + r.game.on.join('/'));
-    // the moments the two disagree on (saves, blocks, shots, clearances, near misses)
+    // the moments the two disagree on (saves, blocks, shots, near misses)
     const evs = (str, re) => str.split(' ').filter(x => re.test(x)).map(x => x.replace(/^(shot-)?/, '').replace(/^(on|off)@/, '$1@'));
-    const g = evs(r.dbg, /^(save|block|shot-on|shot-off|clear|miss)@/), f = evs(r.refEv, /^(save|block|on|off|clear|miss)@/);
+    const g = evs(r.dbg, /^(save|block|shot-on|shot-off|miss)@/), f = evs(r.refEv, /^(save|block|on|off|miss)@/);
     const only = (a, b) => a.filter(x => b.indexOf(x) < 0);
     if (diff.length) bad.push({ label, o, diff, gameOnly: only(g, f).slice(0, 12), refOnly: only(f, g).slice(0, 12) });
     else s.same++;
@@ -444,21 +442,6 @@ const QUICK = process.argv.indexOf('quick') >= 0, ONLY = ['bots', 'built'].filte
         if (kx === null && press) continue;
         if (i++ % sub) continue;
         const o = { maps: [m], mirror, shot: { team: 1, pid: 2, x: s.x, y: s.y, vx: s.vx, vy: s.vy }, pl: [kx], press: press ? [press] : [], secs: 3 };
-        compare(label, o, await run(o));
-      }
-      say(label);
-    }
-    // a defender kicks the ball (red, body 0 or 1), from every distance from his own end, in both directions, at
-    // every pace, with the ball just before going into his own goal or not; and rebounds of a shot
-    for (const m of ['soccer', 'basket', 'football']) for (const mirror of [false, true]) {
-      if (mirror && m !== 'soccer') continue;
-      const g = geo[m], label = 'clearances, ' + m + (mirror ? ', right side' : '');
-      let i = 0;
-      for (const x of [g.type === 'goal' ? g.goalD + 40 : 230, 380, 520, 545, 700]) for (const vx of [300, 480, 520, 900, 1500, -700]) for (const vy of [-900, -300, 0]) for (const danger of [false, true]) {
-        if (i++ % sub) continue;
-        const y = g.GROUND - g.R - (vy < 0 ? 60 : 0);
-        const first = danger ? { team: 1, pid: 2, x: x + 260, y: y - 40, vx: -1300, vy: -150 } : { team: 0, pid: 1, x, y, vx: 0, vy: 0 };
-        const o = { maps: [m], mirror, shot: first, pl: [null, null], kicks: [{ at: danger ? 0.12 : 0.05, team: 0, pid: 0, x, y, vx, vy }], secs: 3 };
         compare(label, o, await run(o));
       }
       say(label);
