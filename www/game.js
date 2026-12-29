@@ -2829,7 +2829,7 @@
     return went;
   };
   function newWatch() { return { tick: 0, threat: [null, null], cand: [], group: null, flight: [null, null], miss: [], lastT: [-1, -1], act: [null, null],
-    sf: [null, null], futNow: [-1, -1], futPrev: [-1, -1], blocks: [], ended: [null, null], mlog: [], saved: [] }; }
+    sf: [null, null], futNow: [-1, -1], futPrev: [-1, -1], preVx: [0, 0], blocks: [], ended: [null, null], mlog: [], saved: [] }; }
   // he did something when he touched it at t: pressed his button just before (whatever part of him the ball met: a
   // kick, a header, or his body as the jump starts), or he is in the air after his own jump or dive
   function activeTouch(b, pid, t) { return G.pressT[pid] >= t - SAVE_ACTIVE || (b.lastAir && G.pressT[pid] >= t - SAVE_JUMP); }
@@ -2897,13 +2897,15 @@
     var def = 1 - th.att, t = b.touchT[def], by = b.lastTeam === def ? b.lastPid : -1;
     if (by < 0 || t < Math.max(th.since, th.seen - 0.1)) return; // not turned away by a defender
     var shot = th.shot >= th.since - 3 ? th.shot : th.since, x = b.lastX, who = by, wx = x;
-    if (t - shot < SAVE_GAP) { why('scramble', bi, by, x); return; } // touched by both sides in a scramble: nothing
+    var dtShot = t - shot;
+    if (dtShot < BLOCK_GAP) { why('scramble', bi, by, x); return; } // touched by both sides in an instant scramble: nothing
     // not a save, but he (the one it hit) stopped a ball going in, in his own half: a block (if it stays out), unless
     // the ball was hardly moving at all
     var block = function (r) {
       why(r, bi, who, wx);
       if ((def === 0 ? wx <= W / 2 : wx >= W / 2) && (th.pace || 0) >= BLOCK_PACE) S.cand.push({ kind: 'block', bi: bi, att: th.att, def: def, t: t, by: who, shot: shot, th: th });
     };
+    if (dtShot < SAVE_GAP) { block('close-block'); return; } // point-blank block (too close after the shot for a full save)
     // the ball was hardly moving (not in basketball: a soft ball dropping into the ring is a real danger too)
     if ((th.pace || 0) < SAVE_PACE && w.arena.type !== 'hoop') { block('slow'); return; }
     // he did something (activeTouch); or a defender did something to it earlier in this danger and it ends here
@@ -2913,9 +2915,8 @@
     if (!active) { block('standing'); return; } // it hit him standing there
     if (def === 0 ? x > W / 2 : x < W / 2) { block('their half'); return; } // not in his own half
     // what he did has to be what kept it out: played again without his presses (all of them since the shot; in the
-    // air, also the jump that took him up), would it have gone in? A ball that would have hit him (or a team-mate)
-    // anyway - it came straight at his feet - was no save, whatever he did
-    var air = at === t ? b.lastAir : th.actAir, from = air ? at - SAVE_JUMP : Math.max(shot, at - SAVE_JUMP);
+    // air, also the jump that took him up - clamped so we don't strip unrelated presses long before the shot)
+    var air = at === t ? b.lastAir : th.actAir, from = air ? Math.max(shot - 0.5, at - SAVE_JUMP) : Math.max(shot, at - SAVE_JUMP);
     if (G.cf && !G.cf.goesInWithout(w, by, def, th.att, bi, at, from)) { block('anyway'); return; }
     why('save?', bi, by, x);
     S.cand.push({ bi: bi, att: th.att, def: def, t: t, by: by, shot: shot, danger: th.danger, th: th });
@@ -3225,7 +3226,7 @@
   //    at CLEAR_SPEED or more, and taken CLEAR_DIST px or more further from his own end before the flight is over
   //    (even all the way to the other goal: from there that is a clearance, not a shot)
   // (players' blocks: with the saves - endThreat)
-  var SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, CLEAR_SPEED = 500, CLEAR_DIST = 400, CLEAR_ZONE = W / 3, BLOCK_PACE = 150;
+  var SHOT_SPEED = 450, SHOT_GAP = 0.5, SHOT_LOOK = 2.5, CLEAR_SPEED = 500, CLEAR_DIST = 400, CLEAR_ZONE = W / 3, CLEAR_OPP_T = 2.0, BLOCK_PACE = 150, BLOCK_GAP = 0.06;
   var SHOT_TYPES = { goal: 1, hoop: 1, posts: 1 };
   // how close (px, as E.scoreGap measures) a hard kick at the goal has to come to be a shot off target: three
   // quarters of the goal's height over the bar, a ring's width off the ring, three quarters of the bar's height
@@ -3240,6 +3241,7 @@
       if (b.lastPid >= 0 && b.lastPid < 4) T.poss[b.lastPid] += DT;
       if (b.x > W / 2) T.terr[0] += DT; else if (b.x < W / 2) T.terr[1] += DT;
       if (shots) followShot(w, S, bi, b);
+      if (S) S.preVx[bi] = b.vx;
     }
   }
   // this step, did ball b hit the frame of the goal team D attacks: the bar over the goal mouth (not the roof of the
@@ -3300,7 +3302,10 @@
     }
     if (!f) {
       if (b.lastTeam < 0 || b.lastPid < 0 || last < 0 || w.time - last > 0.03) return; // (a flight starts right at a touch)
-      f = S.sf[bi] = { bi: bi, team: b.lastTeam, by: b.lastPid, last: last, x0: b.x, danger: S.futPrev[bi] === 1 - b.lastTeam, sp: 0, on: false, gap: Infinity, post: false, far: 0, maxX: b.lastTeam === 0 ? b.x : W - b.x };
+      var oppT = b.touchT[1 - b.lastTeam], inVx = S.preVx[bi];
+      var towardOwn = (b.lastTeam === 0 ? -inVx : inVx) > 50 || S.futPrev[bi] === 1 - b.lastTeam;
+      var underAtt = oppT >= 0 && last - oppT <= CLEAR_OPP_T && towardOwn;
+      f = S.sf[bi] = { bi: bi, team: b.lastTeam, by: b.lastPid, last: last, x0: b.x, danger: S.futPrev[bi] === 1 - b.lastTeam, underAtt: underAtt, sp: 0, on: false, gap: Infinity, post: false, far: 0, maxX: b.lastTeam === 0 ? b.x : W - b.x };
     }
     var D = f.team, age = w.time - f.last, sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
     if (age <= 0.15) f.sp = Math.max(f.sp, sp);
@@ -3322,8 +3327,8 @@
     if (on) { T.on[f.by]++; statAdd(f.by, 'shots'); } // (the players' table: shots on target)
     else if (off) T.off[f.by]++;
     if ((on || off) && f.post && goal !== D) T.wood[f.by]++;
-    // (v4.9.5) clearance must cross into the opponent's half (f.maxX > W / 2)
-    if (goal !== D && deep && !f.danger && f.sp >= CLEAR_SPEED && f.far >= CLEAR_DIST && f.maxX > W / 2) {
+    // clearance: from own third, while under attack (opponent touched <= 2s ago toward our goal), kicked hard across halfway
+    if (goal !== D && deep && f.underAtt && f.sp >= CLEAR_SPEED && f.far >= CLEAR_DIST && f.maxX > W / 2) {
       T.clear[f.by]++; statAdd(f.by, 'clears');
       if (G.dbg) G.dbg.push({ r: 'clear', t: f.last, round: G.round, by: f.by });
       fullRecEvent('clear', { by: f.by, team: D, bi: f.bi, t: f.last });
@@ -3840,7 +3845,7 @@
   // the app cannot download it itself, the browser does. The web version (always the newest) asks nothing.
   // the game's version (kept equal to VERSION_NAME of android/version.env - a test checks it), shown on the menu; the
   // app shows the version of its APK
-  var GAME_VERSION = '4.9.5';
+  var GAME_VERSION = '4.9.6';
   var UPD_API = 'https://api.github.com/repos/hungpt06013/ballgames-physics/releases/latest', UPD_APK = 'BallgamesPhysics.apk';
   var UPD_URL = 'https://github.com/hungpt06013/ballgames-physics/releases/download/';
   var upd = null, updRun = null, updAt = 0, updAsked = false; // (upd: the newer release { v, url, size, cur }; updRun: its download going on)

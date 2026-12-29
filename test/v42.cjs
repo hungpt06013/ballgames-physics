@@ -109,9 +109,11 @@ const E = require('../www/engine.js');
   let wood = null;
   for (const dy of dys) { const q = await sit({ ball: { x: 165 + 320, y: 450 + dy, vx: -1000, vy: 0 } }); if (q.wood[2] === 1 && q.score === '0-0') { wood = q; break; } }
   check('a shot off the crossbar: a shot off target, off the woodwork', !!wood && wood.off[2] === 1, JSON.stringify(wood));
+  r = await sit({ by: 'blue', ball: { x: 400, y: GR - 10, vx: -900, vy: 0 }, kick: { at: 0.05, x: 300, y: GR - 60, vx: 1400, vy: -500 } });
+  check('a defender booting the ball away from his own third under attack: a clearance (no shot, even toward the other goal)', r.clear[0] === 1 && r.on[0] === 0 && r.off[0] === 0, JSON.stringify(r));
   r = await sit({ by: 'red', ball: { x: 300, y: GR, vx: 0, vy: 0 }, kick: { at: 0.05, x: 300, y: GR - 60, vx: 1400, vy: -500 } });
-  check('a defender booting the ball away from his own third: a clearance (no shot, even toward the other goal)', r.clear[0] === 1 && r.on[0] === 0 && r.off[0] === 0, JSON.stringify(r));
-  r = await sit({ by: 'red', ball: { x: 900, y: GR, vx: 0, vy: 0 }, kick: { at: 0.05, x: 900, y: GR - 60, vx: 1400, vy: -500 } });
+  check('booting the ball away from his own third without being attacked: no clearance', r.clear[0] === 0, JSON.stringify(r));
+  r = await sit({ by: 'blue', ball: { x: 950, y: GR - 10, vx: -900, vy: 0 }, kick: { at: 0.05, x: 900, y: GR - 60, vx: 1400, vy: -500 } });
   check('the same kick from the middle: no clearance', r.clear[0] === 0, JSON.stringify(r));
 
   console.log('--- on the screen ---');

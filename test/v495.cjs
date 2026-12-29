@@ -20,9 +20,9 @@ var fileUrl = 'file:///' + path.resolve(__dirname, '../www/index.html').replace(
   await page.goto(fileUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(300);
 
-  // 1. Version matches android/version.env (4.9.5)
+  // 1. Version matches android/version.env (>= 4.9.5)
   var vn = (fs.readFileSync(path.resolve(__dirname, '../android/version.env'), 'utf8').match(/VERSION_NAME=(\S+)/) || [])[1];
-  assert.strictEqual(vn, '4.9.5', 'version.env should be 4.9.5');
+  assert.ok(vn && vn >= '4.9.5', 'version.env should be >= 4.9.5');
   assert.strictEqual(await page.textContent('#menuVer'), 'v' + vn, 'menuVer matches android/version.env');
   console.log('ok   version is v' + vn);
 

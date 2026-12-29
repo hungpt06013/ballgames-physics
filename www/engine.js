@@ -15,14 +15,14 @@
   // ---- player geometry (local frame: lx forward, ly up from the feet) ----
   var COM_H = 95, HIP_H = 80, SHOULDER_H = 138;
   var BODY = [[-4, 10, 10], [-3, 44, 9], [0, 78, 14], [0, 103, 15], [0, 128, 15], [2, 158, 19]];
-  var LEG = [[36, 9], [67, 11]];
+  var LEG = [[36, 8], [67, 9]];
   var NB = BODY.length, NS = NB + LEG.length;
   var HEAD = 5;
   var RAD = new Float64Array(NS);
   for (var ri = 0; ri < NB; ri++) RAD[ri] = BODY[ri][2];
   for (ri = 0; ri < LEG.length; ri++) RAD[NB + ri] = LEG[ri][1];
   var P_MASS = 5, P_INERTIA = 2600;
-  var LEG_REST = -0.12, LEG_KICK = 1.95, KICK_REACH = 12;
+  var LEG_REST = -0.12, LEG_KICK = 1.95, KICK_REACH = 0;
   // v4.4: in basketball (a sport with limb: 'arm') a press swings the arms instead of the leg - the same two circles
   // (elbow, hand), from the shoulder (ARM_H up from the feet): held ready in front at rest (a ball coming at him meets
   // the hands first), up over the head pressed; a held press keeps them up (a block) and the player upright in the air
@@ -49,14 +49,14 @@
   // overlaps are worked out mostly through speed (moving apart at up to PP_SEP_V px/s, as smoothly as any other motion)
   // and only a little by moving the bodies (at most PP_STEP px per pass), so nobody jumps from one frame to the next
   var PP_SLOP = 1.5, PP_SEP_K = 20, PP_SEP_V = 400, PP_POS_K = 0.2, PP_STEP = 0.5, PP_E = 0.2;
-  var POP_TIME = 0.16, POP_REACH = 6, POP_SIN = Math.sin(1.3), POP_COS = Math.cos(1.3);
+  var POP_TIME = 0.16, POP_REACH = 0, POP_SIN = Math.sin(1.3), POP_COS = Math.cos(1.3);
   // (v4.6) soccer (a sport with tire: true): a player whose button has not been down for IDLE_T s tires - he sinks
   // onto bent knees over IDLE_SINK s, at most CROUCH_D px lower (about a quarter of his height: high shots go over
   // him). His lean and sway, and so his jump, stay as ever; a press stands him straight up again at once (the drawing
   // shows him springing up), so what follows - the kick, the jump, a save - is exactly what it would have been
   var IDLE_T = 12, IDLE_SINK = 3, CROUCH_D = 44;
-  // (v4.6) with the arms (basketball) the feet reach a ball on the floor farther at take-off: POP_REACH_ARM
-  var POP_REACH_ARM = 42;
+  // (v4.6) with the arms (basketball) extra reach at take-off removed to prevent phantom air hits
+  var POP_REACH_ARM = 0;
   var GETUP_DELAY = 0.3, RISE_TIME = 2;
   // (v4.9) strict grounded check: no mid-air jumps near the ground (JUMP_KEEP still buffers early presses for landing)
   var JUMP_KEEP = 0.2, GROUND_CT = 0.03;
@@ -961,12 +961,36 @@
   // other, piled up) are eased apart sideways after STICK_T s, always the same way, and when one of them is against
   // a wall or a post the other one moves. `k`: the pair (w.stick[k] how long it has been touching, w.side[k] the way
   // they are eased apart), `part`: the share of a step of this call.
+  // zero-alloc closest points between segments (ax1,ay1)-(ax2,ay2) and (bx1,by1)-(bx2,by2)
+  var tmpSS = [0, 0, 0, 0];
+  function segSegClosest(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2, out) {
+    var d1x = ax2 - ax1, d1y = ay2 - ay1, d2x = bx2 - bx1, d2y = by2 - by1;
+    var rx = ax1 - bx1, ry = ay1 - by1;
+    var a = d1x * d1x + d1y * d1y, e = d2x * d2x + d2y * d2y, f = d2x * rx + d2y * ry;
+    var s, t;
+    if (a <= 1e-9 && e <= 1e-9) { s = t = 0; }
+    else if (a <= 1e-9) { s = 0; t = Math.max(0, Math.min(1, f / e)); }
+    else {
+      var c = d1x * rx + d1y * ry;
+      if (e <= 1e-9) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
+      else {
+        var b = d1x * d2x + d1y * d2y, denom = a * e - b * b;
+        s = denom > 1e-9 ? Math.max(0, Math.min(1, (b * f - c * e) / denom)) : 0;
+        t = (b * s + f) / e;
+        if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
+        else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - c) / a)); }
+      }
+    }
+    out[0] = ax1 + d1x * s; out[1] = ay1 + d1y * s;
+    out[2] = bx1 + d2x * t; out[3] = by1 + d2y * t;
+  }
+  var CAP_PAIRS = [[0, 1, 0, 1, 8, 8], [0, 1, 1, 2, 8, 9], [1, 2, 0, 1, 9, 8], [1, 2, 1, 2, 9, 9], [0, 1, 2, 5, 8, 14], [1, 2, 2, 5, 9, 14], [2, 5, 0, 1, 14, 8], [2, 5, 1, 2, 14, 9]];
   function playerPlayer(w, k, A, B, part) {
     var dx = B.x - A.x, dy = B.y - A.y, lim = 115 * (A.sc + B.sc);
     if (dx * dx + dy * dy > lim * lim) { w.stick[k] = 0; w.side[k] = 0; return; }
     var mates = A.team === B.team, touch = false;
-    var rdx = dx;
-    var side = w.side[k] || (Math.abs(rdx) > 0.5 ? (rdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : (A.id < B.id ? 1 : -1))));
+    var rdx = dx, prevDx = (B.x - B.vx * DT) - (A.x - A.vx * DT), sdx = Math.abs(prevDx) > 1 ? prevDx : rdx;
+    var side = w.side[k] || (Math.abs(sdx) > 0.5 ? (sdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : (A.id < B.id ? 1 : -1))));
     var snx = 0, sny = 0, sum = 0, deepest = 0, pcx = 0, pcy = 0, ia = 0, jb = 0, onA = false, onB = false, i, j;
     for (i = 0; i < NS; i++) {
       for (j = 0; j < NS; j++) {
@@ -982,6 +1006,21 @@
         if (pen > deepest) { deepest = pen; ia = i; jb = j; }
         if (ny > 0.6) onA = true; else if (ny < -0.6) onB = true;
       }
+    }
+    // continuous body capsules close the shin/thigh gaps between BODY[0], BODY[1], BODY[2] so fast players can't phase through
+    for (i = 0; i < CAP_PAIRS.length; i++) {
+      var cp = CAP_PAIRS[i], a1 = cp[0], a2 = cp[1], b1 = cp[2], b2 = cp[3];
+      var cr = cp[4] * A.sc + cp[5] * B.sc;
+      segSegClosest(A.sx[a1], A.sy[a1], A.sx[a2], A.sy[a2], B.sx[b1], B.sy[b1], B.sx[b2], B.sy[b2], tmpSS);
+      var cnx0 = tmpSS[2] - tmpSS[0], cny0 = tmpSS[3] - tmpSS[1], cd2 = cnx0 * cnx0 + cny0 * cny0;
+      if (cd2 >= cr * cr || cd2 < 1e-9) continue;
+      touch = true;
+      var cd = Math.sqrt(cd2), cpen = cr - cd;
+      cnx0 /= cd; cny0 /= cd;
+      snx += cnx0 * cpen; sny += cny0 * cpen; sum += cpen;
+      pcx += (tmpSS[0] + cnx0 * cp[4] * A.sc) * cpen; pcy += (tmpSS[1] + cny0 * cp[4] * A.sc) * cpen;
+      if (cpen > deepest) { deepest = cpen; ia = a1; jb = b1; }
+      if (cny0 > 0.6) onA = true; else if (cny0 < -0.6) onB = true;
     }
     if (sum > 0) {
       // the way they are pushed apart (from A towards B)
@@ -1024,10 +1063,11 @@
       var over = deepest - PP_SLOP;
       if (over > 0) {
         // overlapping: they move apart at a speed that grows with the overlap (no spin: nobody is tipped over)
-        var tgt = Math.min(PP_SEP_V, over * PP_SEP_K), vrel = (B.vx - A.vx) * cnx + (B.vy - A.vy) * cny;
+        var sepV = over > 8 ? 650 : PP_SEP_V;
+        var tgt = Math.min(sepV, over * PP_SEP_K), vrel = (B.vx - A.vx) * cnx + (B.vy - A.vy) * cny;
         if (vrel < tgt) separate(A, B, cnx, cny, tgt - vrel, shA, shB, mates);
-        // (v4.9) prevent fast-moving players from tunneling/phasing straight through each other's centre
-        var c = over <= 4 ? Math.min(over * PP_POS_K, PP_STEP) * 2 : Math.min(over * 0.42, 4.5);
+        // prevent fast-moving players from tunneling/phasing straight through each other's centre
+        var c = over <= 4 ? Math.min(over * PP_POS_K, PP_STEP) * 2 : Math.min(over * 0.48, 6.5);
         shiftPlayer(A, -cnx * c * shA, -cny * c * shA); shiftPlayer(B, cnx * c * shB, cny * c * shB);
       }
     }
@@ -1300,8 +1340,8 @@
   // The swinging leg is checked as a whole capsule (hip -> foot) so a ball anywhere along
   // the sweep gets kicked, and it always leaves at least at the map's kick angle.
   function legKick(w, b, p, P, boost) {
-    var R = P.ballR, hl = ((p.arm ? ARM_H : HIP_H) - COM_H) * p.sc;
-    var hx = p.x + Math.sin(p.a) * hl, hy = p.y - Math.cos(p.a) * hl;
+    var R = P.ballR, hl = ((p.arm ? ARM_H : HIP_H) - COM_H) * p.sc, ca = Math.cos(p.a), sa = Math.sin(p.a), f = p.f;
+    var hx = p.x + sa * hl, hy = p.y - ca * hl;
     var fx = p.sx[NS - 1], fy = p.sy[NS - 1];
     var dx = fx - hx, dy = fy - hy, l2 = dx * dx + dy * dy;
     var t = ((b.x - hx) * dx + (b.y - hy) * dy) / l2;
@@ -1309,14 +1349,15 @@
     if (t > 1) t = 1;
     var cx = hx + dx * t, cy = hy + dy * t;
     var nx = b.x - cx, ny = b.y - cy, d = Math.sqrt(nx * nx + ny * ny);
-    var rr = (P.shapeN && d >= 1e-6 ? reachTo(b, P, -nx / d, -ny / d) : R) + p.rad[NS - 1] + KICK_REACH; // (a ball with corners: as far as it reaches that way)
+    var segR = (p.arm ? ARM[0][1] + (ARM[1][1] - ARM[0][1]) * t : 7.5 + (9 - 7.5) * t) * p.sc;
+    var rr = (P.shapeN && d >= 1e-6 ? reachTo(b, P, -nx / d, -ny / d) : R) + segR + KICK_REACH; // (a ball with corners: as far as it reaches that way)
     if (d >= rr || d < 1e-6) return;
     nx /= d; ny /= d;
-    if (p.arm && nx * p.f < ARM_FWD) { nx = p.f * ARM_FWD; ny = -ARM_FWD_UP; }
-    else if (ny > -P.liftSin) { nx = p.f * P.liftCos; ny = -P.liftSin; }
+    if (p.arm && nx * f < ARM_FWD) { nx = f * ARM_FWD; ny = -ARM_FWD_UP; }
+    else if (ny > -P.liftSin) { nx = f * P.liftCos; ny = -P.liftSin; }
     // contact velocity: body motion + leg swing at that point of the leg
     var rx = cx - p.x, ry = cy - p.y, s = t * (p.arm ? ARM : LEG)[1][0] * p.sc;
-    var ca = Math.cos(p.a), sa = Math.sin(p.a), sp = Math.sin(p.leg), cp = Math.cos(p.leg), f = p.f;
+    var sp = Math.sin(p.leg), cp = Math.cos(p.leg);
     var tx = ca * f * cp + sa * sp, ty = sa * f * cp - ca * sp;
     var vpx = p.vx - p.w * ry + p.legW * s * tx, vpy = p.vy + p.w * rx + p.legW * s * ty;
     var vn = (b.vx - vpx) * nx + (b.vy - vpy) * ny;
