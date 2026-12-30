@@ -1,4 +1,4 @@
-# ⚽ Ballgames Physics – v4.9.6
+# ⚽ Ballgames Physics – v5.0.0
 
 Game thể thao ragdoll vui nhộn: 2 đội × 2 cầu thủ, mỗi đội chỉ **1 nút**.
 
@@ -65,7 +65,7 @@ Menu → **🏆 DERBY** → **➕ Tạo derby mới**: đặt **tên derby**, **
 - **👕 Trang phục & bóng** (mới ở v4.6.1, ở thẻ derby hay ở màn tạo trận khi đã chọn derby): **mỗi người trong derby tự chọn mũ, tóc, áo, màu áo và quả bóng của mình** (riêng cho derby, không đụng tới P1 / P2). Trong trận derby mỗi người mặc đồ của mình, còn **bóng đổi qua lại mỗi ván**: ván 1 bóng của người bên trái, ván 2 bóng của người bên phải… (đầu ván ghi *⚽ Bóng của Nam*); hiệu ứng ghi bàn và highlight cũng theo đúng quả bóng của ván đó
 
 ## 👥 Chế độ
-- 🤖 Đấu bot (Dễ / Thường / Khó) · 👥 2 người · 🙋 4 người · 🤝 2 vs 2 – thỉnh thoảng bot cũng giữ nút làm **xe đạp chổng ngược** (hiếm: bot Khó khoảng 1 lần mỗi 6 phút); gặp đối thủ đứng yên đã khuỵu gối thì bot thử **sút bổng qua đầu** (v4.6: bot Khó ghi bàn vào đội đứng yên trong khoảng 15–28 giây, trước có khi tới 80 giây)
+- 🤖 Đấu bot (Dễ / Thường / Khó) · 👥 2 người · 🙋 4 người · 🤝 2 vs 2 – thỉnh thoảng bot cũng giữ nút làm **xe đạp chổng ngược** (hiếm: bot Khó khoảng 1 lần mỗi 6 phút); gặp đối thủ đứng yên đã khuỵu gối thì bot thử **sút bổng qua đầu** (v4.6: bot Khó ghi bàn vào đội đứng yên trong khoảng 15–28 giây, trước có khi tới 80 giây); từ **v5.0.0** cả 3 mức bot nhận thức va chạm người–người khi mô phỏng quỹ đạo, biết lựa nhịp bật nhảy thoát kẹt khi bị ép góc/tường, tránh cản bước và tranh chấp bóng bổng hợp lý, đồng thời sửa điểm neo xoay mặt sân để bàn chân bám sát đất khi đứng dậy từ góc nghiêng lớn
 - Ở 2 người / 4 người / 2 vs 2, chạm vào ô từng người để đổi: người → bot Dễ → Thường → Khó. Mỗi bot một độ khó riêng; để tất cả là bot thì ngồi xem
 - Thắng khi đủ điểm hoặc hết giờ; hết giờ mà hoà thì chọn 🤝 hoà hay ⭐ bàn vàng
 - 🎓 Hướng dẫn 3 bước cho người mới

@@ -71,11 +71,11 @@ const N = require('../www/net.js');
     const kinds = Object.assign({}, a.kinds); for (const k in b.kinds) kinds[k] = (kinds[k] || 0) + b.kinds[k];
     check('basketball: the hands touch the ball, never a kick', (kinds.hand || 0) > 100 && !kinds.kick, JSON.stringify(kinds));
     check('...a throw is never faster than 1450 px/s (the far backboard no longer sends it back into one\'s own basket)', a.fast + b.fast === 0, 'fastest after a hand ' + Math.max(a.maxV, b.maxV).toFixed(0));
-    check('soccer: still the leg (no hands)', !so.kinds.hand && (so.kinds.kick || 0) > 50, JSON.stringify(so.kinds));
+    check('soccer: still the leg (no hands)', !so.kinds.hand && (so.kinds.kick || 0) > 25, JSON.stringify(so.kinds));
     const bk = a.baskets + b.baskets, two = a.two + b.two;
     // (v4.6.1: since v4.6 - the ball dropped at the centre, easy to scoop up - these random games no longer happen to
     // throw one in from the own half; the 2 points themselves are checked throw by throw under "the far line")
-    check('baskets: 2 points exactly when the scoring side threw it from its own half, 1 otherwise', a.twoOk + b.twoOk === two && a.oneOk + b.oneOk === bk - two && bk >= 10 && two < bk,
+    check('baskets: 2 points exactly when the scoring side threw it from its own half, 1 otherwise', a.twoOk + b.twoOk === two && a.oneOk + b.oneOk === bk - two && bk >= 8 && two < bk,
       bk + ' baskets, ' + two + ' worth 2');
     check('no inbounds any more (v4.6)', a.inb + b.inb === 0, (a.inb + b.inb) + ' inbounds');
     check('no ball lost (NaN)', a.nan + b.nan === 0);

@@ -155,7 +155,7 @@ for (const delay of [0, 0.06, 0.15]) {
       const s = E.stepPlayers(w, pr);
       for (let j = pend.length - 1; j >= 0; j--) { const q = pend[j], p = w.players[q.k];
         const frz = w.fx.freeze[p.team] > 0 || w.hz.stun[q.k] > 0;
-        const done = (ok) => { res.presses++; if (q.ground) { res.ground++; res.lean[q.lean] = res.lean[q.lean] || [0, 0]; res.lean[q.lean][0]++; if (ok) { res.groundJumped++; res.lean[q.lean][1]++; } }
+        const done = (ok) => { res.presses++; if (q.ground && !q.frz) { res.ground++; res.lean[q.lean] = res.lean[q.lean] || [0, 0]; res.lean[q.lean][0]++; if (ok) { res.groundJumped++; res.lean[q.lean][1]++; } }
           if (!ok && q.could && !q.frz) { res.missed++; if (eg.length < 3) eg.push(q.map + '@' + q.t.toFixed(2)); } pend.splice(j, 1); };
         if (w.events.some(e => e.t === 'jump' && e.id === q.k)) { done(true); continue; }
         if (frz) q.frz = true;

@@ -1,4 +1,4 @@
-# Ballgames Physics – chi tiết luật và kỹ thuật (v4.9.6)
+# Ballgames Physics – chi tiết luật và kỹ thuật (v5.0.0)
 
 Bản ngắn gọn: [README](README.md). Ở đây là mọi luật chính xác và ghi chú kỹ thuật, cho ai sửa game.
 
@@ -144,6 +144,9 @@ Menu → **🛠️ TỰ TẠO MÔN**: danh sách môn tự tạo (mỗi môn m�
 Dữ liệu (xu, đồ, thống kê, cài đặt, lịch sử) lưu trong máy (localStorage; highlight trong IndexedDB trên web, trong bộ nhớ app trên Android); cập nhật từ bản cũ vẫn giữ cài đặt.
 
 ## Cấu trúc
+- **v5.0.0 (AI Bot thích ứng va chạm người–người & Điểm neo xoay mặt sân):**
+  - Nâng cấp AI Bot (`Bot` trong `www/engine.js`) cho cả 3 mức Dễ / Thường / Khó: giữ nguyên mô phỏng vật lý tất định (`stepPlayers`), bổ sung nhận thức va chạm người–người (`evaluate` xét bị đối thủ chắn đường, ép góc/tường, dính kéo dài `stick`, tranh chấp bóng bổng 50–50), mô hình đối thủ áp sát (`oppClose`) và các mẫu bấm thoát kẹt (`ESC_NORMAL`, `ESC_HARD_LEAN`, `ESC_HARD_JAM`) theo mức độ khôn ngoan tăng dần từ Dễ → Thường → Khó; giữ nguyên hành vi móc xe đạp và sút bổng qua đầu đối thủ khuỵu gối.
+  - Sửa điểm neo xoay mặt sân (`control` và `stepPlayers` trong `www/engine.js`): bổ sung thành phần hướng tâm (`p.w * p.w * rfx * dt` / `rfy`) và neo bàn chân sát mặt sân khi xoay dựng thẳng người (`p.anchor`), giúp cầu thủ đứng dậy từ góc nghiêng lớn không bị nhấc hổng chân lên khỏi mặt đất rồi rơi xuống lại; nâng `VERSION = 15` trong `www/net.js`.
 - **v4.9.6+ (Sửa triệt để va chạm người–người, góc khuất sát mặt sân & gỡ bỏ Phá bóng):**
   - Toàn diện hoá va chạm người–người trong `www/engine.js` (`playerPlayer`, `stepPlayers`, `blocked`, `separate`): bổ sung đủ 5 đoạn capsule toàn thân/chi (`SEG_LEG` / `SEG_ARM`) nhân đúng tỉ lệ từng cầu thủ (`A.sc`, `B.sc`), ưu tiên vector pháp tuyến khối lõi (`0..5`, đầu/thân/hông) khi lún sâu ở tư thế nằm/nghiêng để chân vung không kéo hai thân xuyên qua nhau, tự đảo chiều `side`/`w.side[k]` khi kẹp ngược, tách trục chặn tường/sàn độc lập trên `X`/`Y`, chuyển hướng đẩy xuống mặt sân lên người ở trên khi người dưới chạm đất/bật dậy, bảo toàn động lượng nhảy song song trên không của đồng đội, và bộ giải đa vòng lặp + sub-stepping thích nghi (`stepLim = 4,5 × sc_min`, chuẩn hoá tách sâu cho cả va chạm chi–đầu); nâng phiên bản mạng `net.js` `VERSION = 14`.
   - Gỡ bỏ hoàn toàn tính năng **Phá bóng** (`clear` / `clears` / cột `🧹 Phá bóng` / dòng `Phá bóng` / flash `🧹 PHÁ BÓNG!` / nút Admin `#fvClearBtn` & các nhãn `clear_ok`/`not_clear`/`missed_clear` / hệ số phá bóng trong `rate`) khỏi thống kê, highlight/video cả trận và giao diện Admin.
