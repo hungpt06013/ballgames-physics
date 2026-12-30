@@ -939,14 +939,16 @@
   }
 
   // can p not be pushed along (nx, ny)? (a wall / post that way, or the ground under him when pushed down)
-  function blocked(p, nx, ny) { return (nx < -0.3 && (p.cblk & 1)) || (nx > 0.3 && (p.cblk & 2)) || (ny > 0.5 && (p.cblk & 4)); }
+  function blocked(p, nx, ny) { return (nx < -0.3 && (p.cblk & 1)) || (nx > 0.3 && (p.cblk & 2)) || (ny > 0.15 && (p.cblk & 4)); }
   // A and B move apart along (nx, ny) by dv more (A one way, B the other; shA / shB: how it is shared). Team-mates are
   // only pushed sideways, and the one in front is never sent off faster: first whoever runs into the other is slowed
   // down, then the one behind steps back (the one in front moves only when the one behind can't, and only on the
   // ground), so a team-mate can't launch another
   function separate(A, B, nx, ny, dv, shA, shB, mates) {
     if (!mates) { A.vx -= nx * dv * shA; A.vy -= ny * dv * shA; B.vx += nx * dv * shB; B.vy += ny * dv * shB; return; }
-    var a = shA > 0 ? Math.min(dv * shA, Math.max(0, A.vx * nx)) : 0, b = shB > 0 ? Math.min(dv * shB, Math.max(0, -B.vx * nx)) : 0;
+    var brA = shA > 0 ? shA : (nx * A.f < 0 ? 0.5 : 0), brB = shB > 0 ? shB : (nx * B.f > 0 ? 0.5 : 0);
+    var a = brA > 0 ? Math.min(dv * brA, Math.max(0, A.vx * nx)) : 0, b = brB > 0 ? Math.min(dv * brB, Math.max(0, -B.vx * nx)) : 0;
+    if (a + b > dv) { var sBr = dv / (a + b); a *= sBr; b *= sBr; }
     var rest = dv - a - b;
     if (rest > 0) {
       var backA = nx * A.f > 0; // B is in front of A: A is the one behind
@@ -993,8 +995,8 @@
     var prevDx = (B.x - B.vx * DT) - (A.x - A.vx * DT);
     var sdx = Math.abs(dx) > 0.5 ? dx : (Math.abs(prevDx) > 0.5 ? prevDx : 0);
     var dirNow = sdx !== 0 ? (sdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : symTie));
-    var side = (Math.abs(dx) < sepRange && w.side[k]) ? w.side[k] : dirNow;
-    var snx = 0, sny = 0, sum = 0, deepest = 0, pcx = 0, pcy = 0, ia = 0, jb = 0, onA = false, onB = false, i, j;
+    var side = w.side[k] ? w.side[k] : dirNow;
+    var snx = 0, sny = 0, sum = 0, csnx = 0, csny = 0, csum = 0, deepest = 0, deepCore = 0, dnx = 0, dny = 0, cdnx = 0, cdny = 0, pcx = 0, pcy = 0, ia = 0, jb = 0, onA = false, onB = false, i, j;
     for (i = 0; i < NS; i++) {
       for (j = 0; j < NS; j++) {
         var nx = B.sx[j] - A.sx[i], ny = B.sy[j] - A.sy[i], rr = A.rad[i] + B.rad[j];
@@ -1013,7 +1015,11 @@
         pen = rr - d;
         snx += nx * pen; sny += ny * pen; sum += pen;
         pcx += (A.sx[i] + nx * A.rad[i]) * pen; pcy += (A.sy[i] + ny * A.rad[i]) * pen;
-        if (pen > deepest) { deepest = pen; ia = i; jb = j; }
+        if (pen > deepest) { deepest = pen; ia = i; jb = j; dnx = nx; dny = ny; }
+        if (i < NB && j < NB) {
+          csnx += nx * pen; csny += ny * pen; csum += pen;
+          if (pen > deepCore) { deepCore = pen; cdnx = nx; cdny = ny; }
+        }
         if (ny > 0.6) onA = true; else if (ny < -0.6) onB = true;
       }
     }
@@ -1046,64 +1052,139 @@
           cpen = cr - cd;
           snx += cnx0 * cpen; sny += cny0 * cpen; sum += cpen;
           pcx += (tmpSS[0] + cnx0 * ra) * cpen; pcy += (tmpSS[1] + cny0 * ra) * cpen;
-          if (cpen > deepest) { deepest = cpen; ia = a1; jb = b1; }
+          if (cpen > deepest) { deepest = cpen; ia = a1; jb = b1; dnx = cnx0; dny = cny0; }
+          if (i < 3 && j < 3) {
+            csnx += cnx0 * cpen; csny += cny0 * cpen; csum += cpen;
+            if (cpen > deepCore) { deepCore = cpen; cdnx = cnx0; cdny = cny0; }
+          }
           if (cny0 > 0.6) onA = true; else if (cny0 < -0.6) onB = true;
         }
       }
     }
     if (sum > 0) {
-      if (!w.side[k] && Math.abs(snx) > 0.35 * sum) side = snx > 0 ? 1 : -1;
-      // the way they are pushed apart (from A towards B)
+      var msc = Math.min(A.sc, B.sc);
+      // when core hitboxes (head/torso/hips) overlap, prioritize core normals so extended legs can't pull tilted bodies into each other
+      var unx = csum > 0 ? csnx : snx, uny = csum > 0 ? csny : sny, usum = csum > 0 ? csum : sum;
+      var uLen = Math.sqrt(unx * unx + uny * uny);
+      // never keep an old `side` (e.g. from COM dx or an earlier foot brush) that pushes colliding cores deeper together
+      var loA = A.cblk & 4, loB = B.cblk & 4;
+      if (!loA) for (i = 0; i < NS; i++) if (A.sy[i] + A.rad[i] >= GROUND - 2 * A.sc) { loA = 4; break; }
+      if (!loB) for (i = 0; i < NS; i++) if (B.sy[i] + B.rad[i] >= GROUND - 2 * B.sc) { loB = 4; break; }
+      var dxSign = dx > 0 ? 1 : (dx < 0 ? -1 : 0), comClear = !loA && !loB && Math.abs(dx) > 48 * msc;
+      if (!w.side[k] && uLen > 0.25 * usum && Math.abs(unx) > 0.25 * uLen && !(comClear && dxSign * unx < 0)) side = unx > 0 ? 1 : -1;
+      else if (deepCore > 2.5 * msc && csum > 0 && unx * side < -0.25 * csum && !(comClear && dxSign * unx < 0)) side = unx > 0 ? 1 : -1;
+      else if (comClear && dxSign !== side && (uLen < 0.25 * usum || unx * dxSign >= -0.1 * uLen)) { side = dxSign; if (deepCore < 2 * msc) w.side[k] = side; }
+      else if (deepCore < 2 * msc && uLen > 0.25 * usum && unx * side < -0.35 * uLen && dx * side < -16 * msc) { side = unx > 0 ? 1 : -1; w.side[k] = side; }
+      // also check ground proximity directly in case this pass runs before playerStatic saw a 0.5px floor drop
+      // straddling from above (one player's legs spread around a grounded player's head/body) or landing directly on top
+      var straddleA = !!loB && dy > 30 * msc && (A.vy > -180 || deepCore > 3 * msc) && (ia >= NB || jb >= NB) && Math.abs(unx) < 0.78 * usum;
+      var straddleB = !!loA && dy < -30 * msc && (B.vy > -180 || deepCore > 3 * msc) && (ia >= NB || jb >= NB) && Math.abs(unx) < 0.78 * usum;
+      var up0 = uny >= 0 ? A : B, lo0 = uny >= 0 ? B : A;
+      var upD = Math.abs(dy) > 25 * msc ? (dy > 0 ? A : B) : up0, loD = upD === A ? B : A;
+      var lo0Grounded = loD === A ? !!loA : !!loB;
+      // avoid false mateVert during parallel mid-air flips (jumpFront) where neither player is grounded and neither is falling fast onto lower
+      var mateDrop = !lo0Grounded && Math.abs(dy) > 25 * msc && upD.vy > -80 && (upD.vy - loD.vy) > 220 && !(A.vy < -150 && B.vy < -150) && deepCore > 3 * msc;
+      var vertAllowed = lo0Grounded || mateDrop;
+      var mateVert = mates && (straddleA || straddleB || (vertAllowed && (Math.abs(uny) > 0.25 * usum || mateDrop) && (Math.abs(dy) > 12 * msc || deepCore > 3.5 * msc)));
       var cnx, cny;
-      if (mates) { cnx = side; cny = 0; } else {
-        var snLen = Math.sqrt(snx * snx + sny * sny);
-        var hook = 1 - snLen / sum;
-        if (snLen < 1e-6) { cnx = side; cny = 0; }
-        else {
-          cnx = snx / sum + side * hook; cny = sny / sum;
+      if (mates && !mateVert) { cnx = side; cny = 0; }
+      else if (mates && mateVert) {
+        var upM = straddleA ? A : (straddleB ? B : (Math.abs(dy) > 25 * msc ? upD : up0)), loM = upM === A ? B : A;
+        if (straddleA || straddleB) {
+          cnx = (unx / usum) * 0.4 + side * 0.2;
+          cny = upM === A ? 0.9 : -0.9;
+        } else {
+          cnx = unx / usum + side * (1 - uLen / usum) * 0.45;
+          cny = uny / usum;
+          // when lower teammate is on ground or upper is dropping onto lower, always bias upward (-y on upM)
+          var needSign = upM === A ? 1 : -1;
+          if (((loM === A ? loA : loB) || mateDrop) && cny * needSign < 0.35) cny = needSign * 0.55;
+        }
+        var mcl = Math.sqrt(cnx * cnx + cny * cny);
+        if (mcl > 1e-6) { cnx /= mcl; cny /= mcl; } else { cnx = side; cny = 0; }
+      } else {
+        var hook = 1 - uLen / usum;
+        if (uLen < 1e-6) { cnx = side; cny = 0; }
+        else if (straddleA || straddleB) {
+          cnx = (unx / usum) * 0.4 + side * 0.2;
+          cny = straddleA ? 0.9 : -0.9;
+          var scl = Math.sqrt(cnx * cnx + cny * cny);
+          if (scl > 1e-6) { cnx /= scl; cny /= scl; } else { cnx = side; cny = 0; }
+        } else {
+          cnx = unx / usum + side * hook; cny = uny / usum;
           var cl = Math.sqrt(cnx * cnx + cny * cny);
           if (cl > 1e-6) { cnx /= cl; cny /= cl; } else { cnx = side; cny = 0; }
         }
+        // never push grounded player downward or flip normal into grounded player when upper opponent is above
+        if (loA && B.y < A.y - 25 * msc && cny > 0.05) {
+          cny = straddleB ? -0.7 : 0;
+          if (Math.abs(cnx) < 0.2) cnx = side;
+          var clA = Math.sqrt(cnx * cnx + cny * cny); cnx /= clA; cny /= clA;
+        } else if (loB && A.y < B.y - 25 * msc && cny < -0.05) {
+          cny = straddleA ? 0.7 : 0;
+          if (Math.abs(cnx) < 0.2) cnx = side;
+          var clB = Math.sqrt(cnx * cnx + cny * cny); cnx /= clB; cny /= clB;
+        }
+        // if deep core overlap opposes multi-contact summed normal, use deepest core normal (clamped safely for ground)
+        if (!straddleA && !straddleB && deepCore > 5 * msc && cnx * cdnx + cny * cdny < -0.15) {
+          cnx = cdnx; cny = cdny;
+          if (loA && B.y < A.y - 25 * msc && cny > 0) { cny = 0; cnx = cdnx >= 0 ? 1 : -1; }
+          if (loB && A.y < B.y - 25 * msc && cny < 0) { cny = 0; cnx = cdnx >= 0 ? 1 : -1; }
+        }
       }
-      // chain-propagate static wall/floor blocking so stacked players can't be pushed into walls/floor
-      var blkA = blocked(A, -cnx, -cny), blkB = blocked(B, cnx, cny);
+      // chain-propagate static wall/floor blocking per axis so corner-pinned players slide along free axes instead of locking 50/50 into walls/floor
+      var blkAx = (cnx > 0.25 && (A.cblk & 1)) || (cnx < -0.25 && (A.cblk & 2));
+      var blkBx = (cnx < -0.25 && (B.cblk & 1)) || (cnx > 0.25 && (B.cblk & 2));
+      var blkAy = cny < -0.15 && ((A.cblk & 4) || loA);
+      var blkBy = cny > 0.15 && ((B.cblk & 4) || loB);
+      var blkA = blkAx || blkAy, blkB = blkBx || blkBy;
       var shA = A.invM / (A.invM + B.invM), shB = 1 - shA;
       if (blkB && !blkA) { shA = 1; shB = 0; }
       else if (blkA && !blkB) { shA = 0; shB = 1; }
+      var shAx = blkBx && !blkAx ? 1 : (blkAx && !blkBx ? 0 : shA), shBx = 1 - shAx;
+      var shAy = blkBy && !blkAy ? 1 : (blkAy && !blkBy ? 0 : shA), shBy = 1 - shAy;
       if (cnx > 0.5 && (A.cblk & 1)) B.cblk |= 1;
       if (cnx < -0.5 && (B.cblk & 1)) A.cblk |= 1;
       if (cnx < -0.5 && (A.cblk & 2)) B.cblk |= 2;
       if (cnx > 0.5 && (B.cblk & 2)) A.cblk |= 2;
-      if (cny < -0.5 && (A.cblk & 4)) B.cblk |= 4;
-      if (cny > 0.5 && (B.cblk & 4)) A.cblk |= 4;
+      if (cny < -0.5 && (loA)) B.cblk |= 4;
+      if (cny > 0.5 && (loB)) A.cblk |= 4;
       var cx = pcx / sum, cy = pcy / sum, rax = cx - A.x, ray = cy - A.y, rbx = cx - B.x, rby = cy - B.y;
       if (mates) {
         // team-mates don't knock each other about or launch the one in front: only the approaching speed is checked
         var into = (A.vx - B.vx) * side;
         if (into > 0) { if (A.vx * side > -B.vx * side) A.vx -= side * into; else B.vx += side * into; }
         // one coming down onto a team-mate stops on him instead of sinking into him (and slides off)
-        var up = sny > 0 ? A : B, lo = sny > 0 ? B : A;
-        if (sny * sny > 0.36 * (snx * snx + sny * sny)) {
-          if (lo.cblk & 4) up.cblk |= 4;
+        var up = straddleA ? A : (straddleB ? B : (loA && B.y < A.y - 20 * msc ? B : (loB && A.y < B.y - 20 * msc ? A : upD)));
+        var lo = up === A ? B : A, loG = up === A ? !!loB : !!loA, upG = up === A ? !!loA : !!loB;
+        if (mateVert) {
+          if (loG) up.cblk |= 4;
           var effPM = part > 0 ? part : 0.25;
-          if ((lo.blk & 4) && lo.vy > -50) {
-            if (up.vy > lo.vy) up.vy = lo.vy;
-            if (deepest > PP_SLOP) shiftPlayer(up, 0, -Math.min(deepest - PP_SLOP, 4) * effPM);
-          } else if (up.vy > 120 && (up.vy - lo.vy) > 250 && deepest > 6 * Math.min(A.sc, B.sc)) {
+          if (loG && up.vy > lo.vy && (up.vy > -180 || deepCore > 3 * msc)) {
+            up.vy = Math.min(up.vy, Math.max(lo.vy, -120));
+            if (deepest > PP_SLOP) shiftPlayer(up, 0, -Math.min((deepest - PP_SLOP) * 0.45, 7 * msc) * effPM);
+          } else if (up.vy > lo.vy && !upG && mateDrop) {
             var dvY = up.vy - lo.vy, imU = up.invM / (up.invM + lo.invM), imL = 1 - imU;
             if (blocked(lo, 0, 1)) { up.vy = lo.vy; }
             else if (blocked(up, 0, -1)) { lo.vy = up.vy; }
+            else if (lo.upHop && lo.vy < -150) { lo.vy = Math.max(lo.vy * 0.45, -180); up.vy = Math.min(up.vy, lo.vy); }
             else { up.vy -= dvY * imU; lo.vy += dvY * imL; }
-            var py = Math.min((deepest - PP_SLOP) * 0.45, 5) * effPM;
-            if (blocked(lo, 0, 1)) shiftPlayer(up, 0, -py);
-            else if (blocked(up, 0, -1)) shiftPlayer(lo, 0, py);
-            else { shiftPlayer(up, 0, -py * imU); shiftPlayer(lo, 0, py * imL); }
+            if (deepest > PP_SLOP) {
+              var py = Math.min((deepest - PP_SLOP) * 0.45, 7 * msc) * effPM;
+              if (blocked(lo, 0, 1) || (lo.upHop && lo.vy < 0 && !blocked(up, 0, -1))) shiftPlayer(up, 0, -py);
+              else if (blocked(up, 0, -1)) shiftPlayer(lo, 0, py);
+              else { shiftPlayer(up, 0, -py * imU); shiftPlayer(lo, 0, py * imL); }
+            }
           }
         }
-        // for positional/separation pushes: only the teammate behind backs off unless blocked (so jumping behind never launches front)
+        // for positional/separation pushes: only the teammate behind backs off unless deep core overlap or upper straddling/landing on grounded lower
         var backA = side * A.f > 0, bk = backA ? A : B, fr = backA ? B : A;
         var blkBk = backA ? blkA : blkB, blkFr = backA ? blkB : blkA;
-        if (!blkBk) {
+        if (mateVert) {
+          if (up === A) { shA = 1; shB = 0; } else { shA = 0; shB = 1; }
+        } else if (deepCore > 4.5 * msc && (loA || loB || mateDrop)) {
+          if (blkA && !blkB) { shA = 0; shB = 1; } else if (blkB && !blkA) { shA = 1; shB = 0; } else { shA = 0.5; shB = 0.5; }
+        } else if (!blkBk) {
           if (fr.vx * fr.f < -150 && Math.abs(bk.vx) < 150 && !blkFr) { shA = 0.5; shB = 0.5; }
           else if (backA) { shA = 1; shB = 0; } else { shA = 0; shB = 1; }
         } else if (!blkFr) {
@@ -1128,24 +1209,48 @@
         // standing on another player: something to jump off - (v4.9) only if that one stands firmly on the ground himself
         if (onA) { if (B.gT < GROUND_CT) A.cT = 0; } else if (onB) { if (A.gT < GROUND_CT) B.cT = 0; }
       }
-      var slop = Math.min(PP_SLOP, 0.9 * Math.min(A.sc, B.sc));
-      var over = deepest - slop;
+      var slop = Math.min(PP_SLOP, 0.9 * msc);
+      var over = Math.max(deepCore, deepest) - slop;
       if (over > 0) {
-        var msc = Math.min(A.sc, B.sc), effP = part > 0 ? part : 0.25;
-        var sepV = over > 8 * msc ? (mates ? 420 : 620) : (mates ? 280 : PP_SEP_V);
-        var tgt = Math.min(sepV, over * PP_SEP_K), vrel = (B.vx - A.vx) * cnx + (B.vy - A.vy) * cny;
-        if (vrel < tgt) separate(A, B, cnx, cny, tgt - vrel, shA, shB, mates);
+        var effP = part > 0 ? part : 0.25;
+        var tgt = Math.min(deepCore > 5 * msc ? (mates ? 560 : 780) : (mates ? 280 : PP_SEP_V), over * (deepCore > 5 * msc ? 38 : PP_SEP_K));
+        var vrel = (B.vx - A.vx) * cnx + (B.vy - A.vy) * cny;
+        if (vrel < tgt) {
+          var dvT = tgt - vrel;
+          // allow full horizontal + upward slide-off separation when a core overlap or upper-vs-grounded mate requires it
+          if (mates && (mateVert || (deepCore > 4.5 * msc && (loA || loB || mateDrop)))) {
+            var mshAx = blkA && blkB ? shAx : shA, mshBx = blkA && blkB ? shBx : shB;
+            var mshAy = blkA && blkB ? shAy : shA, mshBy = blkA && blkB ? shBy : shB;
+            A.vx -= cnx * dvT * mshAx; B.vx += cnx * dvT * mshBx;
+            if (mateVert) { A.vy -= cny * dvT * mshAy; B.vy += cny * dvT * mshBy; }
+          } else if (!mates && blkA && blkB) {
+            A.vx -= cnx * dvT * shAx; A.vy -= cny * dvT * shAy;
+            B.vx += cnx * dvT * shBx; B.vy += cny * dvT * shBy;
+          } else {
+            separate(A, B, cnx, cny, dvT, shA, shB, mates);
+          }
+        }
         var sm = Math.min(Math.max(msc, 0.55), 1.15);
-        var maxStep = (mates ? 5.2 : 6.4) * sm;
+        var deepAny = deepCore > 5 * msc || deepest > 9 * msc;
+        var maxStep = (deepCore > 5 * msc ? (mates ? 12 : 12.5) : (deepest > 9 * msc ? (mates ? 8.5 : 10) : (mates ? 5.2 : 6.4))) * sm;
+        var posK = deepAny ? 0.72 : 0.55;
+        var subP = effP < 0.28 ? 0.5 : effP;
         var c = over <= 4 * msc
-          ? Math.min(over * 0.35, 1.3 * sm) * effP
-          : Math.min(over * 0.45, maxStep) * effP;
-        shiftPlayer(A, -cnx * c * shA, -cny * c * shA); shiftPlayer(B, cnx * c * shB, cny * c * shB);
+          ? Math.min(over * 0.35 * subP, 1.3 * sm * effP)
+          : Math.min(over * posK * subP, maxStep * effP);
+        var pshAx = !mates && blkA && blkB ? shAx : shA, pshBx = !mates && blkA && blkB ? shBx : shB;
+        var pshAy = !mates && blkA && blkB ? shAy : shA, pshBy = !mates && blkA && blkB ? shBy : shB;
+        var sdxA = -cnx * c * pshAx, sdyA = -cny * c * pshAy;
+        var sdxB = cnx * c * pshBx, sdyB = cny * c * pshBy;
+        // never push a grounded player downward below the floor only to have ground clamp push him back into the upper player
+        if (loA && sdyA > 0) { if (!loB) sdyB -= sdyA; sdyA = 0; }
+        if (loB && sdyB > 0) { if (!loA) sdyA -= sdyB; sdyB = 0; }
+        shiftPlayer(A, sdxA, sdyA); shiftPlayer(B, sdxB, sdyB);
       }
     }
     // (a moment apart doesn't start the count again: it only winds down, twice as fast)
     if (!touch) { w.stick[k] = Math.max(0, w.stick[k] - 2 * DT * part); if (w.stick[k] === 0) w.side[k] = 0; return; }
-    if (!w.side[k] || Math.abs(dx) >= sepRange) w.side[k] = side;
+    if (!w.side[k] || deepCore > 2.5 * msc) w.side[k] = side;
     w.stick[k] += DT * part;
     var late = w.stick[k] - STICK_T;
     if (late > 0) {
@@ -1627,7 +1732,7 @@
         var reachP = 120 * (pA.sc + pB.sc) + dmax;
         if (Math.abs(pB.x - pA.x) < reachP && Math.abs(pB.y - pA.y) < reachP) {
           nearAny = true;
-          var stepLim = 9 * Math.min(pA.sc, pB.sc);
+          var stepLim = 4.5 * Math.min(pA.sc, pB.sc);
           if (dmax > stepLim) {
             var ns = Math.ceil(dmax / stepLim);
             if (ns > pSub) pSub = ns > 8 ? 8 : ns;

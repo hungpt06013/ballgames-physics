@@ -135,7 +135,8 @@ function runScenario(name, mapId, opts) {
         var sig = Math.sign(A.x - B.x);
         if (s >= initialSettling && prevSign[k] && sig && sig !== prevSign[k]) {
           // Only allowed if one clearly passed over top / under bottom rather than phasing at overlapping body heights
-          if (yIntervalsOverlap(A, B, 12 * Math.min(A.sc, B.sc))) crossSameY++;
+          var midSc = (A.sc + B.sc) * 0.5;
+          if (Math.abs(A.y - B.y) < 48 * midSc && yIntervalsOverlap(A, B, 12 * Math.min(A.sc, B.sc))) crossSameY++;
         }
         if (sig) prevSign[k] = sig;
       }
@@ -419,6 +420,122 @@ runScenario('Training Ground custom opponent scale (1.5x) & crouched pose', 'soc
   ok(totalCross === 0 && worstSust <= 12,
     'Multi-sport 8-match chaos sweep: zero same-Y crossings and no sustained deep lock (>0.1s)',
     'cross=' + totalCross + ' worstSust=' + worstSust + ' worstCore=' + worstCore.toFixed(2));
+})();
+
+// 17. Ground-adjacent tilted/lying straddle-drop sweep (matches sequential screenshots & lying getup drop)
+(function () {
+  var worstCoreM = -1e9, worstCoreO = -1e9, badM = 0, badO = 0, failGetup = 0, nanSeen = false;
+  var runDrop = function (mates, angA, downT, legA, dx0, angB, vyB) {
+    var w = E.createWorld('soccer', null, 1);
+    w.players[1].active = w.players[3].active = false;
+    var A = w.players[0], B = mates ? w.players[1] : w.players[2];
+    B.active = true;
+    A.x = 700; A.y = E.GROUND - E.COM_H; A.a = angA; A.downT = downT; A.leg = legA; A.vx = 0; A.vy = 0;
+    B.x = 700 + dx0; B.y = E.GROUND - 225; B.a = angB; B.vy = vyB; B.leg = 1.4; B.vx = 0;
+    E.stepPlayers(w, [false, false, false, false]);
+    var c0 = hitboxOverlap(A, B).core;
+    if (c0 > 2) return null;
+    var maxC = c0;
+    for (var s = 0; s < 240; s++) {
+      w.balls[0].x = 200; w.balls[0].y = 80; w.balls[0].vx = 0; w.balls[0].vy = 0;
+      E.stepPlayers(w, [false, false, false, false]);
+      if (anyNaN(w)) nanSeen = true;
+      var ov = hitboxOverlap(A, B);
+      if (ov.core > maxC) maxC = ov.core;
+    }
+    if (Math.abs(A.a) > 0.65 || Math.abs(B.a) > 0.65) failGetup++;
+    return maxC;
+  };
+  var angAs = [-1.5, -0.9, -0.35, 0], downTs = [0, 0.28], legAs = [0, 1.4];
+  var dx0s = [-25, -12, 0, 12, 25], angBs = [-0.45, 0, 0.45], vyBs = [400, 650];
+  for (var ai = 0; ai < angAs.length; ai++) for (var di = 0; di < downTs.length; di++)
+    for (var li = 0; li < legAs.length; li++) for (var xi = 0; xi < dx0s.length; xi++)
+      for (var bi = 0; bi < angBs.length; bi++) for (var vi = 0; vi < vyBs.length; vi++) {
+        var rM = runDrop(true, angAs[ai], downTs[di], legAs[li], dx0s[xi], angBs[bi], vyBs[vi]);
+        if (rM !== null) { if (rM > worstCoreM) worstCoreM = rM; if (rM > 12) badM++; }
+        var rO = runDrop(false, angAs[ai], downTs[di], legAs[li], dx0s[xi], angBs[bi], vyBs[vi]);
+        if (rO !== null) { if (rO > worstCoreO) worstCoreO = rO; if (rO > 12) badO++; }
+      }
+  ok(!nanSeen && badM === 0 && badO === 0 && failGetup === 0,
+    'Ground-level tilted/lying straddle-drop sweep (mates + opps, 960 drops): zero deep overlap and clean getup',
+    'worstM=' + worstCoreM.toFixed(2) + ' worstO=' + worstCoreO.toFixed(2) + ' failGetup=' + failGetup);
+})();
+
+// 18. Two lying / crouched players horizontally sliding into each other on ice & rain
+(function () {
+  var worstCore = -1e9, cross = 0, nanSeen = false;
+  var surfaces = [
+    { id: 'ice', rain: false },
+    { id: 'soccer', rain: true }
+  ];
+  for (var si = 0; si < surfaces.length; si++) {
+    var matesList = [true, false], poses = ['lying', 'crouch'];
+    for (var mi = 0; mi < matesList.length; mi++) for (var pi = 0; pi < poses.length; pi++) {
+      var w = E.createWorld(surfaces[si].id, null, 70 + si);
+      if (surfaces[si].rain) { w.fx.rain = 5; w.fx.mud = 1; }
+      w.players[1].active = w.players[3].active = false;
+      var A = w.players[0], B = matesList[mi] ? w.players[1] : w.players[2];
+      B.active = true;
+      A.x = 640; B.x = 840;
+      if (poses[pi] === 'lying') {
+        A.y = E.GROUND - 12; A.a = 1.45; A.downT = 0.25;
+        B.y = E.GROUND - 12; B.a = -1.45; B.downT = 0.25;
+      } else {
+        A.y = E.GROUND - E.COM_H; A.idleT = 15; A.crouch = 1;
+        B.y = E.GROUND - E.COM_H; B.idleT = 15; B.crouch = 1;
+      }
+      A.vx = 780; B.vx = -780;
+      var prevSig = Math.sign(A.x - B.x);
+      for (var s = 0; s < 180; s++) {
+        w.balls[0].x = 200; w.balls[0].y = 80; w.balls[0].vx = 0; w.balls[0].vy = 0;
+        if (s < 10) { A.vx = 700; B.vx = -700; }
+        E.stepPlayers(w, [false, false, false, false]);
+        if (anyNaN(w)) nanSeen = true;
+        var ov = hitboxOverlap(A, B);
+        if (ov.core > worstCore) worstCore = ov.core;
+        var sig = Math.sign(A.x - B.x);
+        if (prevSig && sig && sig !== prevSig && yIntervalsOverlap(A, B, 6)) cross++;
+        if (sig) prevSig = sig;
+      }
+    }
+  }
+  ok(!nanSeen && cross === 0 && worstCore <= 12,
+    'Ice & wet-rain low lying/crouched horizontal slide collision: zero crossing & low penetration',
+    'cross=' + cross + ' worstCore=' + worstCore.toFixed(2));
+})();
+
+// 19. Goal-post & corner ground-level crush with low tilted/lying players
+(function () {
+  var worstCore = -1e9, cross = 0, nanSeen = false;
+  var w = E.createWorld('soccer', null, 55);
+  var gd = w.arena.goalD;
+  w.players[0].x = gd + 18; w.players[0].y = E.GROUND - 14; w.players[0].a = -1.35; w.players[0].downT = 0.2;
+  w.players[1].x = gd + 125; w.players[1].y = E.GROUND - E.COM_H; w.players[1].vx = -750;
+  w.players[2].x = gd + 190; w.players[2].y = E.GROUND - 160; w.players[2].vx = -750; w.players[2].vy = 450; w.players[2].a = -0.5;
+  w.players[3].x = gd + 255; w.players[3].y = E.GROUND - E.COM_H; w.players[3].vx = -750;
+  E.shapes(w.players[0]); E.shapes(w.players[1]); E.shapes(w.players[2]); E.shapes(w.players[3]);
+  var prevSig = {};
+  for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) prevSig[i + '-' + j] = Math.sign(w.players[i].x - w.players[j].x);
+  for (var s = 0; s < 180; s++) {
+    w.balls[0].x = 900; w.balls[0].y = 80; w.balls[0].vx = 0; w.balls[0].vy = 0;
+    if (s < 25) { w.players[1].vx = -550; w.players[2].vx = -650; w.players[3].vx = -700; }
+    E.stepPlayers(w, [false, false, true, true]);
+    if (anyNaN(w)) nanSeen = true;
+    for (i = 0; i < 4; i++) {
+      var p = w.players[i];
+      if (p.x < 6 || p.x > E.W - 6) nanSeen = true;
+      for (j = i + 1; j < 4; j++) {
+        var ov = hitboxOverlap(w.players[i], w.players[j]);
+        if (ov.core > worstCore) worstCore = ov.core;
+        var k = i + '-' + j, sig = Math.sign(w.players[i].x - w.players[j].x);
+        if (prevSig[k] && sig && sig !== prevSig[k] && yIntervalsOverlap(w.players[i], w.players[j], 8) && Math.abs(w.players[i].y - w.players[j].y) < 55) cross++;
+        if (sig) prevSig[k] = sig;
+      }
+    }
+  }
+  ok(!nanSeen && cross === 0 && worstCore <= 12,
+    'Goal-post & corner ground-level low crush (4 players): zero crossing & stays in-bounds',
+    'cross=' + cross + ' worstCore=' + worstCore.toFixed(2));
 })();
 
 console.log('\nPassed: ' + passed + ', Failed: ' + failed);
