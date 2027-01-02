@@ -38,7 +38,8 @@
   // 13: v4.9.6+ (full-body scaled capsule collision solver, adaptive sub-stepping, zero clearance stats)
   // 14: v4.9.6+ (ground-adjacent & tilted-ragdoll core-priority player collision solver)
   // 15: v5.0.0 (collision-aware bot AI, ground-anchored upright pivot)
-  var VERSION = 15;
+  // 16: v5.0.0+ (separate kick velocity from player-player collision, clamped collision spin/launch)
+  var VERSION = 16;
   // the longest the host waits for somebody's buttons (steps); a change arriving later is moved to the next open step
   var MAX_WAIT = 30;
   // the jump a rollback makes on screen fades out with this time constant (s); a jump bigger than SNAP px is not eased

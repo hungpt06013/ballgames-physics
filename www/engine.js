@@ -992,46 +992,72 @@
   }
   var SEG_LEG = [[0, 1, 9], [1, 2, 9], [2, 5, 14], [2, 6, 8], [6, 7, 8]];
   var SEG_ARM = [[0, 1, 9], [1, 2, 9], [2, 5, 14], [4, 6, 9], [6, 7, 9]];
-  function playerPlayer(w, k, A, B, part) {
+  var FAST_PTS = [0, 2, 5, 7];
+  function playerPlayer(w, k, A, B, part, fast) {
     var dx = B.x - A.x, dy = B.y - A.y, lim = 115 * (A.sc + B.sc);
     if (dx * dx + dy * dy > lim * lim) { w.stick[k] = 0; w.side[k] = 0; return; }
     var mates = A.team === B.team, touch = false;
-    var sepRange = 8 * (A.sc + B.sc);
     var symTie = mates ? ((A.team === 0 ? 1 : -1) * (A.role < B.role ? 1 : -1)) : (A.team === 0 ? 1 : -1);
     var prevDx = (B.x - B.vx * DT) - (A.x - A.vx * DT);
     var sdx = Math.abs(dx) > 0.5 ? dx : (Math.abs(prevDx) > 0.5 ? prevDx : 0);
     var dirNow = sdx !== 0 ? (sdx > 0 ? 1 : -1) : ((A.vx - B.vx) > 1 ? -1 : ((A.vx - B.vx) < -1 ? 1 : symTie));
     var side = w.side[k] ? w.side[k] : dirNow;
     var snx = 0, sny = 0, sum = 0, csnx = 0, csny = 0, csum = 0, deepest = 0, deepCore = 0, dnx = 0, dny = 0, cdnx = 0, cdny = 0, pcx = 0, pcy = 0, ia = 0, jb = 0, onA = false, onB = false, i, j;
-    for (i = 0; i < NS; i++) {
-      for (j = 0; j < NS; j++) {
-        var nx = B.sx[j] - A.sx[i], ny = B.sy[j] - A.sy[i], rr = A.rad[i] + B.rad[j];
-        var d2 = nx * nx + ny * ny, rt = rr + STICK_GAP;
-        if (d2 >= rt * rt) continue;
-        touch = true; // (pressed against each other counts as touching, even with no overlap left)
-        if (d2 >= rr * rr) continue;
-        var d, pen;
-        if (d2 < 1e-9) {
-          d = 0;
-          if (!mates && Math.abs(dy) > 2) { nx = 0; ny = dy > 0 ? 1 : -1; }
-          else { nx = side; ny = 0; }
-        } else {
-          d = Math.sqrt(d2); nx /= d; ny /= d;
+    if (fast) {
+      for (var fi = 0; fi < 4; fi++) {
+        i = FAST_PTS[fi];
+        for (var fj = 0; fj < 4; fj++) {
+          j = FAST_PTS[fj];
+          var fnx = B.sx[j] - A.sx[i], fny = B.sy[j] - A.sy[i], frr = A.rad[i] + B.rad[j] + 4;
+          var fd2 = fnx * fnx + fny * fny, frt = frr + STICK_GAP;
+          if (fd2 >= frt * frt) continue;
+          touch = true;
+          if (fd2 >= frr * frr) continue;
+          var fd, fpen;
+          if (fd2 < 1e-9) { fd = 0; if (!mates && Math.abs(dy) > 2) { fnx = 0; fny = dy > 0 ? 1 : -1; } else { fnx = side; fny = 0; } }
+          else { fd = Math.sqrt(fd2); fnx /= fd; fny /= fd; }
+          fpen = frr - fd;
+          snx += fnx * fpen; sny += fny * fpen; sum += fpen;
+          pcx += (A.sx[i] + fnx * A.rad[i]) * fpen; pcy += (A.sy[i] + fny * A.rad[i]) * fpen;
+          if (fpen > deepest) { deepest = fpen; ia = i; jb = j; dnx = fnx; dny = fny; }
+          if (i < NB && j < NB) {
+            csnx += fnx * fpen; csny += fny * fpen; csum += fpen;
+            if (fpen > deepCore) { deepCore = fpen; cdnx = fnx; cdny = fny; }
+          }
+          if (fny > 0.6) onA = true; else if (fny < -0.6) onB = true;
         }
-        pen = rr - d;
-        snx += nx * pen; sny += ny * pen; sum += pen;
-        pcx += (A.sx[i] + nx * A.rad[i]) * pen; pcy += (A.sy[i] + ny * A.rad[i]) * pen;
-        if (pen > deepest) { deepest = pen; ia = i; jb = j; dnx = nx; dny = ny; }
-        if (i < NB && j < NB) {
-          csnx += nx * pen; csny += ny * pen; csum += pen;
-          if (pen > deepCore) { deepCore = pen; cdnx = nx; cdny = ny; }
+      }
+    } else {
+      for (i = 0; i < NS; i++) {
+        for (j = 0; j < NS; j++) {
+          var nx = B.sx[j] - A.sx[i], ny = B.sy[j] - A.sy[i], rr = A.rad[i] + B.rad[j];
+          var d2 = nx * nx + ny * ny, rt = rr + STICK_GAP;
+          if (d2 >= rt * rt) continue;
+          touch = true; // (pressed against each other counts as touching, even with no overlap left)
+          if (d2 >= rr * rr) continue;
+          var d, pen;
+          if (d2 < 1e-9) {
+            d = 0;
+            if (!mates && Math.abs(dy) > 2) { nx = 0; ny = dy > 0 ? 1 : -1; }
+            else { nx = side; ny = 0; }
+          } else {
+            d = Math.sqrt(d2); nx /= d; ny /= d;
+          }
+          pen = rr - d;
+          snx += nx * pen; sny += ny * pen; sum += pen;
+          pcx += (A.sx[i] + nx * A.rad[i]) * pen; pcy += (A.sy[i] + ny * A.rad[i]) * pen;
+          if (pen > deepest) { deepest = pen; ia = i; jb = j; dnx = nx; dny = ny; }
+          if (i < NB && j < NB) {
+            csnx += nx * pen; csny += ny * pen; csum += pen;
+            if (pen > deepCore) { deepCore = pen; cdnx = nx; cdny = ny; }
+          }
+          if (ny > 0.6) onA = true; else if (ny < -0.6) onB = true;
         }
-        if (ny > 0.6) onA = true; else if (ny < -0.6) onB = true;
       }
     }
-    // continuous body & limb capsules scaled by each player's own size A.sc / B.sc (only checked when AABBs can meet)
+    // continuous body & limb capsules scaled by each player's own size A.sc / B.sc (skipped in fast bot lookahead)
     var capLim = 95 * (A.sc + B.sc);
-    if (Math.abs(dx) < capLim && Math.abs(dy) < 105 * (A.sc + B.sc)) {
+    if (!fast && Math.abs(dx) < capLim && Math.abs(dy) < 105 * (A.sc + B.sc)) {
       var segsA = A.arm ? SEG_ARM : SEG_LEG, segsB = B.arm ? SEG_ARM : SEG_LEG;
       for (i = 0; i < 5; i++) {
         var sa = segsA[i], a1 = sa[0], a2 = sa[1], ra = sa[2] * A.sc;
@@ -1072,7 +1098,6 @@
       // when core hitboxes (head/torso/hips) overlap, prioritize core normals so extended legs can't pull tilted bodies into each other
       var unx = csum > 0 ? csnx : snx, uny = csum > 0 ? csny : sny, usum = csum > 0 ? csum : sum;
       var uLen = Math.sqrt(unx * unx + uny * uny);
-      // never keep an old `side` (e.g. from COM dx or an earlier foot brush) that pushes colliding cores deeper together
       var loA = A.cblk & 4, loB = B.cblk & 4;
       if (!loA) for (i = 0; i < NS; i++) if (A.sy[i] + A.rad[i] >= GROUND - 2 * A.sc) { loA = 4; break; }
       if (!loB) for (i = 0; i < NS; i++) if (B.sy[i] + B.rad[i] >= GROUND - 2 * B.sc) { loB = 4; break; }
@@ -1197,9 +1222,11 @@
           if (backA) { shA = 0; shB = 1; } else { shA = 1; shB = 0; }
         }
       } else {
-        // one bump at the middle of the touching parts (with the speed of a swinging leg there)
-        var vax = A.vx - A.w * ray + A.ex[ia], vay = A.vy + A.w * rax + A.ey[ia];
-        var vbx = B.vx - B.w * rby + B.ex[jb], vby = B.vy + B.w * rbx + B.ey[jb];
+        // one bump at the middle of the touching parts (body velocity only: leg/arm swing speed is for kicking the ball,
+        // never for launching or spinning other players)
+        var vyA0 = A.vy, vyB0 = B.vy;
+        var vax = A.vx - A.w * ray, vay = A.vy + A.w * rax;
+        var vbx = B.vx - B.w * rby, vby = B.vy + B.w * rbx;
         var vn = (vbx - vax) * cnx + (vby - vay) * cny;
         if (vn < 0) {
           var rna = rax * cny - ray * cnx, rnb = rbx * cny - rby * cnx;
@@ -1208,8 +1235,16 @@
           var denom = imA + imB + rna * rna * iiA + rnb * rnb * iiB;
           if (denom > 1e-12) {
             var jn = -(1 + PP_E) * vn / denom;
-            A.vx -= jn * cnx * imA; A.vy -= jn * cny * imA; A.w -= rna * jn * iiA;
-            B.vx += jn * cnx * imB; B.vy += jn * cny * imB; B.w += rnb * jn * iiB;
+            A.vx -= jn * cnx * imA; A.vy -= jn * cny * imA;
+            B.vx += jn * cnx * imB; B.vy += jn * cny * imB;
+            // gentle body-bump torque: clamp per-step delta & prevent player-player collisions from spinning up |w| wildly
+            var dwA = -rna * jn * iiA, dwB = rnb * jn * iiB;
+            if (dwA > 3.0) dwA = 3.0; else if (dwA < -3.0) dwA = -3.0;
+            if (dwB > 3.0) dwB = 3.0; else if (dwB < -3.0) dwB = -3.0;
+            var nwA = A.w + dwA, nwB = B.w + dwB;
+            if (Math.abs(nwA) > 10.0 && Math.abs(nwA) > Math.abs(A.w)) nwA = Math.abs(A.w) > 10.0 ? A.w : (nwA > 0 ? 10.0 : -10.0);
+            if (Math.abs(nwB) > 10.0 && Math.abs(nwB) > Math.abs(B.w)) nwB = Math.abs(B.w) > 10.0 ? B.w : (nwB > 0 ? 10.0 : -10.0);
+            A.w = nwA; B.w = nwB;
           }
         }
         // standing on another player: something to jump off - (v4.9) only if that one stands firmly on the ground himself
@@ -1235,6 +1270,11 @@
           } else {
             separate(A, B, cnx, cny, dvT, shA, shB, mates);
           }
+        }
+        if (!mates) {
+          // never stack player-player separation on top of a jump to launch players sky-high
+          if (A.vy < vyA0 && A.vy < -1120) A.vy = Math.min(vyA0, -1120);
+          if (B.vy < vyB0 && B.vy < -1120) B.vy = Math.min(vyB0, -1120);
         }
         var sm = Math.min(Math.max(msc, 0.55), 1.15);
         var deepAny = deepCore > 5 * msc || deepest > 9 * msc;
@@ -1687,7 +1727,8 @@
   function movingGoalH(A, t) { return A.goalLo + (A.goalHi - A.goalLo) * (0.5 + 0.5 * Math.sin(t * 1.1)); }
 
   // one button per player (4-player modes); presses[i] drives w.players[i]
-  function stepPlayers(w, presses, iters) {
+  // simFast (used only by Bot lookahead): single-pass circles-only player-player collision (no adaptive sub-stepping)
+  function stepPlayers(w, presses, iters, simFast) {
     var A = w.arena, P = A.P, dt = DT, pl = w.players, fx = w.fx, i, j, p, b, bi, nIt = iters || ITERS;
     var balls = w.balls, nb = balls.length, hz = w.hz;
     w.time += dt;
@@ -1727,21 +1768,32 @@
       }
       p.gT += dt; p.cT += dt;
     }
-    // adaptive sub-stepping only when two active players are close enough to interact
+    // adaptive sub-stepping only when two active players are close enough to interact (disabled in fast bot lookahead)
     var pSub = 1, nearAny = false;
-    for (i = 0; i < 4; i++) {
-      if (!pl[i].active) continue;
-      for (j = i + 1; j < 4; j++) {
-        if (!pl[j].active) continue;
-        var pA = pl[i], pB = pl[j];
-        var dmax = (Math.hypot(pA.vx - pB.vx, pA.vy - pB.vy) + (Math.abs(pA.w) * pA.sc + Math.abs(pB.w) * pB.sc) * 95 + (Math.abs(pA.legW) * pA.sc + Math.abs(pB.legW) * pB.sc) * 70) * dt;
-        var reachP = 120 * (pA.sc + pB.sc) + dmax;
-        if (Math.abs(pB.x - pA.x) < reachP && Math.abs(pB.y - pA.y) < reachP) {
-          nearAny = true;
-          var stepLim = 4.5 * Math.min(pA.sc, pB.sc);
-          if (dmax > stepLim) {
-            var ns = Math.ceil(dmax / stepLim);
-            if (ns > pSub) pSub = ns > 8 ? 8 : ns;
+    if (simFast) {
+      for (i = 0; i < 4 && !nearAny; i++) {
+        if (!pl[i].active) continue;
+        for (j = i + 1; j < 4; j++) {
+          if (!pl[j].active) continue;
+          var rF = 115 * (pl[i].sc + pl[j].sc);
+          if (Math.abs(pl[j].x - pl[i].x) < rF && Math.abs(pl[j].y - pl[i].y) < rF) { nearAny = true; break; }
+        }
+      }
+    } else {
+      for (i = 0; i < 4; i++) {
+        if (!pl[i].active) continue;
+        for (j = i + 1; j < 4; j++) {
+          if (!pl[j].active) continue;
+          var pA = pl[i], pB = pl[j];
+          var dmax = (Math.hypot(pA.vx - pB.vx, pA.vy - pB.vy) + (Math.abs(pA.w) * pA.sc + Math.abs(pB.w) * pB.sc) * 95 + (Math.abs(pA.legW) * pA.sc + Math.abs(pB.legW) * pB.sc) * 70) * dt;
+          var reachP = 120 * (pA.sc + pB.sc) + dmax;
+          if (Math.abs(pB.x - pA.x) < reachP && Math.abs(pB.y - pA.y) < reachP) {
+            nearAny = true;
+            var stepLim = 4.5 * Math.min(pA.sc, pB.sc);
+            if (dmax > stepLim) {
+              var ns = Math.ceil(dmax / stepLim);
+              if (ns > pSub) pSub = ns > 8 ? 8 : ns;
+            }
           }
         }
       }
@@ -1761,7 +1813,7 @@
           for (i = 0; i < 4; i++) if (pl[i].active) { pl[i].cblk = pl[i].blk; shapes(pl[i]); playerStatic(A, pl[i], hz.craters); }
           for (var pi = 0; pi < 6; pi++) {
             var pd = PAIRD[pi];
-            if (pl[pd[0]].active && pl[pd[1]].active) playerPlayer(w, pd[2], pl[pd[0]], pl[pd[1]], 1 / (pSub * nSolve));
+            if (pl[pd[0]].active && pl[pd[1]].active) playerPlayer(w, pd[2], pl[pd[0]], pl[pd[1]], 1 / (pSub * nSolve), false);
           }
         }
       }
@@ -1804,12 +1856,13 @@
       b.touchGround = false;
     }
     for (var it = 0; it < nIt; it++) {
-      if (pSub === 1) {
+      if (pSub === 1 && (!simFast || it === 0)) {
         for (i = 0; i < 4; i++) if (pl[i].active) { pl[i].cblk = pl[i].blk; shapes(pl[i]); playerStatic(A, pl[i], hz.craters); }
         if (nearAny) {
+          var pPart = simFast ? 1 : (1 / nIt);
           for (var pi2 = 0; pi2 < 6; pi2++) {
             var pd2 = PAIRD[pi2];
-            if (pl[pd2[0]].active && pl[pd2[1]].active) playerPlayer(w, pd2[2], pl[pd2[0]], pl[pd2[1]], 1 / nIt);
+            if (pl[pd2[0]].active && pl[pd2[1]].active) playerPlayer(w, pd2[2], pl[pd2[0]], pl[pd2[1]], pPart, simFast);
           }
         }
       }
@@ -1932,7 +1985,14 @@
     h.quakeT = k.quakeT; h.quakeDur = k.quakeDur; h.rainT = k.rainT || 0; h.rainDur = k.rainDur || 0; h.torT = k.torT; h.torDur = k.torDur; h.torX0 = k.torX0; h.torX = k.torX;
     for (i = 0; i < 4; i++) h.stun[i] = k.stun[i];
     h.craters.length = 0;
-    for (i = 0; i < k.craters.length; i++) { var c0 = k.craters[i]; h.craters.push({ x: c0.x, r: c0.r, d: c0.d, t: c0.t }); }
+    if (k.craters.length) {
+      var pool = h._pool || (h._pool = []);
+      for (i = 0; i < k.craters.length; i++) {
+        var c0 = k.craters[i], c1 = pool[i] || (pool[i] = { x: 0, r: 0, d: 0, t: 0 });
+        c1.x = c0.x; c1.r = c0.r; c1.d = c0.d; c1.t = c0.t;
+        h.craters.push(c1);
+      }
+    }
     d.credit = -1; d.scoreBall = 0; d.scorePts = 1;
     return d;
   }
@@ -1946,8 +2006,8 @@
   }
 
   // Ball-only flight prediction (ignores players). Returns {team, t} of the first score or null.
-  var fb = makeBall();
-  function ballFuture(A, b, seconds) {
+  var fb = makeBall(), tmpFut = { team: 0, t: 0, x: 0, y: 0 };
+  function ballFutureInto(A, b, seconds, out) {
     if (A.type === 'bomb') return null;
     fb.x = b.x; fb.y = b.y; fb.vx = b.vx; fb.vy = b.vy; fb.ang = b.ang; fb.spin = b.spin; fb.over = b.over === undefined ? -1 : b.over;
     var P = A.P, n = Math.round(seconds / DT), drag;
@@ -1961,11 +2021,15 @@
       fb.touchGround = false;
       ballStatic(A, fb, null, true, null);
       var sc = checkScore(A, fb);
-      if (sc >= 0) return { team: sc, t: k * DT, x: fb.x, y: fb.y };
+      if (sc >= 0) {
+        if (out) { out.team = sc; out.t = k * DT; out.x = fb.x; out.y = fb.y; return out; }
+        return { team: sc, t: k * DT, x: fb.x, y: fb.y };
+      }
       if (fb.touchGround && Math.abs(fb.vy) < 1 && Math.abs(fb.vx) < 20) break;
     }
     return null;
   }
+  function ballFuture(A, b, seconds) { return ballFutureInto(A, b, seconds, null); }
 
   // How far the ball (centre) is from counting as a point for `team` right now, in px (0 = it would count). Measured
   // where a small change would have made it count, never after it has gone past (a ball dropping onto the roof of
@@ -2098,7 +2162,7 @@
     for (var bi = 0; bi < sim.balls.length; bi++) {
       var bb = sim.balls[bi], k = bi === 0 ? 1 : 0.6;
       v += k * 400 * mapPotential(sim, bb, team);
-      var fut = ballFuture(A, bb, A.futureT);
+      var fut = ballFutureInto(A, bb, A.futureT, tmpFut);
       if (fut) {
         if (fut.team === team) v += k * 2600 * (1 - 0.35 * fut.t);
         else v -= k * 3200 * (1 - 0.35 * fut.t);
@@ -2198,6 +2262,7 @@
     this.prevs = [false, false, false, false];
     this.oppClose = [0, 0, 0, 0];
     this.candsBuf = [];
+    this.jobObj = { applyAt: 0, i: 0, total: 0, per: 0, cands: this.candsBuf, nBase: 0, vals: new Float64Array(32), best: -1e18, bestC: NO_PRESS, bike: null, bikeV: -1e18 };
     this.reset();
   }
   Bot.prototype.setLevel = function (level) {
@@ -2239,7 +2304,7 @@
     var team = this.team, n = Math.round((bike ? BIKE_HORIZON : this.cfg.horizon) / DT), d = team === 0 ? 1 : -1, b = sim.balls[0], got = false;
     var sm = this.cfg.smart;
     for (var k = 0; k < n; k++) {
-      var sc = stepPlayers(sim, this.inputs(cand, k * DT, oppModel), this.cfg.iters);
+      var sc = stepPlayers(sim, this.inputs(cand, k * DT, oppModel), 1, true);
       if (bike && !got && b.touchT[team] > this.base.time && isBicycle(b, team) && (this.slot < 0 || b.lastPid === this.slot)) got = d * b.vx > 0;
       if (sc >= 0) {
         var bonus = this.slot >= 0 && sc === team && sim.credit === this.slot ? 300 : 0;
@@ -2308,8 +2373,11 @@
     var nBase = buf.length;
     if (this.bikeChance(world)) for (i = 0; i < BIKE_CANDS.length; i++) buf.push(BIKE_CANDS[i]);
     var total = buf.length * cfg.oppModels;
-    this.job = { applyAt: world.time + K * DT, i: 0, total: total, per: Math.ceil(total / K), cands: buf, nBase: nBase,
-      vals: new Array(buf.length), best: -1e18, bestC: cfg.cands[0] };
+    var jObj = this.jobObj;
+    if (jObj.vals.length < buf.length) jObj.vals = new Float64Array(buf.length);
+    jObj.applyAt = world.time + K * DT; jObj.i = 0; jObj.total = total; jObj.per = Math.ceil(total / K);
+    jObj.cands = buf; jObj.nBase = nBase; jObj.best = -1e18; jObj.bestC = cfg.cands[0]; jObj.bike = null; jObj.bikeV = -1e18;
+    this.job = jObj;
   };
   Bot.prototype.work = function () {
     var cfg = this.cfg, job = this.job, nm = cfg.oppModels;

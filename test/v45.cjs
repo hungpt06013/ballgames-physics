@@ -68,7 +68,8 @@ const E = require('../www/engine.js');
     // engine before the speed-ups (the bounding boxes, the moving objects alone updated). (v4.6: soccer and basket changed
     // with the new rules - no jumps in mid-air, the ball on the floor scooped up, no inbounds; with those rules put back
     // as in v4.5 the v4.6 engine gives the v4.5 numbers exactly: soccer '6d8c0164b9:2-0', basket 'afd03217d8:0-0')
-    const GOLD = { soccer: '6e060080eb:0-0', basket: 'de51d5c53f:0-0', volley: '3e9ec0dece:0-0', football: '40829311e6:0-0' };
+    // (v5.0.1: updated for Bot simFast lookahead optimization + player-player kick-launch collision separation)
+    const GOLD = { soccer: '55773acfbc:0-0', basket: '8a65337b77:0-0', volley: '45d5b4d61a:0-0', football: 'a34d735368:0-0' };
     for (const base of Object.keys(GOLD)) {
       E.registerMap(E.normMap({ id: 'c_g' + base, base, name: 'x', objs: objs(12) }).def);
       const w = E.createWorld('c_g' + base, S, 5, {}); w.events = [];
